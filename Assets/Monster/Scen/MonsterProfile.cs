@@ -15,6 +15,9 @@ public sealed class MonsterProfile : ScriptableObject
 
     [Header("Stats")]
     [Min(1)] public int maxHealth = 20;
+    [Tooltip("0 = use maxHealth. Above 0: HP = the player's current melee damage x this, set when the monster is placed "
+        + "(the Forest gang uses x2 through ConfigureOpeningHealth; the lieutenant uses x8).")]
+    [Min(0)] public int playerHitsToKill;
     [Min(1)] public int attackPower = 8;
     [Min(0f)] public float moveSpeed = 5.5f;
     [Tooltip("Pause after the attack animation before the next attack (GangB uses 0.7).")]
@@ -35,6 +38,12 @@ public sealed class MonsterProfile : ScriptableObject
     [Min(.1f)] public float visualScale = 1f;
     [Tooltip("Show a small HP bar above the monster (MonsterHealthBar).")]
     public bool showHealthBar;
+    [Tooltip("HP bar length in sprite pixels (11 px = 1 unit). 0 = keep the bar's own setting (12).")]
+    [Min(0)] public int healthBarWidthPixels;
+    [Tooltip("HP bar thickness in sprite pixels. 0 = keep the bar's own setting (1).")]
+    [Min(0)] public int healthBarHeightPixels;
+    [Tooltip("Brass diamond in front of the bar: marks a 중간 몹 (elite).")]
+    public bool healthBarRankMark;
     [Tooltip("SpriteRenderer sorting order. Smaller monsters use higher numbers so they draw in front (GangB in the scenes is 1).")]
     public int sortingOrder = 1;
 

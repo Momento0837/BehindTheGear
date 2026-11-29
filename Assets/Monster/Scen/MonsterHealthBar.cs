@@ -18,11 +18,15 @@ public sealed class MonsterHealthBar : MonoBehaviour
     [SerializeField] private float gapAboveSprite = .15f;
     [SerializeField, Min(0f)] private float trailDelay = .35f;
     [SerializeField, Min(0f)] private float trailSpeed = 1.5f;  // fraction of the bar per second
+    [Tooltip("Brass diamond (5 px) in front of the bar, 1 px away from it: marks an elite monster.")]
+    [SerializeField] private bool rankMark;
 
     private static readonly Color BorderColor = new(.05f, .04f, .04f, .9f);
     private static readonly Color BackColor = new(.22f, .1f, .09f, 1f);
     private static readonly Color TrailColor = new(1f, .9f, .78f, 1f);
     private static readonly Color FillColor = new(.86f, .2f, .16f, 1f);
+    private static readonly Color RankColor = new(176f / 255f, 137f / 255f, 63f / 255f, 1f);        // #b0893f brass
+    private static readonly Color RankShadeColor = new(138f / 255f, 106f / 255f, 46f / 255f, 1f);   // #8a6a2e
     private static Sprite pixel;
     private static Material unlitMaterial;
 
@@ -30,6 +34,7 @@ public sealed class MonsterHealthBar : MonoBehaviour
     private SpriteRenderer body;
     private Transform root;
     private SpriteRenderer border, back, trail, fill;
+    private SpriteRenderer[] rankParts = System.Array.Empty<SpriteRenderer>();
     private float topOffset;
     private bool measured;
     private float width;
@@ -46,6 +51,15 @@ public sealed class MonsterHealthBar : MonoBehaviour
             if (pixel == null) pixel = Sprite.Create(Texture2D.whiteTexture, new Rect(0f, 0f, 1f, 1f), new Vector2(0f, .5f), 1f);
             return pixel;
         }
+    }
+
+    // Set from MonsterProfile before Start (ApplyProfile runs on a clone that is still inactive).
+    // width / height of 0 keep the Inspector values, so monsters without these profile fields look as before.
+    public void Configure(int width, int height, bool showRankMark)
+    {
+        if (width > 0) widthPixels = Mathf.Max(4, width);
+        if (height > 0) heightPixels = Mathf.Max(1, height);
+        rankMark = showRankMark;
     }
 
     private void Start()
@@ -71,15 +85,30 @@ public sealed class MonsterHealthBar : MonoBehaviour
         back = Part("Back", BackColor, 1, -width * .5f, width, height);
         trail = Part("Trail", TrailColor, 2, -width * .5f, width, height);
         fill = Part("Fill", FillColor, 3, -width * .5f, width, height);
+        if (rankMark) BuildRankMark(px);
 
         trailValue = Ratio();
     }
 
-    private SpriteRenderer Part(string partName, Color color, int order, float left, float w, float h)
+    // 5 px diamond made of pixel rows (1, 3, 5, 3, 1 wide), 1 px in front of the border; the lower two rows are shaded.
+    private void BuildRankMark(float px)
+    {
+        float centre = -width * .5f - px - px - 2.5f * px; // bar edge, border, 1 px gap, half the diamond
+        rankParts = new SpriteRenderer[5];
+        for (int row = 0; row < 5; row++)
+        {
+            int dy = 2 - row;                       // +2 (top) .. -2 (bottom)
+            int rowWidth = 5 - 2 * Mathf.Abs(dy);
+            rankParts[row] = Part("Rank " + row, dy >= 0 ? RankColor : RankShadeColor, 1,
+                centre - rowWidth * .5f * px, rowWidth * px, px, dy * px);
+        }
+    }
+
+    private SpriteRenderer Part(string partName, Color color, int order, float left, float w, float h, float y = 0f)
     {
         var part = new GameObject(partName);
         part.transform.SetParent(root, false);
-        part.transform.localPosition = new Vector3(left, 0f, 0f);
+        part.transform.localPosition = new Vector3(left, y, 0f);
         part.transform.localScale = new Vector3(w, h, 1f);
         var renderer = part.AddComponent<SpriteRenderer>();
         renderer.sprite = Pixel;
@@ -135,6 +164,7 @@ public sealed class MonsterHealthBar : MonoBehaviour
             SyncSorting(back, baseOrder + 1);
             SyncSorting(trail, baseOrder + 2);
             SyncSorting(fill, baseOrder + 3);
+            foreach (var part in rankParts) SyncSorting(part, baseOrder + 1);
         }
     }
 

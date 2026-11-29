@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 853963c76e2244c4494f551c23fd3f9a, type: 3}
+  m_Name: GangLieutenantRifle
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterRifleProfile
+  knifeRange: 2.2
+  keepAwayDistance: 4.5
+  aimMinDistance: 4.5
+  aimMaxDistance: 11
+  maxHeightDifference: 3
+  retreatSpeed: 3.4
+  retreatAfterStabSeconds: 0.25
+  retreatAfterStabSpeed: 4.8
+  aimSeconds: 1
+  aimWarningSeconds: 0.2
+  aimBlinkInterval: 0.25
+  aimFastBlinkInterval: 0.06
+  bulletSpeed: 16
+  bulletPower: 14
+  bulletHitSize: {x: 0.4, y: 0.2}
+  snipeCooldown: 9
+  firstSnipeDelay: 4
+  snipeMinDistance: 6
+  snipeTrackSeconds: 1.5
+  snipeLockSeconds: 0.3
+  reticleFollowSharpness: 9
+  snipeBulletSpeed: 36
+  snipePower: 15
+  reloadSeconds: 1.2
+  reloadHitExtra: 0.3
+  cooldownAfterShot: 1.5
+  muzzlePixel: {x: 6, y: 17}
+  scopePixel: {x: 19, y: 16}
+  effectSortingOffset: 40

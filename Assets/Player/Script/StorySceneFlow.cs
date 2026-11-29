@@ -224,6 +224,15 @@ public sealed partial class StorySceneFlow : MonoBehaviour
             monster.ConfigureLoot(sceneLoot);
             monster.ConfigureOpeningHealth(player.GetComponent<PlayerMeleeAttack>().ResolvedDamage);
         }
+        // Gang lieutenant "볼트": stands behind the gang (far side from the player) from before the cutscene, AI off until
+        // the gang starts; part of `monsters`, so the portal opens only after he is down too. Plan: Docs/GangLieutenantPlan.md §3.4.
+        var lieutenant = GangLieutenantSpawner.SpawnBehindGang(monsters, player.transform);
+        if (lieutenant != null)
+        {
+            lieutenant.enabled = false;
+            lieutenant.ConfigureLoot(sceneLoot);
+            monsters = monsters.Append(lieutenant).ToArray();
+        }
         if (RestartAtCombat)
         {
             RestartAtCombat = false;

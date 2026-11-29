@@ -84,4 +84,7 @@ public sealed class FieldMonsterState
 {
     public Vector3 position;
     public int health;
+    // Which monster this was. Empty = the Forest gang (saves written before this field load as gang).
+    // "GangLieutenant" = the gang lieutenant (GangLieutenantSpawner.SaveKind), rebuilt with its profile and rifle.
+    public string kind;
 }

@@ -19,7 +19,8 @@ public sealed partial class StorySceneFlow
         selenaScale = selena != null ? selena.localScale : Vector3.one,
         monsters = InScene<MonsterFollowController>().Where(m => m.gameObject.activeInHierarchy && m.CurrentHealth > 0
                 && !m.IsDevelopmentSpawn && !m.IsAmbientSpawn)
-            .Select(m => new FieldMonsterState { position = m.transform.position, health = m.CurrentHealth }).ToArray()
+            .Select(m => new FieldMonsterState { position = m.transform.position, health = m.CurrentHealth,
+                kind = GangLieutenantSpawner.IsLieutenant(m) ? GangLieutenantSpawner.SaveKind : null }).ToArray()
     };
 
     private IEnumerator RestoreFieldState(FieldReturnState saved)
@@ -92,9 +93,13 @@ public sealed partial class StorySceneFlow
         var remaining = state.monsters ?? System.Array.Empty<FieldMonsterState>();
         var template = monsters.FirstOrDefault();
         var restored = new System.Collections.Generic.List<MonsterFollowController>();
+        var lieutenants = new System.Collections.Generic.List<FieldMonsterState>();
+        int gangIndex = 0;
         for (int i = 0; template != null && i < remaining.Length; i++)
         {
-            var monster = i < monsters.Length ? monsters[i] : Instantiate(template);
+            if (remaining[i].kind == GangLieutenantSpawner.SaveKind) { lieutenants.Add(remaining[i]); continue; }
+            var monster = gangIndex < monsters.Length ? monsters[gangIndex] : Instantiate(template);
+            gangIndex++;
             monster.gameObject.SetActive(true);
             monster.transform.position = remaining[i].position;
             monster.GetComponent<Rigidbody2D>().position = remaining[i].position;
@@ -102,6 +107,15 @@ public sealed partial class StorySceneFlow
             monster.ConfigureLoot(sceneLoot);
             monster.RestoreEncounterHealth(remaining[i].health);
             restored.Add(monster);
+        }
+        // The gang lieutenant is rebuilt from the scene's gang (profile + rifle), before unused gang copies are hidden.
+        foreach (var saved in lieutenants)
+        {
+            var lieutenant = GangLieutenantSpawner.Spawn(template, saved.position, player.transform, false);
+            if (lieutenant == null) continue;
+            lieutenant.ConfigureLoot(sceneLoot);
+            lieutenant.RestoreEncounterHealth(saved.health);
+            restored.Add(lieutenant);
         }
         foreach (var monster in monsters) if (!restored.Contains(monster)) monster.gameObject.SetActive(false);
         monsters = restored.ToArray();

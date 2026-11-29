@@ -90,6 +90,32 @@ public sealed class MonsterFollowController : MonoBehaviour
 
     public int CurrentHealth { get; private set; }
     public int MaxHealth => maxHealth;
+
+    // ---- Ranged tactics hook (gang lieutenant: MonsterRifleTactics). Monsters without it behave exactly as before.
+    private MonsterRifleTactics rifle;
+    public void UseRifleTactics(MonsterRifleTactics tactics) => rifle = tactics;
+    public Transform Target => player;
+    public PlayerHealth TargetHealth => playerHealth;
+    public Vector2 BodyPosition => body != null ? body.position : (Vector2)transform.position;
+    public float LastAttackEndTime { get; private set; } = float.NegativeInfinity;
+    public bool CanSeeTarget() => player != null && !IsSightBlocked();
+    public void TacticPlay(string state, bool restart = false) => PlayAnimation(state, restart);
+    public void TacticFace(float direction) => Face(direction);
+    public void TacticStop() => Stop();
+    public float TacticClipLength(string state) => ClipLength(state);
+    public bool TacticBusy => Time.time < actionUntil;                       // attack / flinch animation running
+    // Counter-attack right after a guard: the normal knife attack, without waiting for its cooldown.
+    public void TacticAttackNow()
+    {
+        nextAttackTime = 0f;
+        actionUntil = 0f;
+        Attack();
+    }
+    public void TacticMove(float velocityX)
+    {
+        body.linearVelocity = new Vector2(velocityX, body.linearVelocity.y);
+        RecordWalkDirection(velocityX);
+    }
     public bool IsDevelopmentSpawn { get; private set; }
     // Extra field mobs placed at runtime (e.g. Forest wildcats): not part of story clear checks and not saved in field state.
     public bool IsAmbientSpawn { get; private set; }
@@ -132,8 +158,12 @@ public sealed class MonsterFollowController : MonoBehaviour
             profileAnimator.runtimeAnimatorController = profile.animatorController;
         if (!Mathf.Approximately(profile.visualScale, 1f))
             transform.localScale = Vector3.Scale(transform.localScale, new Vector3(profile.visualScale, profile.visualScale, 1f));
-        if (profile.showHealthBar && GetComponent<MonsterHealthBar>() == null)
-            gameObject.AddComponent<MonsterHealthBar>();
+        if (profile.showHealthBar)
+        {
+            var healthBar = GetComponent<MonsterHealthBar>();
+            if (healthBar == null) healthBar = gameObject.AddComponent<MonsterHealthBar>();
+            healthBar.Configure(profile.healthBarWidthPixels, profile.healthBarHeightPixels, profile.healthBarRankMark);
+        }
         if (attackRange != null)
         {
             attackRange.size = profile.attackRangeSize;
@@ -156,10 +186,13 @@ public sealed class MonsterFollowController : MonoBehaviour
         if (CurrentHealth > 0) CurrentHealth = value ? 999 : 1;
     }
 
-    public void ConfigureOpeningHealth(int playerDamage)
+    public void ConfigureOpeningHealth(int playerDamage) => ConfigureOpeningHealth(playerDamage, 2);
+
+    // hits = how many plain player hits the monster takes (gang 2, lieutenant MonsterProfile.playerHitsToKill).
+    public void ConfigureOpeningHealth(int playerDamage, int hits)
     {
         tutorialProtected = false;
-        maxHealth = Mathf.Max(1, playerDamage) * 2;
+        maxHealth = Mathf.Max(1, playerDamage) * Mathf.Max(1, hits);
         CurrentHealth = maxHealth;
     }
 
@@ -289,6 +322,7 @@ public sealed class MonsterFollowController : MonoBehaviour
         if (CurrentHealth > 0 && targetHidden)
         {
             attackPending = false;
+            if (rifle != null) rifle.Cancel();
             if (IsAttacking)
             {
                 actionUntil = 0f;
@@ -324,6 +358,8 @@ public sealed class MonsterFollowController : MonoBehaviour
             Stop();
             return;
         }
+
+        if (rifle != null && rifle.Tick()) { wasChasing = true; return; }
 
         bool playerInRange = player != null && Mathf.Abs(player.position.x - body.position.x) <= 8f;
         bool canChase = playerInRange && player != null && playerHealth != null && !playerHealth.IsDead
@@ -445,6 +481,7 @@ public sealed class MonsterFollowController : MonoBehaviour
         attackPending = true;
         actionUntil = Time.time + ClipLength("Attack");
         nextAttackTime = actionUntil + attackRecovery;
+        LastAttackEndTime = actionUntil;
     }
 
     // Called by Attack.anim on the first impact sprite, not when the wind-up begins.
@@ -471,7 +508,7 @@ public sealed class MonsterFollowController : MonoBehaviour
         CurrentHealth = tutorialProtected ? 999 : Mathf.Max(0, CurrentHealth - damage);
         Debug.Log($"[Monster] {name} HP: {CurrentHealth} / {maxHealth}", this);
         if (CurrentHealth == 0) Die();
-        else if (!IsAttacking)
+        else if (!IsAttacking && (rifle == null || !rifle.AbsorbHit(CurrentHealth, maxHealth)))
         {
             Stop();
             PlayAnimation("Damaged", true);
@@ -479,9 +516,13 @@ public sealed class MonsterFollowController : MonoBehaviour
         }
     }
 
-    public void TakeMeleeDamage(int damage, float direction)
+    public void TakeMeleeDamage(int damage, float direction) => TakeMeleeDamage(damage, direction, false);
+
+    // guardable: the player's own melee swing (grenades, thrown daggers and the shockwave pass false and are never blocked).
+    public void TakeMeleeDamage(int damage, float direction, bool guardable)
     {
         if (damage <= 0 || CurrentHealth <= 0) return;
+        if (guardable && rifle != null && rifle.TryGuard(direction)) return;   // blocked: no damage, no flinch
         bool attacking = IsAttacking;
         hitStopUntil = attacking ? 0f : Time.unscaledTime + hitStopDuration;
         knockbackUntil = attacking ? 0f : Time.time + hitStopDuration + knockbackDuration;
@@ -500,6 +541,7 @@ public sealed class MonsterFollowController : MonoBehaviour
         if (!isActiveAndEnabled || damage <= 0 || CurrentHealth <= 0) return;
         // Shockwave interrupts wind-up; ordinary melee keeps its existing super-armor rules.
         attackPending = false;
+        if (rifle != null) rifle.Cancel();
         actionUntil = 0f;
         PlayAnimation("Idle", true);
         skillPushVelocity = (direction < 0f ? -1f : 1f) * Mathf.Max(0f, pushSpeed);
@@ -552,6 +594,7 @@ public sealed class MonsterFollowController : MonoBehaviour
 
     private void Die()
     {
+        if (rifle != null) rifle.Cancel();
         deathLandingPlayed = false;
         if (movementSoundSource != null) movementSoundSource.Stop();
         if (!IsDevelopmentSpawn) QuestJournal.Record("kill", "monster", 1);

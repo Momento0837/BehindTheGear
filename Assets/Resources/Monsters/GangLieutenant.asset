@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f820ae7717785565388c96ec737e7239, type: 3}
+  m_Name: GangLieutenant
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterProfile
+  displayName: "\uAC31\uB2E8 \uBD80\uB450\uBAA9 \uBCFC\uD2B8"
+  rank: 1
+  maxHealth: 80
+  playerHitsToKill: 8
+  attackPower: 13
+  moveSpeed: 4.2
+  attackRecovery: 0.8
+  lunge: 0
+  lungeTriggerDistance: 4.5
+  lungeSpeed: 12
+  lungeDuration: 0.22
+  lungeCooldown: 2.5
+  animatorController: {fileID: 9100000, guid: 3fd757bb7eadb87409b4ee76d13b15fc, type: 2}
+  visualScale: 1
+  showHealthBar: 1
+  healthBarWidthPixels: 24
+  healthBarHeightPixels: 2
+  healthBarRankMark: 1
+  sortingOrder: 1
+  keepSpacing: 1
+  spacing: 1.6
+  bodySize: {x: 4.0253906, y: 4}
+  bodyOffset: {x: 0, y: 0}
+  attackRangeSize: {x: 4.9, y: 4}
+  attackRangeOffset: {x: 0, y: 0}
+  fieldCount: 0
+  fieldSpread: 3
+  fieldMinPlayerDistance: 5
+  packSize: 1
+  packSpacing: 0.9
+  speedJitter: 0.1
