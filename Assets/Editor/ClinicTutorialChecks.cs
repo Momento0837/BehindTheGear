@@ -158,9 +158,9 @@ public static class ClinicTutorialChecks
         var border = (Image)Read(hint, "border");
         var dim = (Image[])Read(hint, "dim");
         var canvas = (Canvas)Read(hint, "canvas");
-        Check(hint.Target == button && border.enabled, name + " retains a visible white pulse");
+        Check(hint.Target == button && border.enabled, name + " retains a visible highlight");
         Check(canvas.GetComponent<GraphicRaycaster>() == null && canvas.GetComponentsInChildren<Graphic>().All(g => !g.raycastTarget), name + " highlight never intercepts clicks");
-        Check(dim.All(d => Mathf.Abs(d.color.a - .3f) < .001f), name + " uses the same 30% inventory dimmer");
+        Check(dim.All(d => Mathf.Abs(d.color.a - (hint.DimsScreen ? .3f : 0f)) < .001f), name + (hint.DimsScreen ? " uses the same 30% inventory dimmer" : " (dialogue) shows the dialogue triangle without a dimmer"));
         var rect = (RectTransform)button.transform;
         var corners = new Vector3[4]; rect.GetWorldCorners(corners);
         var parentCanvas = button.GetComponentInParent<Canvas>();
