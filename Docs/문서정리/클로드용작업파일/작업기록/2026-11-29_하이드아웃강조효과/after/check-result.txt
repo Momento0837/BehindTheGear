@@ -1,0 +1,74 @@
+PASS fresh sandbox starts before the clinic tutorial
+PASS locked clinic has no tutorial highlight
+PASS Selena arrival begins the real tutorial dialogue
+PASS story dialogue uses the shared Canvas prefab
+PASS story dialogue body is active
+PASS story dialogue has visible screen dimensions (1674.98, 140.53)
+PASS story dialogue completes normally
+PASS arrival dialogue unlocks the clinic
+PASS 01-clinic becomes the highlight target
+PASS 01-clinic retains a visible highlight
+PASS 01-clinic highlight never intercepts clicks
+PASS 01-clinic uses the same 30% inventory dimmer
+PASS 01-clinic target has visible screen dimensions (145.82, 145.82)
+PASS 01-clinic border fits actual button size (145.82, 145.82)
+PASS 01-clinic does not modify the target Canvas hierarchy
+PASS 치료 부스 Facility Icon receives the first UI raycast
+PASS real clinic button enters treatment scene
+PASS treatment retains the same sandbox player
+PASS 02-introduction becomes the highlight target
+PASS 02-introduction retains a visible highlight
+PASS 02-introduction highlight never intercepts clicks
+PASS 02-introduction (dialogue) shows the dialogue triangle without a dimmer
+PASS 02-introduction target has visible screen dimensions (2216.51, 256.65)
+PASS 02-introduction border fits actual button size (2216.51, 256.65)
+PASS 02-introduction does not modify the target Canvas hierarchy
+PASS treatment introduction can advance
+PASS Dialogue box receives the first UI raycast
+PASS treatment introduction can advance
+PASS Dialogue box receives the first UI raycast
+PASS 03-heal becomes the highlight target
+PASS 03-heal retains a visible highlight
+PASS 03-heal highlight never intercepts clicks
+PASS 03-heal uses the same 30% inventory dimmer
+PASS 03-heal target has visible screen dimensions (408.30, 72.91)
+PASS 03-heal border fits actual button size (408.30, 72.91)
+PASS 03-heal does not modify the target Canvas hierarchy
+PASS Heal receives the first UI raycast
+PASS first heal starts post-treatment dialogue
+PASS completed heal removes its highlight during dialogue
+PASS story dialogue uses the shared Canvas prefab
+PASS story dialogue body is active
+PASS story dialogue has visible screen dimensions (1674.98, 140.53)
+PASS story dialogue completes normally
+PASS post-treatment dialogue unlocks the potion booth
+PASS 04-return becomes the highlight target
+PASS 04-return retains a visible highlight
+PASS 04-return highlight never intercepts clicks
+PASS 04-return uses the same 30% inventory dimmer
+PASS 04-return target has visible screen dimensions (364.56, 61.25)
+PASS 04-return border fits actual button size (364.56, 61.25)
+PASS 04-return does not modify the target Canvas hierarchy
+PASS Back to base receives the first UI raycast
+PASS return button restores the base
+PASS 05-potions becomes the highlight target
+PASS 05-potions retains a visible highlight
+PASS 05-potions highlight never intercepts clicks
+PASS 05-potions uses the same 30% inventory dimmer
+PASS 05-potions target has visible screen dimensions (145.82, 145.82)
+PASS 05-potions border fits actual button size (145.82, 145.82)
+PASS 05-potions does not modify the target Canvas hierarchy
+PASS 물약 보관대 Facility Icon receives the first UI raycast
+PASS 06-receive becomes the highlight target
+PASS 06-receive retains a visible highlight
+PASS 06-receive highlight never intercepts clicks
+PASS 06-receive uses the same 30% inventory dimmer
+PASS 06-receive target has visible screen dimensions (421.14, 46.55)
+PASS 06-receive border fits actual button size (421.14, 46.55)
+PASS 06-receive does not modify the target Canvas hierarchy
+PASS Use Facility receives the first UI raycast
+PASS highlighted receive button grants the actual potion
+PASS completed tutorial removes both the border and dimmer
+PASS completed tutorial does not restart on returning to overview
+Runtime errors: 0
+PASS clinic tutorial checks

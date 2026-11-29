@@ -1,0 +1,33 @@
+0.3 anim=Idle_2 phase=None engaged=False see=True dist=7.5 dy=-0.7 snipeIn=-20.9 shotIn=-20.9 reticle=False aiOn=True
+1.0 anim=Aim_0 phase=Aim engaged=True see=True dist=7.5 dy=-0.7 snipeIn=3.3 shotIn=-21.6 reticle=False aiOn=True
+1.2 ** moved to map edge x=25.4
+1.7 anim=Reload_0 phase=Reload engaged=True see=True dist=29.8 dy=-0.7 snipeIn=2.6 shotIn=-22.3 reticle=False aiOn=True
+2.4 anim=Reload_1 phase=Reload engaged=True see=True dist=29.8 dy=-0.7 snipeIn=1.9 shotIn=-23.0 reticle=False aiOn=True
+3.1 anim=Walk_0 phase=None engaged=True see=True dist=28.8 dy=-0.7 snipeIn=1.2 shotIn=1.2 reticle=False aiOn=True
+3.8 anim=Walk_1 phase=None engaged=True see=True dist=26.0 dy=-0.7 snipeIn=0.5 shotIn=0.5 reticle=False aiOn=True
+4.5 anim=Aim_0 phase=Track engaged=True see=True dist=23.9 dy=-0.7 snipeIn=-0.2 shotIn=-0.2 reticle=True aiOn=True
+5.2 anim=Aim_0 phase=Track engaged=True see=True dist=23.9 dy=-0.7 snipeIn=-0.9 shotIn=-0.9 reticle=True aiOn=True
+5.9 anim=Aim_0 phase=Lock engaged=True see=True dist=23.9 dy=-0.7 snipeIn=-1.6 shotIn=-1.6 reticle=True aiOn=True
+6.7 anim=Reload_0 phase=Reload engaged=True see=True dist=23.9 dy=-0.7 snipeIn=8.5 shotIn=-2.3 reticle=False aiOn=True
+7.4 anim=Reload_1 phase=Reload engaged=True see=True dist=23.9 dy=-0.7 snipeIn=7.8 shotIn=-3.0 reticle=False aiOn=True
+8.1 anim=Walk_0 phase=None engaged=True see=True dist=22.5 dy=-0.7 snipeIn=7.1 shotIn=1.2 reticle=False aiOn=True
+8.8 anim=Walk_1 phase=None engaged=True see=True dist=19.8 dy=-0.7 snipeIn=6.4 shotIn=0.5 reticle=False aiOn=True
+9.5 anim=Walk_0 phase=None engaged=True see=True dist=17.0 dy=-0.7 snipeIn=5.7 shotIn=-0.2 reticle=False aiOn=True
+10.2 anim=Walk_1 phase=None engaged=True see=True dist=14.2 dy=-0.7 snipeIn=5.0 shotIn=-0.9 reticle=False aiOn=True
+10.9 anim=Walk_0 phase=None engaged=True see=True dist=11.4 dy=-0.7 snipeIn=4.3 shotIn=-1.7 reticle=False aiOn=True
+11.6 anim=Aim_0 phase=Aim engaged=True see=True dist=11.0 dy=-0.7 snipeIn=3.6 shotIn=-2.4 reticle=False aiOn=True
+12.3 anim=Fire_1 phase=Fire engaged=True see=True dist=11.0 dy=-0.7 snipeIn=2.9 shotIn=-3.1 reticle=False aiOn=True
+13.0 anim=Reload_1 phase=Reload engaged=True see=True dist=11.0 dy=-0.7 snipeIn=2.2 shotIn=-3.8 reticle=False aiOn=True
+13.7 anim=Idle_0 phase=None engaged=True see=True dist=11.0 dy=-0.7 snipeIn=1.5 shotIn=1.4 reticle=False aiOn=True
+14.4 anim=Idle_0 phase=None engaged=True see=True dist=11.0 dy=-0.7 snipeIn=0.8 shotIn=0.7 reticle=False aiOn=True
+15.1 anim=Aim_0 phase=Aim engaged=True see=True dist=11.0 dy=-0.7 snipeIn=0.1 shotIn=0.0 reticle=False aiOn=True
+15.8 anim=Aim_0 phase=Aim engaged=True see=True dist=11.0 dy=-0.7 snipeIn=-0.6 shotIn=-0.7 reticle=False aiOn=True
+16.5 anim=Reload_0 phase=Reload engaged=True see=True dist=11.0 dy=-0.7 snipeIn=-1.3 shotIn=-1.4 reticle=False aiOn=True
+17.2 anim=Reload_1 phase=Reload engaged=True see=True dist=11.0 dy=-0.7 snipeIn=-2.0 shotIn=-2.2 reticle=False aiOn=True
+17.9 anim=Idle_1 phase=None engaged=True see=True dist=11.0 dy=-0.7 snipeIn=-2.7 shotIn=1.2 reticle=False aiOn=True
+18.6 anim=Idle_1 phase=None engaged=True see=True dist=11.0 dy=-0.7 snipeIn=-3.4 shotIn=0.5 reticle=False aiOn=True
+19.3 anim=Aim_0 phase=Track engaged=True see=True dist=11.0 dy=-0.7 snipeIn=-4.1 shotIn=-0.2 reticle=True aiOn=True
+20.0 anim=Aim_0 phase=Track engaged=True see=True dist=11.0 dy=-0.7 snipeIn=-4.8 shotIn=-0.9 reticle=True aiOn=True
+20.7 anim=Aim_0 phase=Lock engaged=True see=True dist=11.0 dy=-0.7 snipeIn=-5.5 shotIn=-1.6 reticle=True aiOn=True
+21.4 anim=Reload_0 phase=Reload engaged=True see=True dist=11.0 dy=-0.7 snipeIn=8.5 shotIn=-2.3 reticle=False aiOn=True
+end

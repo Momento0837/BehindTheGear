@@ -1,0 +1,39 @@
+fight started; player stays at the start
+0.0 anim=Idle_1 engaged=False dist=20.4 onScreen=False reticle=False bubble=False
+1.0 anim=Idle_2 engaged=False dist=20.4 onScreen=False reticle=False bubble=False
+2.0 anim=Idle_0 engaged=False dist=20.4 onScreen=False reticle=False bubble=False
+3.0 anim=Walk_1 engaged=False dist=21.4 onScreen=False reticle=False bubble=False
+4.0 anim=Idle_0 engaged=False dist=22.4 onScreen=False reticle=False bubble=False
+5.0 anim=Idle_2 engaged=False dist=22.4 onScreen=False reticle=False bubble=False
+6.0 anim=Idle_0 engaged=False dist=22.4 onScreen=False reticle=False bubble=False
+7.0 anim=Walk_0 engaged=False dist=21.6 onScreen=False reticle=False bubble=False
+8.0 anim=Walk_1 engaged=False dist=18.9 onScreen=False reticle=False bubble=False
+9.0 anim=Idle_0 engaged=False dist=18.4 onScreen=False reticle=False bubble=False
+10.0 ** 10 s without approaching -> engaged=False; now the player meets him on screen (he is placed 8 units away)
+10.0 anim=Walk_0 engaged=False dist=7.9 onScreen=True reticle=False bubble=False
+11.0 anim=Aim_0 engaged=True dist=7.8 onScreen=True reticle=False bubble=False
+12.0 anim=Reload_1 engaged=True dist=7.8 onScreen=True reticle=False bubble=False
+12.5 ** after noticing: moved to the map edge (dist 29.8)
+13.0 anim=Walk_0 engaged=True dist=28.1 onScreen=False reticle=False bubble=True
+14.0 anim=Walk_1 engaged=True dist=24.1 onScreen=False reticle=False bubble=True
+14.4 anim=Aim_0 engaged=True dist=23.9 onScreen=False reticle=True bubble=True
+14.8 anim=Aim_0 engaged=True dist=23.9 onScreen=False reticle=True bubble=True
+15.2 anim=Aim_0 engaged=True dist=23.9 onScreen=False reticle=True bubble=True
+15.6 anim=Aim_0 engaged=True dist=23.9 onScreen=False reticle=True bubble=True
+16.6 anim=Reload_0 engaged=True dist=23.9 onScreen=False reticle=False bubble=True
+17.6 anim=Walk_0 engaged=True dist=23.0 onScreen=False reticle=False bubble=True
+18.7 anim=Walk_1 engaged=True dist=19.1 onScreen=False reticle=False bubble=True
+19.7 anim=Walk_1 engaged=True dist=15.1 onScreen=False reticle=False bubble=True
+20.7 anim=Walk_0 engaged=True dist=11.1 onScreen=False reticle=False bubble=True
+21.7 anim=Aim_0 engaged=True dist=7.8 onScreen=True reticle=False bubble=False
+22.7 anim=Fire_1 engaged=True dist=7.8 onScreen=True reticle=False bubble=False
+23.7 anim=Reload_1 engaged=True dist=7.8 onScreen=True reticle=False bubble=False
+24.7 anim=Idle_2 engaged=True dist=7.8 onScreen=True reticle=False bubble=False
+25.6 anim=Aim_0 engaged=True dist=7.8 onScreen=True reticle=True bubble=False
+26.0 anim=Aim_0 engaged=True dist=7.8 onScreen=True reticle=True bubble=False
+26.4 anim=Aim_0 engaged=True dist=7.8 onScreen=True reticle=True bubble=False
+26.8 anim=Aim_0 engaged=True dist=7.8 onScreen=True reticle=True bubble=False
+27.2 anim=Aim_0 engaged=True dist=7.8 onScreen=True reticle=True bubble=False
+28.2 anim=Reload_0 engaged=True dist=7.8 onScreen=True reticle=False bubble=False
+29.2 anim=Idle_1 engaged=True dist=7.8 onScreen=True reticle=False bubble=False
+end

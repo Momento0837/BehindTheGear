@@ -88,3 +88,13 @@
 2. 임시 도트를 정식 아트로 교체 (같은 파일 이름·48×48 프레임 유지 시 클립 수정 불필요).
 3. 밸런스: 피해 최소값 1 + 플레이어 HP 10이라 3마리에게 둘러싸이면 초당 약 3 피해. 체감 후 휴식 시간·무리 수 조정.
 4. Forest 외 다른 맵 배치, 살쾡이 처치를 Forest 클리어 조건에 넣을지는 다음 단계에서 결정.
+
+## 7. 갱단 부두목 '볼트' (중간 몹, Elite) — 2026-11-29
+
+계획·결정·진행 기록 전체: `Docs/GangLieutenantPlan.md` (§8 결정 사항, §8.4~8.6 마일스톤 메모).
+
+- 갱단 GangB 프레임 위에 장비만 덧그린 72×56 스프라이트(`Tools/GangLieutenantArt/`, `Assets/!Animation/GangLieutenant/`).
+- 기존 `MonsterFollowController` + 프로필 `Resources/Monsters/GangLieutenant` + 원거리 컴포넌트 `MonsterRifleTactics`(수치 `Resources/Monsters/GangLieutenantRifle`).
+- 가까우면 사시미 칼, 멀면 조준 사격(조준 시작 순간 방향 고정), 9초마다 타겟팅 저격(조준경 추적 1.5초 → 0.3초 고정 → 그 자리에 꽂힘).
+- Forest 갱단 뒤 1명, 컷씬 전부터 대기, 처치해야 포탈 열림. 필드 저장 `FieldMonsterState.kind = "GangLieutenant"`.
+- 개발 키 F3(에디터 전용 테스트 소환). 효과음은 합성 임시음(`Resources/Audio/Lieutenant/`).

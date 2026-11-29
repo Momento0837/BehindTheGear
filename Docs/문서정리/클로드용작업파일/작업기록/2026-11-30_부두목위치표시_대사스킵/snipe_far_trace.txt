@@ -1,0 +1,18 @@
+before engage: engaged=False bubble=False dist=20.7
+0.3 Idle dist=20.7 engaged=False bubble=False
+0.8 ** lieutenant brought to 8 units (he notices)
+0.8 Aim dist=8.0 engaged=True bubble=False
+1.3 normal aim: aim-line pixels on screen=0
+1.8 Fire dist=8.0 engaged=True bubble=False
+2.1 ** lieutenant moved far (dist 28.0)
+2.1 Reload dist=28.0 engaged=True bubble=False
+3.3 Idle dist=28.0 engaged=True bubble=False
+3.4 Walk dist=27.9 engaged=True bubble=False
+4.8 Aim dist=22.1 engaged=True bubble=False
+4.9 Aim+reticle dist=22.1 engaged=True bubble=False
+6.7 Fire dist=22.1 engaged=True bubble=False
+7.0 Reload dist=22.1 engaged=True bubble=False
+8.2 Idle dist=22.1 engaged=True bubble=False
+8.2 Walk dist=22.1 engaged=True bubble=False
+11.0 Aim dist=11.0 engaged=True bubble=False
+end firstSnipeDelay restored=4 player hp=6

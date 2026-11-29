@@ -1,0 +1,24 @@
+0.33 Idle_1 hp=80
+0.41 Idle_2 hp=80
+0.66 Idle_0 hp=80
+0.89 Idle_1 hp=80
+1.12 Idle_2 hp=80
+1.38 Idle_0 hp=80
+1.44 Aim_0 hp=80
+2.44 Fire_0 hp=80
+2.51 Fire_1 hp=80
+2.76 Reload_0 hp=80
+3.36 Reload_1 hp=80
+3.96 Idle_0 hp=80
+3.96 ** player melee #1 -> hp 80 -> 80 sprite GangLieutenant_Idle_0
+3.97 Guard_1 hp=80
+4.07 Guard_0 hp=80
+4.32 Attack_0 hp=80
+4.32 ** counter attack started
+4.55 Attack_1 hp=80
+4.89 Attack_2 hp=80
+5.20 Walk_0 hp=80
+5.90 Walk_1 hp=80
+5.96 Aim_0 hp=80
+6.96 Fire_0 hp=80
+end guardChance restored=0.35

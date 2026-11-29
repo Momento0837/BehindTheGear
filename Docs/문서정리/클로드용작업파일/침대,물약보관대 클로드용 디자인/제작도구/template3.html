@@ -1,0 +1,144 @@
+<title>@@TITLE@@</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DungGeunMo&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
+<style>
+/* Layout: one 16:9 game screen laid out on the game's 1600x900 reference grid (--u = one reference pixel), notes below.
+   UI colours are the treatment booth's own (TreatmentRoomScene palette). Single dark look on purpose. */
+:root{
+  color-scheme:dark;
+  --void:#15100d; --line:#3d3937; --fg:#e9ddd6; --dim:#a39690; --copper:#e59957;
+  --slate:#1e2624; --linen:#eef1e9; --sage:#9cc3a8; --deep:#2f6b5a; --ready:#4fae7c; --brass:#d4a652;
+  --red:#c8574a; --teal:#3e8a9a; --blue:#3b86d6; --card:#f8f9f5; --chip:#f3dcd6; --grey:#8b948f;
+  --pix:"DungGeunMo","Galmuri11","D2Coding",monospace;
+  --txt:"IBM Plex Sans KR","Malgun Gothic",system-ui,sans-serif;
+}
+body{background:var(--void);color:var(--fg);font-family:var(--txt);line-height:1.6}
+.wrap{max-width:1280px;margin:0 auto;padding-block:28px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:22px}
+h1{font-family:var(--pix);font-weight:400;font-size:1.75rem;margin:0;color:var(--copper);text-wrap:balance}
+.lead{margin:6px 0 0;color:var(--dim);max-width:68ch}
+.stage{position:relative;aspect-ratio:16/9;max-width:100%;background:var(--void);border:2px solid var(--line);container-type:inline-size;overflow:hidden;font-family:var(--pix);--u:calc(100cqw / 1600)}
+.scene{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+.vig{position:absolute;inset:0;background:radial-gradient(ellipse at 40% 45%,transparent 45%,rgba(0,0,0,.5) 100%);pointer-events:none}
+.a{position:absolute;left:calc(var(--x)*var(--u));top:calc(var(--y)*var(--u));width:calc(var(--w)*var(--u));height:calc(var(--h)*var(--u));font-size:calc(var(--f,18)*var(--u));line-height:1.15;box-sizing:border-box}
+.ch{clip-path:polygon(calc(6*var(--u)) 0,calc(100% - 6*var(--u)) 0,100% calc(6*var(--u)),100% calc(100% - 6*var(--u)),calc(100% - 6*var(--u)) 100%,calc(6*var(--u)) 100%,0 calc(100% - 6*var(--u)),0 calc(6*var(--u)))}
+.mid{display:flex;align-items:center}
+.back{background:rgba(30,38,36,.85);color:var(--linen);padding-left:calc(16*var(--u));gap:calc(14*var(--u))}
+.back kbd{font:inherit;font-size:.72em;background:rgba(238,241,233,.16);padding:.15em .5em}
+.hud{background:rgba(14,17,16,.82);color:var(--linen);padding:calc(6*var(--u)) calc(10*var(--u));border-top:calc(2*var(--u)) solid var(--c)}
+.hud small{display:block;font-size:.62em;color:var(--grey)}
+/* Panel: plain flat fill and a single border, in two tones taken from the designer's own UI (button frame / inventory book). */
+.t-dark{--p-bg:#2a1d17;--p-edge:#8c4d32;--p-ink:#ead9c0;--p-lab:#b99b86;--p-rule:#5a3d2e;--box:#382820;--acc:#e59957;--act-bg:#8c4d32;--act-edge:#e59957;--act-ink:#f7d1c5;--seg-off:#4a352a}
+.t-light{--p-bg:#b4a296;--p-edge:#632709;--p-ink:#2c1608;--p-lab:#6b4a3a;--p-rule:#947968;--box:#c6b7ab;--acc:#8c3a12;--act-bg:#7d4932;--act-edge:#452007;--act-ink:#f7e6d8;--seg-off:#947968}
+.paper{background:var(--p-bg);color:var(--p-ink);border:calc(3*var(--u)) solid var(--p-edge)}
+.rule{background:var(--p-rule)}
+.lab{color:var(--p-lab)}
+.big{color:var(--p-ink)}
+.state{color:var(--acc);text-align:right}
+.gauge{display:flex;gap:calc(3*var(--u))}
+.gauge i{flex:1;background:var(--acc)}
+.done .gauge i{background:var(--seg-off)}.done .gauge i:first-child{background:var(--acc)}
+.act{font:inherit;font-size:calc(22*var(--u));border:calc(2*var(--u)) solid var(--act-edge);background:var(--act-bg);color:var(--act-ink);cursor:pointer;justify-content:center}
+.act:hover{filter:brightness(1.12)}
+.act:focus-visible,.reset:focus-visible,.switch button:focus-visible{outline:2px solid var(--copper);outline-offset:2px}
+.act:disabled{background:var(--seg-off);border-color:var(--p-rule);color:var(--p-lab);cursor:default;filter:none}
+.card{background:var(--box)}
+.px{image-rendering:pixelated}
+.lvn{justify-content:center;color:#2c1608}
+.eff b{font-weight:400;color:var(--acc)}
+.cost{color:var(--p-lab)}
+.t-dark{--need:#e58a7c}.t-light{--need:#a3261a}
+.sec{background:var(--box)}
+.row{display:flex;align-items:center;gap:calc(12*var(--u))}
+.ctr{justify-content:center}
+.ic{width:1.15em;height:1.15em;flex:none}
+.badge{background:var(--box);color:var(--acc)}
+.sub{color:var(--p-lab)}
+.next{color:var(--acc);font-size:1.18em}
+.tile{background:var(--p-bg);color:var(--need);gap:calc(10*var(--u))}
+.tile svg,.tile img{width:calc(40*var(--u));height:calc(40*var(--u));flex:none}
+.slot{background:var(--p-bg);border:calc(2*var(--u)) solid var(--p-rule)}
+.slot img{width:78%;height:78%;image-rendering:pixelated}
+.done .slot img{opacity:.12}
+.ghost{border:calc(2*var(--u)) solid var(--p-rule);color:var(--p-lab)}
+.bar{background:var(--seg-off)}.bar i{display:block;height:100%;width:100%;background:var(--acc)}
+.done .bar i{width:4%}
+.tab{background:var(--sage);color:var(--slate);padding-left:calc(18*var(--u));clip-path:polygon(calc(6*var(--u)) 0,calc(100% - 6*var(--u)) 0,100% calc(6*var(--u)),100% 100%,0 100%,0 calc(6*var(--u)))}
+.dlg{background:rgba(30,38,36,.94);border-top:calc(3*var(--u)) solid var(--brass)}
+.face{border:calc(4*var(--u)) solid var(--brass);background:var(--deep);object-fit:cover}
+.body{color:var(--linen)}
+.mark{color:var(--linen);text-align:right}
+.toast{color:var(--linen);text-shadow:0 2px 0 #000;opacity:0;transition:opacity .25s;justify-content:center;pointer-events:none}
+.toast.on{opacity:1}
+.tools{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.reset{font:inherit;font-size:.85rem;background:none;border:1px solid var(--line);color:var(--dim);padding:4px 12px;cursor:pointer}
+.tools span{color:var(--dim);font-size:.85rem}
+.switch{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.switch span{font-family:var(--pix);color:var(--dim);margin-right:4px}
+.switch button{font-family:var(--pix);font-size:.95rem;background:none;color:var(--fg);border:1px solid var(--line);padding:6px 12px;cursor:pointer}
+.switch button[aria-pressed="true"]{background:#8c4d32;border-color:var(--copper);color:#f7d1c5}
+.switch button:focus-visible{outline:2px solid var(--copper);outline-offset:2px}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px}
+.notes h2{font-family:var(--pix);font-weight:400;font-size:1.1rem;margin:0 0 6px;color:var(--copper)}
+.notes ul{margin:0;padding-left:1.1em;color:var(--dim);font-size:.92rem}
+.notes li{margin:3px 0}.notes b{color:var(--fg);font-weight:500}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>@@H1@@</h1>
+    <p class="lead">@@LEAD@@</p>
+  </header>
+
+  <div class="switch" role="group" aria-label="패널 색">
+    <span>패널 색</span>
+    <button type="button" id="theme-dark" data-t="t-dark" aria-pressed="true">1. 어두운 갈색</button>
+    <button type="button" id="theme-light" data-t="t-light" aria-pressed="false">2. 밝은 베이지</button>
+  </div>
+
+  <div class="stage t-dark" id="stage">
+    <img class="scene" id="scene" alt="@@ALT@@" src="@@IMG0@@">
+    <div class="vig"></div>
+    <div class="a ch mid back" style="--x:40;--y:28;--w:250;--h:42">← 기지로 돌아가기 <kbd>ESC</kbd></div>
+    <div class="a hud" style="--x:1096;--y:14;--w:106;--h:50;--f:17;--c:#c8574a"><small>HP</small>10/10</div>
+    <div class="a hud" style="--x:1208;--y:14;--w:106;--h:50;--f:17;--c:#3e8a9a"><small>MP</small>100/100</div>
+    <div class="a hud" style="--x:1320;--y:14;--w:106;--h:50;--f:17;--c:#d4a652"><small>코인</small>0</div>
+    <div class="a hud" style="--x:1432;--y:14;--w:106;--h:50;--f:17;--c:#8b948f"><small>AP</small>0</div>
+
+    <div class="a paper" style="--x:1048;--y:88;--w:492;--h:@@PH@@">
+@@PANEL@@
+    </div>
+
+    <div class="a mid toast" id="toast" style="--x:200;--y:96;--w:700;--h:40;--f:24"></div>
+
+    <div class="a mid tab" style="--x:64;--y:648;--w:190;--h:44;--f:26">Selena</div>
+    <div class="a ch dlg" style="--x:40;--y:692;--w:1520;--h:176"></div>
+    <img class="a face" alt="셀레나" src="@@FACE@@" style="--x:58;--y:711;--w:140;--h:140">
+    <div class="a body" id="say" style="--x:226;--y:720;--w:1290;--h:120;--f:30" data-done="@@SAYDONE@@">@@SAY@@</div>
+    <div class="a mark" style="--x:1500;--y:832;--w:30;--h:20;--f:18">▼</div>
+  </div>
+
+  <div class="tools">
+    <button class="reset" id="reset" type="button">처음 상태로</button>
+    <span>@@HINT@@</span>
+  </div>
+
+  <div class="notes">
+@@NOTES@@
+  </div>
+</div>
+
+<script>
+const stage=document.getElementById('stage'), scene=document.getElementById('scene'), act=document.getElementById('act'), toast=document.getElementById('toast');
+const IMG=["@@IMG0@@","@@IMG1@@"], swaps=[...document.querySelectorAll('[data-done]')].map(e=>[e,e.textContent,e.dataset.done]);
+function draw(done){
+  stage.classList.toggle('done',done); scene.src=IMG[done?1:0]; act.disabled=done&&@@DISABLE@@;
+  swaps.forEach(([e,a,b])=>e.textContent=done?b:a);
+}
+act.addEventListener('click',()=>{ if(stage.classList.contains('done'))return; draw(true);
+  toast.textContent="@@TOAST@@"; toast.classList.add('on'); setTimeout(()=>toast.classList.remove('on'),1500); });
+document.getElementById('reset').addEventListener('click',()=>draw(false));
+document.querySelectorAll('.switch button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('.switch button').forEach(o=>o.setAttribute('aria-pressed',o===b));
+  stage.classList.remove('t-dark','t-light'); stage.classList.add(b.dataset.t);
+}));
+</script>

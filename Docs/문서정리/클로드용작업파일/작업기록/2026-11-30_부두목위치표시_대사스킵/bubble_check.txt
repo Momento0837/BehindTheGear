@@ -1,0 +1,1 @@
+engaged=True vp=(1.84, 0.29, 27.24) bubble=True a=1.00 dialogue=False

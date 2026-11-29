@@ -1,0 +1,106 @@
+<title>@@TITLE@@</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DungGeunMo&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
+<style>
+/* Layout: a ratio switcher on top, then three 16:9 game screens stacked with notes beside each. Single dark look in the designer's base palette. */
+:root{
+  color-scheme:dark;
+  --void:#15100d; --line:#3d3937; --fg:#e9ddd6; --dim:#a39690; --col:#1d1512;
+  --copper:#e59957; --copper-d:#8c4d32; --cream:#f7d1c5;
+  --pix:"DungGeunMo","Galmuri11","D2Coding",monospace;
+  --txt:"IBM Plex Sans KR","Malgun Gothic",system-ui,sans-serif;
+}
+body{background:var(--void);color:var(--fg);font-family:var(--txt);line-height:1.6}
+.wrap{max-width:1180px;margin:0 auto;padding-block:28px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:32px}
+h1{font-family:var(--pix);font-weight:400;font-size:1.75rem;margin:0;color:var(--copper);text-wrap:balance}
+.lead{margin:6px 0 0;color:var(--dim);max-width:66ch}
+.switch{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.switch span{font-family:var(--pix);color:var(--dim);margin-right:4px}
+.switch button{font-family:var(--pix);font-size:.95rem;background:none;color:var(--fg);border:1px solid var(--line);padding:6px 12px;cursor:pointer}
+.switch button[aria-pressed="true"]{background:var(--copper-d);border-color:var(--copper);color:var(--cream)}
+.switch button:focus-visible,.btn:focus-visible,.reset:focus-visible{outline:2px solid var(--copper);outline-offset:2px}
+.concept{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:20px;align-items:start}
+@media (max-width:860px){.concept{grid-template-columns:minmax(0,1fr)}}
+.stage{position:relative;aspect-ratio:16/9;max-width:100%;background:var(--void);border:2px solid var(--line);container-type:inline-size;overflow:hidden}
+.scene{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;object-position:left bottom;image-rendering:pixelated}
+.colbg{position:absolute;left:62%;right:0;top:0;bottom:0;background:var(--col);border-left:.4cqw solid var(--copper-d);display:none}
+.ui{position:absolute;font-family:var(--pix);font-size:max(8px,1.9cqw);line-height:1.35}
+.back{left:2.5%;top:4%;color:var(--fg);text-shadow:0 2px 0 #000}
+.toast{left:30%;top:5%;transform:translateX(-50%);color:var(--cream);text-shadow:0 2px 0 #000;opacity:0;transition:opacity .25s;white-space:nowrap;pointer-events:none}
+.toast.on{opacity:1}
+.box{border-style:solid;border-width:2.2cqw;border-image:url(@@FRAME@@) 8 fill / 2.2cqw stretch;image-rendering:pixelated}
+.panel{display:flex;flex-direction:column;gap:.5em;padding:.2em .5em .5em}
+.ttl{color:var(--copper);font-size:1.2em}
+.info{display:flex;align-items:center;gap:.5em}
+.info img{width:2.6em;height:2.6em;object-fit:contain;image-rendering:pixelated}
+.st{color:var(--dim)}
+.btn{font:inherit;cursor:pointer;border:0;color:var(--cream);padding:.55em .4em;background:url(@@BTN@@) center/100% 100% no-repeat;image-rendering:pixelated;text-shadow:0 1px 0 #2c1608}
+.btn:hover{filter:brightness(1.2)}
+.btn:disabled{filter:grayscale(1) brightness(.6);cursor:default}
+.upg{display:flex;align-items:center;gap:.5em;border-top:1px solid var(--copper-d);padding-top:.5em;color:var(--fg)}
+.upg img.gear{width:2.2em;height:2.2em;image-rendering:pixelated}
+.upg img.plus{width:1.6em;height:1.6em;image-rendering:pixelated;margin-left:auto}
+.upg small{display:block;font-size:1em;color:var(--dim)}
+.sel{display:flex;align-items:center;gap:.7em;padding:.1em .4em}
+.sel img{width:var(--face);height:var(--face);object-fit:cover;border:.35cqw solid var(--copper-d);flex:none}
+.say b{font-weight:400;color:var(--copper);display:block}
+/* ratio 1: room large, narrow panel, small Selena in the dialogue bar */
+.l1 .panel{right:2.5%;top:12%;width:27%}
+.l1 .sel{left:2.5%;right:33.5%;bottom:4%;--face:8.5cqw}
+/* ratio 2: room 6 : info column 4, Selena card on top of the panel */
+.l2 .scene{width:62%}
+.l2 .colbg{display:block}
+.l2 .sel{left:64.5%;right:2%;top:5%;--face:12cqw}
+.l2 .panel{left:64.5%;right:2%;top:33%}
+.l2 .toast{left:31%}
+/* ratio 3: room full width, bottom band, larger Selena */
+.l3 .sel{left:2.5%;bottom:4%;width:45%;--face:14cqw}
+.l3 .panel{right:2.5%;bottom:4%;width:45%;display:grid;grid-template-columns:1fr 1fr;column-gap:.8em;align-items:center}
+.l3 .ttl{grid-column:1/3}
+.l3 .upg{border-top:0;padding-top:0;grid-column:1/3}
+.side h2{font-family:var(--pix);font-weight:400;font-size:1.25rem;margin:0 0 4px;color:var(--fg)}
+.side .tag{font-family:var(--pix);color:var(--copper);font-size:.85rem;letter-spacing:.04em}
+.side p{margin:8px 0;color:var(--dim);font-size:.92rem}
+.side dl{margin:10px 0 0;display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:.88rem}
+.side dt{font-family:var(--pix);color:var(--copper)}.side dd{margin:0;color:var(--fg)}
+.reset{font:inherit;font-size:.82rem;background:none;border:1px solid var(--line);color:var(--dim);padding:3px 10px;margin-top:12px;cursor:pointer}
+.common{border-top:1px solid var(--line);padding-top:20px;color:var(--dim);font-size:.92rem;max-width:70ch}
+.common strong{color:var(--fg);font-weight:500}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>@@H1@@</h1>
+    <p class="lead">@@LEAD@@</p>
+  </header>
+
+  <div class="switch" role="group" aria-label="화면 비율">
+    <span>화면 비율</span>
+    <button type="button" id="ratio-1" data-l="l1" aria-pressed="true">1. 방 크게 · 셀레나 작게</button>
+    <button type="button" id="ratio-2" data-l="l2" aria-pressed="false">2. 방 6 : 정보 4</button>
+    <button type="button" id="ratio-3" data-l="l3" aria-pressed="false">3. 아래 띠 · 셀레나 크게</button>
+  </div>
+@@SECTIONS@@
+
+  <p class="common"><strong>알아 두실 점.</strong> 방 그림은 디자이너의 기지 그림에서 뽑은 색과 기법(검은 외곽선 없음, 면 2~3톤, 윗모서리 밝은 1픽셀)으로 Claude가 새로 그린 배치 시안입니다. 패널 테두리, 버튼, 톱니, 더하기 버튼, 시설 아이콘, 셀레나 초상은 프로젝트에 있는 원본 이미지를 그대로 썼습니다. 셀레나 대사는 자리 확인용 예시 문장입니다. 조명(가장자리 어둠, 등불 번짐)은 게임 엔진에서 넣을 효과를 흉내 낸 것입니다.</p>
+</div>
+
+<script>
+const IMG=@@IMG@@, TXT=@@TXT@@;
+document.querySelectorAll('.switch button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('.switch button').forEach(o=>o.setAttribute('aria-pressed',o===b));
+  document.querySelectorAll('.stage').forEach(s=>{s.classList.remove('l1','l2','l3');s.classList.add(b.dataset.l);});
+}));
+document.querySelectorAll('.concept').forEach(el=>{
+  const k=el.dataset.k, img=el.querySelector('.scene'), btn=el.querySelector('.btn'), st=el.querySelector('.st'), toast=el.querySelector('.toast'), say=el.querySelector('.say span');
+  let done=false;
+  function draw(){
+    img.src=IMG[k][done?1:0]; btn.disabled=done; btn.textContent=done?TXT.btnDone:TXT.btn;
+    st.textContent=done?TXT.stDone:TXT.st; say.textContent=done?TXT.sayDone:TXT.say;
+  }
+  btn.addEventListener('click',()=>{ if(done)return; done=true; draw();
+    toast.textContent=TXT.toast; toast.classList.add('on'); setTimeout(()=>toast.classList.remove('on'),1400); });
+  el.querySelector('.reset').addEventListener('click',()=>{done=false;draw();});
+  draw();
+});
+</script>
