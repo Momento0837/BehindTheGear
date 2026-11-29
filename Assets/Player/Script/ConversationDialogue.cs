@@ -322,6 +322,7 @@ public sealed class ConversationDialogue : MonoBehaviour
         if (playerControlLock == null)
             playerControlLock = FindFirstObjectByType<PlayerControlLock>();
         CreateContinueIndicator();
+        holdSkip = DialogueHoldSkip.Attach(this, bodyText);   // "Ctrl 꾹 눌러 대사 스킵하기"
         SetVisible(false);
         LoadJson();
     }
@@ -711,9 +712,11 @@ public sealed class ConversationDialogue : MonoBehaviour
             yield return null;
     }
 
+    private DialogueHoldSkip holdSkip;
+
     private bool AdvancePressed()
     {
-        bool pressed = advanceRequested;
+        bool pressed = advanceRequested || (holdSkip != null && holdSkip.ConsumeStep());
         advanceRequested = false;
 
         return pressed;
