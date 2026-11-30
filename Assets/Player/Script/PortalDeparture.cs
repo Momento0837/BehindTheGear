@@ -50,6 +50,11 @@ public static class PortalDeparture
         bool inventoryEnabled = inventory != null && inventory.enabled;
         bool boundsEnabled = bounds != null && bounds.enabled;
         bool simulated = body != null && body.simulated;
+        // Acquire() clears velocity; retain the jump before taking the input lock.
+        float verticalVelocity = body != null ? body.linearVelocity.y : 0f;
+        bool grounded = verticalVelocity <= .2f && player.IsGroundedForStory;
+        Coroutine fallingDuringFade = null;
+        AirborneFadeMotion fallingMotion = null;
         CameraSuspension cameraSuspension = null;
         controls?.Acquire();
         try
@@ -59,7 +64,7 @@ public static class PortalDeparture
             cameraSuspension = new CameraSuspension(player, follow);
             if (body != null) { body.linearVelocity = Vector2.zero; body.simulated = false; }
             int direction = portal.ExitDirection;
-            player.SetCinematicWalking(true);
+            player.SetCinematicWalking(true, grounded);
             player.GetComponent<PlayerSpriteFacing>()?.FaceAttack(direction);
             var position = player.transform.position;
             float targetX = position.x + direction * 8;
@@ -68,15 +73,25 @@ public static class PortalDeparture
                     Mathf.Abs(camera.transform.position.z - position.z))).x;
             while (direction * (targetX - position.x) > .01f)
             {
+                position = player.transform.position;
                 position.x = Mathf.MoveTowards(position.x, targetX, player.RunningSpeed * Time.unscaledDeltaTime);
                 player.transform.position = position;
                 if (body != null) body.position = position;
+                if (!grounded) grounded = player.AdvanceCinematicFall(ref verticalVelocity, Time.unscaledDeltaTime);
                 yield return null;
+            }
+            // Reaching the exit starts the transition even if the jump has not landed.
+            if (!grounded)
+            {
+                fallingMotion = new AirborneFadeMotion(player, verticalVelocity);
+                fallingDuringFade = player.StartCoroutine(fallingMotion.Run());
             }
             yield return next();
         }
         finally
         {
+            if (fallingDuringFade != null && player != null) player.StopCoroutine(fallingDuringFade);
+            fallingMotion?.Dispose();
             // The new Garbage scene has already placed the player outside its camera.
             // Do not clamp it back inside or erase its launch velocity when this old portal finishes.
             if (!StorySceneFlow.GarbageArrivalOwnsMotion)
@@ -88,6 +103,46 @@ public static class PortalDeparture
             if (inventory != null) inventory.enabled = inventoryEnabled;
             cameraSuspension?.Release();
             if (controls != null) controls.Release();
+        }
+    }
+
+    private sealed class AirborneFadeMotion : IDisposable
+    {
+        private readonly PlayerMovement2D player;
+        private readonly Animator animator;
+        private readonly AnimatorUpdateMode previousMode;
+        private float verticalVelocity;
+        private bool disposed;
+
+        public AirborneFadeMotion(PlayerMovement2D actor, float velocity)
+        {
+            player = actor;
+            verticalVelocity = velocity;
+            animator = actor.GetComponent<Animator>();
+            previousMode = animator != null ? animator.updateMode : AnimatorUpdateMode.Normal;
+            if (animator != null) animator.updateMode = AnimatorUpdateMode.UnscaledTime;
+        }
+
+        public IEnumerator Run()
+        {
+            try
+            {
+                while (!disposed && player != null && !SceneFadeTransition.IsOpaque && !PortalArrival.IsEntering
+                    && !StorySceneFlow.GarbageArrivalOwnsMotion && !CutsceneVideoSequence.IsAnyVisible)
+                {
+                    if (!player.IsCinematicGrounded)
+                        player.AdvanceCinematicFall(ref verticalVelocity, Time.unscaledDeltaTime);
+                    yield return null;
+                }
+            }
+            finally { Dispose(); }
+        }
+
+        public void Dispose()
+        {
+            if (disposed) return;
+            disposed = true;
+            if (animator != null) animator.updateMode = previousMode;
         }
     }
 }
