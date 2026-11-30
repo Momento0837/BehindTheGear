@@ -45,6 +45,71 @@ Empty Object로 구성된 프리팹(`{맵이름}_Points_vN.prefab`)으로 내보
 | `Del` · `Ctrl+D` · `F` | 삭제 · 복제 · 맵 전체 보기 |
 | `G` · `S` | 그리드 · 스냅 켜기/끄기 |
 | `Ctrl+Z` / `Ctrl+Y` | 모든 편집 되돌리기/다시 실행 |
+| `PageUp` / `PageDown` | 이전 / 다음 단계(맵) 열기 |
+| `Shift+F` | 이어 보기 켜기/끄기(레벨 개요 모드로 전환됨) |
+
+레벨 개요 모드에서만 동작하거나 달라지는 입력:
+
+| 입력 | 동작 |
+|---|---|
+| `Alt+1`~`Alt+6` | 레이어 켜기/끄기 |
+| 좌클릭 | 메모 핀 추가(`핀 찍기` 켜짐) / 핀 선택·드래그 |
+| 오른쪽 클릭 | 핀 추가·삭제 메뉴 |
+| `Q` · `Esc` | 핀 찍기 끄기 |
+| `Del` | 선택한 핀 삭제 |
+| `1`~`4` · `Ctrl+D` | 동작하지 않음(포인트는 포인트 편집 모드에서만 바뀜) |
+
+## 레벨 개요 모드
+
+툴바 맨 왼쪽의 **[포인트 편집 | 레벨 개요]** 로 같은 창 안에서 모드를 바꿉니다.
+개요 모드는 맵을 단계 순서대로 넘겨 보며 검토하는 화면이고, **포인트와 원본 맵 프리팹은 바꾸지 않습니다.**
+
+### 사용 순서
+
+1. **모드 전환** — 툴바에서 `레벨 개요`를 누릅니다. 처음 쓰면 `Editor/LevelOverviewOrder.asset`이 기본값으로 만들어집니다.
+2. **단계 넘기기** — `◀ ▶` 버튼이나 `PageUp` / `PageDown`. 오른쪽 `단계 순서` 목록을 눌러도 됩니다.
+   기본 순서는 `#1_Forest → #2_Garbage → #3_Market → #5_Neighborhood`이며 순서 에셋에서 바꿉니다.
+3. **레이어 켜고 끄기** — 오른쪽 체크박스 또는 `Alt+1`~`Alt+6`.
+4. **이어 보기** — `Shift+F`로 순서의 맵을 가로로 이어 붙여 봅니다(읽기 전용). 다시 누르면 한 맵 보기로 돌아옵니다.
+5. **리뷰 메모** — `핀 찍기`가 켜진 상태에서 맵의 빈 곳을 클릭하면 핀이 생기고, 오른쪽에서 메모를 적습니다.
+6. **PNG 내보내기** — 오른쪽 `단계별 PNG 내보내기`에서 지금 켜져 있는 레이어 그대로 맵마다 한 장씩 저장합니다.
+
+### 레이어
+
+| 단축키 | 레이어 | 어디서 읽나 |
+|---|---|---|
+| `Alt+1` | 배경 | 스프라이트 중 Sorting Layer가 `BackGround`, `Far`인 것 |
+| `Alt+2` | 지형·발판 | 나머지 Sorting Layer(`Near`, `Default`, `ForeGround`) |
+| `Alt+3` | 충돌 영역 | 맵 프리팹 + **참조 씬**의 Collider2D 외곽선 (초록 = 막힘, 노랑 = 트리거, 흐림 = 꺼진 오브젝트) |
+| `Alt+4` | 포인트 | 편집 중인 포인트, 없으면 마지막으로 내보낸 `_Points_vN` |
+| `Alt+5` | 카메라 범위 · 16:9 화면 | 순서 에셋의 맵별 가로 범위 + 화면 사각형(마우스를 따라다님) |
+| `Alt+6` | 포탈 연결 | 참조 씬의 `ScenePortal2D`(저장된 목적지) + 순서 에셋의 포탈 연결 |
+
+배경/지형을 가르는 기준은 순서 에셋의 `Background Sorting Layers`에서 바꿉니다.
+
+### 순서·설정 에셋 (`LevelOverviewOrder`)
+
+오른쪽 `순서·설정 에셋 열기`로 Inspector에서 편집합니다. 에디터 전용 데이터라 빌드에 들어가지 않습니다.
+
+- **Maps** — 단계 순서. 맵마다 아래 값을 가집니다.
+  - `Reference Scene`: 이 맵이 실제로 놓인 씬. 충돌 영역·포탈을 여기서 **읽기 전용**으로 읽습니다
+    (미리보기 씬으로 잠깐 열었다 닫으므로 열어 둔 씬과 Hierarchy는 바뀌지 않습니다).
+  - `Camera Horizontal Bounds`, `Portals`: **참조 씬 좌표**로 적습니다. 맵 프리팹에는 이 값이 없고
+    게임에서는 실행 중에 코드(`StorySceneFlow`)가 정하기 때문에 여기에 따로 적어 둡니다.
+    기본값은 작성 시점의 코드 값을 옮긴 것이므로, **게임 코드의 숫자를 바꾸면 이 에셋도 같이 고쳐야 합니다.**
+    포탈의 `Destination Map` 기본값은 단계 순서를 따른 추정값입니다.
+- **Screen Height Override** — 16:9 화면 사각형의 세로 높이. 0이면 참조 씬의 Main Camera에서 계산합니다.
+
+### 리뷰 메모
+
+- 맵별로 `ReviewNotes/{맵 이름}.review.json`에 저장되며, 포인트 내보내기(`_Points_vN` 프리팹)와는 완전히 별개입니다.
+- 핀을 추가·이동·삭제하거나 메모를 고칠 때마다 바로 저장됩니다(`Ctrl+Z` 대상이 아닙니다).
+- 파일이 깨졌거나 더 새로운 형식이면 덮어쓰지 않고 그 맵의 메모 편집을 막은 뒤 이유를 표시합니다.
+
+### PNG 내보내기
+
+- 저장 위치: `Temp에 내보내기`(프로젝트 `Temp/MapOverview/`) 또는 `폴더 선택…`. 파일 이름은 `01_#1_Forest.png` 형식입니다.
+- 화면에 보이는 캔버스를 그대로 찍습니다. 해상도는 캔버스 크기와 같고, 내보내는 동안 창이 가려지면 안 됩니다.
 
 ## 좌표 계산 규칙
 
@@ -98,11 +163,16 @@ Empty Object로 구성된 프리팹(`{맵이름}_Points_vN.prefab`)으로 내보
 | 파일 | 역할 |
 |---|---|
 | `MapPointEditorWindow.cs` | 에디터 창(IMGUI): 목록, 캔버스 입력/그리기, 인스펙터, Undo |
+| `MapPointEditorWindow.Overview.cs` | 같은 창의 레벨 개요 모드: 단계 이동, 레이어, 이어 보기, 메모 핀, PNG |
+| `LevelOverviewOrder.cs` | 단계 순서·배경 기준·맵별 개요 값을 담는 ScriptableObject |
+| `MapOverviewSceneData.cs` | 참조 씬 **읽기 전용** 분석: 콜라이더 외곽선, 포탈, 씬 좌표 → 툴 좌표 |
+| `MapOverviewMath.cs` | 단계 이동·레이어 단축키·이어 보기 배치·화면 사각형 순수 함수(단위 테스트 대상) |
+| `MapReviewNotes.cs` | 리뷰 메모 JSON 읽기/쓰기(임시 파일에 쓴 뒤 교체) |
 | `MapPreviewModel.cs` | 맵 프리팹 **읽기 전용** 분석: 스프라이트 정렬, 영역, Z 후보 |
 | `MapPointExporter.cs` | 프리팹 생성(Preview Scene에서 조립 → 사용자 씬을 더럽히지 않음), 버전 검색, 불러오기 |
 | `MapPointMath.cs` | 좌표·버전·이름 규칙 순수 함수(단위 테스트 대상) |
 | `MapPointType.cs` / `MapPointData.cs` | 포인트 종류 정의 / 편집 데이터 |
-| `Tests/Editor/*` | EditMode 테스트 17개(계산 규칙 + 실제 프리팹 내보내기 왕복) |
+| `Tests/Editor/*` | EditMode 테스트 43개(계산 규칙 + 실제 프리팹 내보내기 왕복 + 레벨 개요) |
 
 ### 설계 포인트
 
@@ -116,8 +186,12 @@ Empty Object로 구성된 프리팹(`{맵이름}_Points_vN.prefab`)으로 내보
 
 - 미리보기는 SpriteRenderer만 그립니다(Tilemap 등 다른 Renderer는 그려지지 않지만 Z 기준 후보에는 포함).
 - 커스텀 셰이더 효과, 런타임 패럴랙스 이동은 미리보기에 반영되지 않습니다(에디터에 저장된 배치 기준).
+- 레벨 개요의 충돌 영역은 Box / Circle / Capsule(사각형 근사) / Polygon / Edge / Composite만 그립니다.
+  참조 씬에서는 맵의 가로 구간 안에 있는 콜라이더를 모두 그리므로 몬스터·아이템의 콜라이더도 함께 보입니다.
+- 카메라 범위와 포탈 연결은 게임 코드에서 자동으로 읽지 않습니다(순서 에셋에 적은 값 기준).
 
 ## 테스트 실행
 
 `Window ▸ General ▸ Test Runner ▸ EditMode` → `BehindTheGear.MapPointTool.Editor.Tests`
-(테스트는 `Assets/__MapPointToolTests__` 임시 폴더만 사용하고 끝나면 삭제합니다.)
+(테스트는 `Assets/__MapPointToolTests__`, `Assets/__MapPointToolOverviewTests__`, `Temp/MapPointToolNoteTests_*`
+임시 폴더만 사용하고 끝나면 삭제합니다.)

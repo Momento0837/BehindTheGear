@@ -1,0 +1,50 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a8fdd146d9daa034c9ae9f0dcc2d37a6, type: 3}
+  m_Name: LevelOverviewOrder
+  m_EditorClassIdentifier: BehindTheGear.MapPointTool.Editor::BehindTheGear.Tools.MapPoints.LevelOverviewOrder
+  maps:
+  - mapName: '#1_Forest'
+    referenceScene: {fileID: 102900000, guid: 2c49c788a5b225443b1e934f3595918c, type: 3}
+    hasCameraBounds: 1
+    cameraHorizontalBounds: {x: -26.18, y: 26.18}
+    portals:
+    - label: "\uCD9C\uAD6C"
+      horizontalRange: {x: -26.5, y: -20.5}
+      destinationMap: '#2_Garbage'
+  - mapName: '#2_Garbage'
+    referenceScene: {fileID: 102900000, guid: 2231b6741b4c9dc43aa70da49f6516cd, type: 3}
+    hasCameraBounds: 1
+    cameraHorizontalBounds: {x: -8, y: 26.18}
+    portals:
+    - label: "\uCD9C\uAD6C"
+      horizontalRange: {x: -8, y: -2}
+      destinationMap: '#3_Market'
+  - mapName: '#3_Market'
+    referenceScene: {fileID: 102900000, guid: 2231b6741b4c9dc43aa70da49f6516cd, type: 3}
+    hasCameraBounds: 1
+    cameraHorizontalBounds: {x: 44.92, y: 97.28}
+    portals:
+    - label: "\uCD9C\uAD6C"
+      horizontalRange: {x: 91, y: 97.6}
+      destinationMap: '#5_Neighborhood'
+  - mapName: '#5_Neighborhood'
+    referenceScene: {fileID: 102900000, guid: 2231b6741b4c9dc43aa70da49f6516cd, type: 3}
+    hasCameraBounds: 0
+    cameraHorizontalBounds: {x: 0, y: 0}
+    portals: []
+  backgroundSortingLayers:
+  - BackGround
+  - Far
+  screenHeightOverride: 0
+  portalBottom: -4.5
+  portalTop: 1.5

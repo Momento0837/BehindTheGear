@@ -11,7 +11,7 @@ namespace BehindTheGear.Tools.MapPoints
     /// 맵 프리팹 위에 플레이어/몬스터 스폰, 포탈, 미니보스 위치를 찍고
     /// Empty Object 프리팹(…_Points_vN)으로 내보내는 에디터 창.
     /// </summary>
-    public sealed class MapPointEditorWindow : EditorWindow
+    public sealed partial class MapPointEditorWindow : EditorWindow
     {
         const string WindowTitle = "Map Point Tool";
         const string DefaultFolder = "Assets/!Map";
@@ -73,7 +73,7 @@ namespace BehindTheGear.Tools.MapPoints
         MessageType _statusType;
 
         // 드래그 상태
-        enum DragKind { None, Point, Pan }
+        enum DragKind { None, Point, Pan, Pin }
         DragKind _drag;
         int _dragButton;
         bool _dragMoved;
@@ -121,12 +121,14 @@ namespace BehindTheGear.Tools.MapPoints
         void OnDisable()
         {
             Undo.undoRedoPerformed -= OnUndoRedo;
+            CancelPngJob();
             DestroyTexture(ref _discTexture);
             DestroyTexture(ref _ringTexture);
         }
 
         void OnProjectChange()
         {
+            InvalidateOverview();
             RefreshMapList();
             if (_model != null)
             {
@@ -432,7 +434,13 @@ namespace BehindTheGear.Tools.MapPoints
         void HandleShortcuts()
         {
             var e = Event.current;
-            if (e.type != EventType.KeyDown || EditorGUIUtility.editingTextField || _model == null)
+            if (e.type != EventType.KeyDown || EditorGUIUtility.editingTextField)
+            {
+                return;
+            }
+
+            // 레벨 개요 단축키(PageUp/PageDown, Shift+F, Alt+1~6)를 먼저 처리한다.
+            if (HandleOverviewShortcuts(e) || _model == null)
             {
                 return;
             }
@@ -513,21 +521,30 @@ namespace BehindTheGear.Tools.MapPoints
             GUILayout.BeginArea(rect, EditorStyles.toolbar);
             GUILayout.BeginHorizontal();
 
-            using (new EditorGUI.DisabledScope(_model == null))
+            DrawModeToggle();
+            if (_overviewMode)
             {
-                if (GUILayout.Toggle(_tool == SelectTool, new GUIContent("선택 Q", "포인트 선택·드래그 (Q)"), EditorStyles.toolbarButton))
-                {
-                    _tool = SelectTool;
-                }
+                DrawOverviewToolbar();
+            }
 
-                foreach (var type in MapPointTypeInfo.All)
+            using (new EditorGUI.DisabledScope(_model == null && !(_overviewMode && _stripView)))
+            {
+                if (!_overviewMode)
                 {
-                    var label = new GUIContent("● " + MapPointTypeInfo.ShortName(type) + " " + ((int)type + 1),
-                        MapPointTypeInfo.DisplayName(type) + " 찍기 (단축키 " + ((int)type + 1) + ")");
-                    var on = GUILayout.Toggle(_tool == (int)type, label, _toolStyles[type]);
-                    if (on && _tool != (int)type)
+                    if (GUILayout.Toggle(_tool == SelectTool, new GUIContent("선택 Q", "포인트 선택·드래그 (Q)"), EditorStyles.toolbarButton))
                     {
-                        _tool = (int)type;
+                        _tool = SelectTool;
+                    }
+
+                    foreach (var type in MapPointTypeInfo.All)
+                    {
+                        var label = new GUIContent("● " + MapPointTypeInfo.ShortName(type) + " " + ((int)type + 1),
+                            MapPointTypeInfo.DisplayName(type) + " 찍기 (단축키 " + ((int)type + 1) + ")");
+                        var on = GUILayout.Toggle(_tool == (int)type, label, _toolStyles[type]);
+                        if (on && _tool != (int)type)
+                        {
+                            _tool = (int)type;
+                        }
                     }
                 }
 
@@ -535,13 +552,17 @@ namespace BehindTheGear.Tools.MapPoints
 
                 _showGrid = GUILayout.Toggle(_showGrid, new GUIContent("그리드", "G"), EditorStyles.toolbarButton);
                 _showLabels = GUILayout.Toggle(_showLabels, "이름", EditorStyles.toolbarButton);
-                _snap = GUILayout.Toggle(_snap, new GUIContent("스냅", "S — 격자 간격에 맞춰 배치"), EditorStyles.toolbarButton);
-                using (new EditorGUI.DisabledScope(!_snap))
+                if (!_overviewMode)
                 {
-                    _snapStep = Mathf.Max(0.01f, EditorGUILayout.FloatField(_snapStep, EditorStyles.toolbarTextField, GUILayout.Width(36f)));
+                    _snap = GUILayout.Toggle(_snap, new GUIContent("스냅", "S — 격자 간격에 맞춰 배치"), EditorStyles.toolbarButton);
+                    using (new EditorGUI.DisabledScope(!_snap))
+                    {
+                        _snapStep = Mathf.Max(0.01f, EditorGUILayout.FloatField(_snapStep, EditorStyles.toolbarTextField, GUILayout.Width(36f)));
+                    }
+
+                    _dimOtherLayers = GUILayout.Toggle(_dimOtherLayers, new GUIContent("강조", "Z 기준 레이어 외 스프라이트를 흐리게"), EditorStyles.toolbarButton);
                 }
 
-                _dimOtherLayers = GUILayout.Toggle(_dimOtherLayers, new GUIContent("강조", "Z 기준 레이어 외 스프라이트를 흐리게"), EditorStyles.toolbarButton);
                 if (GUILayout.Button(new GUIContent("맞춤", "F — 맵 전체 보기"), EditorStyles.toolbarButton))
                 {
                     FrameAll();
@@ -558,7 +579,11 @@ namespace BehindTheGear.Tools.MapPoints
             var inner = new Rect(rect.x + 8f, rect.y + 3f, rect.width - 16f, rect.height - 4f);
 
             string text;
-            if (_model == null)
+            if (_overviewMode && (_stripView || _model != null))
+            {
+                text = OverviewStatusText();
+            }
+            else if (_model == null)
             {
                 text = "맵 프리팹을 선택하세요.";
             }
@@ -586,6 +611,12 @@ namespace BehindTheGear.Tools.MapPoints
         {
             EditorGUI.DrawRect(rect, CanvasBackground);
 
+            if (_overviewMode && _stripView)
+            {
+                DrawStripCanvas(rect);
+                return;
+            }
+
             if (_model == null)
             {
                 var message = string.IsNullOrEmpty(_modelError)
@@ -609,16 +640,23 @@ namespace BehindTheGear.Tools.MapPoints
 
             if (Event.current.type == EventType.Repaint)
             {
-                if (_showGrid)
+                if (_overviewMode)
                 {
-                    DrawGrid(local);
+                    DrawOverviewSingle(local);
                 }
+                else
+                {
+                    if (_showGrid)
+                    {
+                        DrawGrid(local);
+                    }
 
-                DrawSprites(local);
-                DrawOriginAndBounds();
-                DrawPoints(local);
-                DrawPlacementGhost();
-                DrawLegend(local);
+                    DrawSprites(local);
+                    DrawOriginAndBounds();
+                    DrawPoints(local);
+                    DrawPlacementGhost();
+                    DrawLegend(local);
+                }
             }
 
             GUI.EndClip();
@@ -650,6 +688,12 @@ namespace BehindTheGear.Tools.MapPoints
 
         void FrameAll()
         {
+            if (_overviewMode)
+            {
+                FrameOverview();
+                return;
+            }
+
             if (_model == null)
             {
                 return;
@@ -749,6 +793,10 @@ namespace BehindTheGear.Tools.MapPoints
                         _dirty = true;
                         Selected.offset = SnapOffset(ScreenToOffset(e.mousePosition));
                     }
+                    else if (_drag == DragKind.Pin)
+                    {
+                        DragPin(e.mousePosition);
+                    }
 
                     e.Use();
                     Repaint();
@@ -765,6 +813,10 @@ namespace BehindTheGear.Tools.MapPoints
                     {
                         Undo.CollapseUndoOperations(_undoGroup);
                     }
+                    else if (_drag == DragKind.Pin)
+                    {
+                        EndPinDrag();
+                    }
                     else if (_drag == DragKind.Pan && _dragButton == 1 && !_dragMoved)
                     {
                         ShowContextMenu(e.mousePosition);
@@ -779,6 +831,13 @@ namespace BehindTheGear.Tools.MapPoints
 
         void BeginPointInteraction(Vector2 mouse)
         {
+            if (_overviewMode)
+            {
+                // 개요 모드의 좌클릭은 리뷰 메모 핀 전용이다(포인트는 바뀌지 않음).
+                BeginPinInteraction(mouse);
+                return;
+            }
+
             Undo.IncrementCurrentGroup();
             _undoGroup = Undo.GetCurrentGroup();
 
@@ -823,6 +882,12 @@ namespace BehindTheGear.Tools.MapPoints
 
         void ShowContextMenu(Vector2 mouse)
         {
+            if (_overviewMode)
+            {
+                ShowPinContextMenu(mouse);
+                return;
+            }
+
             var hit = HitTest(mouse);
             var menu = new GenericMenu();
             if (hit != null)
@@ -915,17 +980,35 @@ namespace BehindTheGear.Tools.MapPoints
 
         void DrawSprites(Rect local)
         {
+            DrawModelSprites(_model, local, Vector2.zero, item =>
+            {
+                if (_hiddenSortingLayers.Contains(item.sortingLayerName))
+                {
+                    return 0f;
+                }
+
+                return _dimOtherLayers && !_model.MatchesLayer(item, _zMode, _zLayerName) ? 0.18f : 1f;
+            });
+        }
+
+        /// <summary>
+        /// 맵의 스프라이트를 정렬 순서대로 그린다. shift는 맵 전체를 옮겨 그릴 때(연결 보기) 쓰고,
+        /// alphaOf가 0 이하를 돌려준 스프라이트는 그리지 않는다.
+        /// </summary>
+        void DrawModelSprites(MapPreviewModel model, Rect local, Vector2 shift, System.Func<MapSpriteItem, float> alphaOf)
+        {
             var previousMatrix = GUI.matrix;
             var previousColor = GUI.color;
 
-            foreach (var item in _model.sprites)
+            foreach (var item in model.sprites)
             {
-                if (_hiddenSortingLayers.Contains(item.sortingLayerName))
+                var alpha = alphaOf(item);
+                if (alpha <= 0f)
                 {
                     continue;
                 }
 
-                var center = WorldToScreen(item.center);
+                var center = WorldToScreen(item.center + shift);
                 var size = item.size * _zoom;
                 var radius = size.magnitude * 0.5f;
                 if (center.x + radius < 0f || center.x - radius > local.width || center.y + radius < 0f || center.y - radius > local.height)
@@ -945,10 +1028,7 @@ namespace BehindTheGear.Tools.MapPoints
                 }
 
                 var color = item.color;
-                if (_dimOtherLayers && !_model.MatchesLayer(item, _zMode, _zLayerName))
-                {
-                    color.a *= 0.18f;
-                }
+                color.a *= alpha;
 
                 GUI.matrix = previousMatrix;
                 if (Mathf.Abs(item.angle) > 0.01f)
@@ -1269,7 +1349,11 @@ namespace BehindTheGear.Tools.MapPoints
             _rightScroll = GUILayout.BeginScrollView(_rightScroll);
             GUILayout.Space(6f);
 
-            if (_model == null)
+            if (_overviewMode)
+            {
+                DrawOverviewPanel();
+            }
+            else if (_model == null)
             {
                 GUILayout.Label("포인트 설정", _sectionStyle);
                 EditorGUILayout.HelpBox("맵을 열면 Z 기준 레이어, 포인트 목록, 내보내기 설정이 여기에 표시됩니다.", MessageType.None);
