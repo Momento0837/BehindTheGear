@@ -33,6 +33,7 @@ public sealed class SceneFadeTransition : MonoBehaviour
     private void RestoreWorld() { worldPause?.Dispose(); worldPause = null; if (fadeImage != null) fadeImage.raycastTarget = false; }
     private void LateUpdate() { if (running && worldPause != null) Time.timeScale = 0f; }
     public static bool IsRunning => instance != null && instance.running;
+    internal static bool IsOpaque => IsRunning && instance.fadeImage != null && instance.fadeImage.color.a >= 1f;
 
     private void Awake()
     {

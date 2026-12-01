@@ -62,11 +62,11 @@ public static class GameSoundChecks
         Require(File.Exists(clipPath) && clipPath.EndsWith(".wav", StringComparison.OrdinalIgnoreCase),
             "opening quest resolves to an existing WAV: " + clipPath);
         Require(Mathf.Approximately(library.openingQuestVolume, .1f)
-            && Mathf.Approximately(library.openingQuestPitchSemitones, -9f)
-            && Mathf.Abs(library.OpeningQuestPitch - Mathf.Pow(2f, -9f / 12f)) < .000001f,
-            "quest gain is 10 percent and pitch is -9 semitones (A4 source to approximately C4)");
+            && Mathf.Approximately(library.openingQuestPitchSemitones, 15f)
+            && Mathf.Abs(library.OpeningQuestPitch - Mathf.Pow(2f, 15f / 12f)) < .000001f,
+            "quest gain is 10 percent and pitch is +15 semitones (one octave above the previous +3 setting)");
         Require(Mathf.Abs(library.openingQuestAudibleOnsetSeconds - 686f / 48000f) < .000001f
-            && Mathf.Abs(library.OpeningQuestOnsetDelay - (686f / 48000f) / Mathf.Pow(2f, -9f / 12f)) < .000001f,
+            && Mathf.Abs(library.OpeningQuestOnsetDelay - (686f / 48000f) / Mathf.Pow(2f, 15f / 12f)) < .000001f,
             "glyph deadline includes the pitch-adjusted original quiet beginning");
         var parameters = typeof(InGameQuestHUD).GetMethod("PresentOpeningQuest").GetParameters();
         Require(parameters.Length == 2 && parameters[1].HasDefaultValue && Equals(parameters[1].DefaultValue, false),
@@ -150,8 +150,8 @@ public static class GameSoundChecks
             source.volume = library.openingQuestVolume;
             source.timeSamples = 0;
             double actualRatio = (double)playback.frequency / original.frequency * source.pitch;
-            Require(Math.Abs(actualRatio - Math.Pow(2d, -9d / 12d)) < .00001d && Mathf.Approximately(source.volume, .1f)
-                && source.timeSamples == 0, "native playback configuration achieves -9 semitones at 10 percent from sample zero");
+            Require(Math.Abs(actualRatio - Math.Pow(2d, 15d / 12d)) < .00001d && Mathf.Approximately(source.volume, .1f)
+                && source.timeSamples == 0, "native playback configuration achieves +15 semitones at 10 percent from sample zero");
             Report.AppendLine("INFO reported clip lengths: original=" + Number(original.length) + ", playback=" + Number(playback.length)
                 + "; sample durations=" + Number((double)original.samples / original.frequency) + ", " + Number((double)playback.samples / playback.frequency));
             Require(Math.Abs((double)original.samples / original.frequency / actualRatio
