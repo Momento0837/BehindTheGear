@@ -311,6 +311,15 @@ public sealed class GameSoundService : MonoBehaviour
         if (clip != null) service.looseFootstepSource.PlayOneShot(clip, service.library.footstepsVolume);
     }
 
+    public static void PlayPlayerLanding()
+    {
+        var service = Ensure();
+        if (service == null || service.library == null || CurrentMap == GameSoundMap.None) return;
+        var clip = GameSoundLibrary.Pick(service.library.concreteLandings);
+        // Ordinary jump landings are half as loud as the existing arrival impact.
+        if (clip != null) service.landingSource.PlayOneShot(clip, service.library.footstepsVolume * .5f);
+    }
+
     public static void PlayGarbageLanding()
     {
         var service = Ensure();

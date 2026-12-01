@@ -18,7 +18,7 @@ public sealed class PlayerMovementSounds : MonoBehaviour
     private bool wasCinematicWalking;
     private bool cinematicFirstContactPending;
     private bool footstepsActive;
-    private bool fallingInGarbage;
+    private bool fallingForLanding;
 
     private void Awake()
     {
@@ -35,7 +35,7 @@ public sealed class PlayerMovementSounds : MonoBehaviour
         horizontalInput = 0f;
         lastInputDirection = 0;
         lastContactFrame = -1;
-        fallingInGarbage = false;
+        fallingForLanding = false;
         cinematicMotionUntil = float.NegativeInfinity;
         wasCinematicWalking = false;
         cinematicFirstContactPending = false;
@@ -91,15 +91,15 @@ public sealed class PlayerMovementSounds : MonoBehaviour
         bool grounded = movement.IsGroundedForStory;
 
         // The arrival sequence explicitly plays its impact before HardLanding; do not duplicate it.
-        if (!audible || GameSoundService.CurrentMap != GameSoundMap.Garbage
-            || StorySceneFlow.GarbageArrivalOwnsMotion || movement.IsCinematicWalking || !CanWalkFromInput)
-            fallingInGarbage = false;
+        if (!audible || StorySceneFlow.GarbageArrivalOwnsMotion
+            || movement.IsCinematicWalking || !CanWalkFromInput)
+            fallingForLanding = false;
         else if (!grounded && body.linearVelocity.y < -.2f)
-            fallingInGarbage = true;
-        else if (grounded && fallingInGarbage)
+            fallingForLanding = true;
+        else if (grounded && fallingForLanding)
         {
-            fallingInGarbage = false;
-            GameSoundService.PlayGarbageLanding();
+            fallingForLanding = false;
+            GameSoundService.PlayPlayerLanding();
         }
 
         if (!audible || !CanWalkFromInput) lastInputDirection = 0;
@@ -121,7 +121,7 @@ public sealed class PlayerMovementSounds : MonoBehaviour
             // Ground probes can still touch the floor during the first physics tick of takeoff.
             if (body.simulated && body.linearVelocity.y > .2f) return false;
             bool manualWalk = CanWalkFromInput && !Mathf.Approximately(horizontalInput, 0f) && grounded;
-            bool cinematicWalk = movement.IsCinematicWalking
+            bool cinematicWalk = movement.IsCinematicGrounded
                 && (cinematicFirstContactPending || Time.unscaledTime < cinematicMotionUntil)
                 && (grounded || !body.simulated);
             return manualWalk || cinematicWalk;
@@ -159,7 +159,7 @@ public sealed class PlayerMovementSounds : MonoBehaviour
         if (movement != null) movement.JumpStarted -= OnJumpStarted;
         horizontalInput = 0f;
         lastInputDirection = 0;
-        fallingInGarbage = false;
+        fallingForLanding = false;
         StopFootsteps();
     }
 }
