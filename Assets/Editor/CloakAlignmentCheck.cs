@@ -28,21 +28,20 @@ using UnityEngine.SceneManagement;
  var library=Resources.Load<PlayerCloakLibrary>("PlayerSkills/PlayerCloakLibrary");
  var body=p.GetComponent<SpriteRenderer>(); var cloak=p.transform.Find("Cloak").GetComponent<SpriteRenderer>();
  var update=typeof(PlayerCloakVisual).GetMethod("LateUpdate",BindingFlags.Instance|BindingFlags.NonPublic);
- var report=new StringBuilder($"Unity {Application.unityVersion}\nReference rect={library.authoredBodyReference.rect} pivot={library.authoredBodyReference.pivot}\nAnimation rect={library.animatedBodyReference.rect} pivot={library.animatedBodyReference.pivot}\nCorrection={library.AnimationOffset:F6}\n");
- Require(Mathf.Abs(library.AnimationOffset.y+1.5f/11)<.00001f,"Expected 1.5 pixel reference correction");
+ var report=new StringBuilder($"Unity {Application.unityVersion}\nReference rect={library.authoredBodyReference.rect} pivot={library.authoredBodyReference.pivot}\nAnimation rect={library.animatedBodyReference.rect} pivot={library.animatedBodyReference.pivot}\nLocal position={cloak.transform.localPosition:F6}\n");
  foreach(var sprite in library.bodySprites){
  body.sprite=sprite;
  foreach(bool flip in new[]{false,true}){
  body.flipX=flip;update.Invoke(p,null);
  Require(cloak.sprite==library.Frame(sprite)&&cloak.sprite!=null,"Frame mapping "+sprite.name);
  Require(cloak.sprite.rect.size==sprite.rect.size && cloak.sprite.pivot==sprite.pivot && cloak.sprite.pixelsPerUnit==sprite.pixelsPerUnit,"Frame geometry "+sprite.name);
- Require(Mathf.Abs(cloak.transform.localPosition.y-(.15f-1.5f/11))<.00001f,"Offset "+sprite.name);
+ Require(cloak.transform.localPosition.sqrMagnitude<.0000000001f,"Offset "+sprite.name);
  Require(cloak.flipX==flip,"Facing "+sprite.name);
  }
  report.AppendLine("PASS "+sprite.name);
  }
  body.sprite=library.animatedBodyReference;body.flipX=false;update.Invoke(p,null);
- report.AppendLine($"PASS {library.bodySprites.Length} frames, both directions; equipped render offset={cloak.transform.localPosition:F6}; scene authored offset remains 0.15");
+ report.AppendLine($"PASS {library.bodySprites.Length} frames, both directions; equipped render offset={cloak.transform.localPosition:F6}; scene authored local position remains (0, 0, 0)");
  File.WriteAllText(dir+"runtime.txt",report.ToString());
  Selection.activeGameObject=p.gameObject;
  if(SceneView.lastActiveSceneView!=null){SceneView.lastActiveSceneView.in2DMode=true;SceneView.lastActiveSceneView.LookAtDirect(p.transform.position,Quaternion.identity,2);}

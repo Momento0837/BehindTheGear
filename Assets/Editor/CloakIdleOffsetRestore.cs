@@ -31,12 +31,12 @@ public static class CloakIdleOffsetRestore
                 if (cloak == null) continue;
                 var scene = visual.gameObject.scene;
                 EditorSceneManager.SaveScene(scene, root + "Forest.live-before.unity", true);
-                var position = cloak.localPosition; position.y = .15f; cloak.localPosition = position;
+                cloak.localPosition = Vector3.zero;
                 EditorSceneManager.MarkSceneDirty(scene); EditorSceneManager.SaveScene(scene);
                 if (cloak.localScale != Vector3.one || cloak.localRotation != Quaternion.identity) throw new Exception("Unexpected cloak scale/rotation");
                 count++;
             }
-            File.WriteAllText(root + "results.txt", $"PASS Unity {Application.unityVersion}: {library.bodySprites.Length} sprite pairs have identical rect/pivot/PPU. Updated {count} Forest Cloak Idle Y to 0.15; scale/rotation verified.");
+            File.WriteAllText(root + "results.txt", $"PASS Unity {Application.unityVersion}: {library.bodySprites.Length} sprite pairs have identical rect/pivot/PPU. Updated {count} Forest Cloak local position to (0, 0, 0); scale/rotation verified.");
         }
         catch (Exception e) { File.WriteAllText(root + "results.txt", "FAIL " + e); Debug.LogException(e); }
     }

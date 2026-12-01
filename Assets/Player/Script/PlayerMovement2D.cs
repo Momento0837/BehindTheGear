@@ -5,6 +5,11 @@ using UnityEngine;
 [RequireComponent(typeof(Rigidbody2D), typeof(BoxCollider2D), typeof(PlayerInputReader))]
 public sealed class PlayerMovement2D : MonoBehaviour
 {
+    [Header("World size")]
+    [Tooltip("플레이어 본체·망토·충돌 영역의 크기 배율입니다. 1.1 = 기존의 110%.")]
+    [SerializeField, Min(.01f)] private float worldScaleMultiplier = 1.1f;
+    // Keep the applied factor when an already-initialized player is cloned.
+    [SerializeField, HideInInspector] private float appliedWorldScaleMultiplier = 1f;
     [SerializeField, Min(0f)] private float moveSpeed = 7f;
     [Header("Walk - hold Ctrl")]
     [SerializeField, Min(0f)] private float walkSpeed = 5.25f;
@@ -108,6 +113,7 @@ public sealed class PlayerMovement2D : MonoBehaviour
 
     private void Awake()
     {
+        ApplyWorldScale();
         // Also migrate already-loaded scene instances carrying the previous defaults.
         if (Mathf.Approximately(dashDuration, .15f)) dashDuration = .25f;
         if (Mathf.Approximately(walkSpeed, 3.5f)) walkSpeed = 5.25f;
@@ -157,6 +163,14 @@ public sealed class PlayerMovement2D : MonoBehaviour
         playerInput.BasicAttackPressed += HandleAttackPressed;
         playerInput.DashPressed += HandleDashPressed;
         if (GetComponent<PlayerMovementSounds>() == null) gameObject.AddComponent<PlayerMovementSounds>();
+    }
+
+    private void ApplyWorldScale()
+    {
+        float target = Mathf.Max(.01f, worldScaleMultiplier);
+        float factor = target / Mathf.Max(.01f, appliedWorldScaleMultiplier);
+        transform.localScale = Vector3.Scale(transform.localScale, new Vector3(factor, factor, 1f));
+        appliedWorldScaleMultiplier = target;
     }
 
     private void HandleDashPressed() => TryStartDash();

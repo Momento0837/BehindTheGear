@@ -1,0 +1,22 @@
+[
+  {
+    "path": "Assets/Player/Script/PlayerCloakVisual.cs",
+    "before_sha256": "aeaf880212447db60dbccfb05d1348d4f5995cdde5c88df77b90143ddbe1b8f1",
+    "after_sha256": "3897ede5ee7dd886e5761eccc9c33454c4658d2e634c5029ce25cc9425caa06e"
+  },
+  {
+    "path": "Assets/Editor/CloakIdleOffsetRestore.cs",
+    "before_sha256": "c581251a38348513de19b21ad43497a7e22197d86ceb9363d14c21129d34a802",
+    "after_sha256": "988f3f0c9d0c46f185f7e6c1fcb6b2724a1effe53fb41cfdce2ccaacf2bd32dd"
+  },
+  {
+    "path": "Assets/Editor/CloakAlignmentCheck.cs",
+    "before_sha256": "ca82c8f1a5dc3fd1b3f41bc318b791158a76347d05d9269347959e52eee4256f",
+    "after_sha256": "7b61fa84c9a729f782f424cce53cd6fc64975a56158f06ec3d139594bd818a9a"
+  },
+  {
+    "path": "Assets/Scenes/Main/Forest.unity",
+    "before_sha256": "890d4968f8cfa96a20c20957d72e993874387694c73d18fd9c71e291bf93ea72",
+    "after_sha256": "90696995b0e2f20b23a6af7a0ffc6f2391721bee850f344bee24633e1c321443"
+  }
+]
