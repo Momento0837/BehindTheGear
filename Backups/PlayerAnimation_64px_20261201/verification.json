@@ -1,0 +1,99 @@
+{
+  "animation_clips": 17,
+  "unique_frames": 64,
+  "replacement_entries": 241,
+  "timing_events_and_non_sprite_data_preserved": true,
+  "reverse_mapping_reproduces_original_bytes": true,
+  "sheets": [
+    {
+      "clip": "Idle",
+      "source": "Player_Idle",
+      "target": "64px_Idle",
+      "source_index_offset": 0
+    },
+    {
+      "clip": "Running",
+      "source": "Player_Running",
+      "target": "64px_Running",
+      "source_index_offset": 0
+    },
+    {
+      "clip": "Jump",
+      "source": "Player_Jump",
+      "target": "64px_Jump",
+      "source_index_offset": 0
+    },
+    {
+      "clip": "Landing",
+      "source": "Player_Landing",
+      "target": "64px_Landing",
+      "source_index_offset": 0
+    },
+    {
+      "clip": "Damaged",
+      "source": "Player_Damaged",
+      "target": "64px_Damaged",
+      "source_index_offset": 0
+    },
+    {
+      "clip": "Dead",
+      "source": "Player_Dead",
+      "target": "64px_Dead",
+      "source_index_offset": 0
+    },
+    {
+      "clip": "Run_Jump",
+      "source": "Player_Run_Jump",
+      "target": "64px_Jump_Run",
+      "source_index_offset": 0
+    },
+    {
+      "clip": "Run_Landing",
+      "source": "Player_Run_Landing",
+      "target": "64px_Landing_Run",
+      "source_index_offset": 0
+    },
+    {
+      "clip": "Run_Damaged",
+      "source": "Player_Run_Damaged",
+      "target": "64px_Damaged_Run",
+      "source_index_offset": 0
+    },
+    {
+      "clip": "Attack_1",
+      "source": "Player_Attack",
+      "target": "64px_Attack1",
+      "source_index_offset": 0
+    },
+    {
+      "clip": "Run_Attack_1",
+      "source": "Player_Run_Attack",
+      "target": "64px_Attack1_Run",
+      "source_index_offset": 0
+    },
+    {
+      "clip": "Attack_2",
+      "source": "Player_Attack",
+      "target": "64px_Attack2",
+      "source_index_offset": 4
+    },
+    {
+      "clip": "Run_Attack_2",
+      "source": "Player_Run_Attack",
+      "target": "64px_Attack2_Run",
+      "source_index_offset": 4
+    },
+    {
+      "clip": "Attack_3",
+      "source": "Player_Attack",
+      "target": "64px_Attack3",
+      "source_index_offset": 8
+    },
+    {
+      "clip": "Run_Attack_3",
+      "source": "Player_Run_Attack",
+      "target": "64px_Attack3_Run",
+      "source_index_offset": 8
+    }
+  ]
+}

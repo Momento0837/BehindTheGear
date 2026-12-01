@@ -1,0 +1,234 @@
+{
+  "sheets": [
+    {
+      "sheet": "64px_Attack1.png",
+      "frames_before": 4,
+      "frames_after": 4,
+      "mask": "64px_Mask_Attack1.png",
+      "cell": [
+        64,
+        64
+      ],
+      "ppu": 22,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "sheet": "64px_Attack1_Run.png",
+      "frames_before": 4,
+      "frames_after": 4,
+      "mask": "64px_Mask_Attack1_Run.png",
+      "cell": [
+        64,
+        64
+      ],
+      "ppu": 22,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "sheet": "64px_Attack2.png",
+      "frames_before": 5,
+      "frames_after": 4,
+      "mask": "64px_Mask_Attack2.png",
+      "cell": [
+        64,
+        64
+      ],
+      "ppu": 22,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "sheet": "64px_Attack2_Run.png",
+      "frames_before": 4,
+      "frames_after": 4,
+      "mask": "64px_Mask_Attack2_Run.png",
+      "cell": [
+        64,
+        64
+      ],
+      "ppu": 22,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "sheet": "64px_Attack3.png",
+      "frames_before": 5,
+      "frames_after": 4,
+      "mask": "64px_Mask_Attack3.png",
+      "cell": [
+        64,
+        64
+      ],
+      "ppu": 22,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "sheet": "64px_Attack3_Run.png",
+      "frames_before": 4,
+      "frames_after": 4,
+      "mask": "64px_Mask_Attack3_Run.png",
+      "cell": [
+        64,
+        64
+      ],
+      "ppu": 22,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "sheet": "64px_Damaged.png",
+      "frames_before": 4,
+      "frames_after": 4,
+      "mask": "64px_Mask_Damaged.png",
+      "cell": [
+        64,
+        64
+      ],
+      "ppu": 22,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "sheet": "64px_Damaged_Run.png",
+      "frames_before": 6,
+      "frames_after": 6,
+      "mask": "64px_Mask_Damaged_Run.png",
+      "cell": [
+        64,
+        64
+      ],
+      "ppu": 22,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "sheet": "64px_Dead.png",
+      "frames_before": 12,
+      "frames_after": 10,
+      "mask": "64px_Mask_Dead.png",
+      "cell": [
+        64,
+        64
+      ],
+      "ppu": 22,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "sheet": "64px_Idle.png",
+      "frames_before": 4,
+      "frames_after": 4,
+      "mask": "64px_Mask_Idle.png",
+      "cell": [
+        64,
+        64
+      ],
+      "ppu": 22,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "sheet": "64px_Jump.png",
+      "frames_before": 3,
+      "frames_after": 3,
+      "mask": "64px_Mask_Jump.png",
+      "cell": [
+        64,
+        64
+      ],
+      "ppu": 22,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "sheet": "64px_Jump_Run.png",
+      "frames_before": 3,
+      "frames_after": 3,
+      "mask": "64px_Mask_Jump_Run.png",
+      "cell": [
+        64,
+        64
+      ],
+      "ppu": 22,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "sheet": "64px_Landing.png",
+      "frames_before": 2,
+      "frames_after": 2,
+      "mask": "64px_Mask_Landing.png",
+      "cell": [
+        64,
+        64
+      ],
+      "ppu": 22,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "sheet": "64px_Landing_Run.png",
+      "frames_before": 2,
+      "frames_after": 2,
+      "mask": "64px_Mask_Landing_Run.png",
+      "cell": [
+        64,
+        64
+      ],
+      "ppu": 22,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "sheet": "64px_Running.png",
+      "frames_before": 6,
+      "frames_after": 6,
+      "mask": "64px_Mask_Running.png",
+      "cell": [
+        64,
+        64
+      ],
+      "ppu": 22,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    }
+  ],
+  "animation_clips": 13,
+  "library_frames": 64,
+  "body_references_preserved": true,
+  "timings_events_transforms_preserved": true,
+  "changed_files": 29
+}
