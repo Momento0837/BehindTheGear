@@ -10,7 +10,7 @@ public sealed class PlayerCloakVisual : MonoBehaviour
     private PlayerCloakLibrary library;
     private Vector3 authoredPosition;
     public bool Equipped { get; private set; }
-    public float OffsetY => cloak != null ? cloak.transform.localPosition.y : .15f;
+    public float OffsetY => cloak != null ? cloak.transform.localPosition.y : 0f;
     private float nextPreviewScan;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -32,14 +32,14 @@ public sealed class PlayerCloakVisual : MonoBehaviour
         {
             existing = new GameObject("Cloak").transform;
             existing.SetParent(transform, false);
-            existing.localPosition = new Vector3(0, .15f, 0);
+            existing.localPosition = Vector3.zero;
             cloak = existing.gameObject.AddComponent<SpriteRenderer>();
             cloak.sortingLayerID = body.sortingLayerID;
             cloak.sharedMaterial = body.sharedMaterial;
         }
         else cloak = existing.GetComponent<SpriteRenderer>();
         if (cloak == null) cloak = existing.gameObject.AddComponent<SpriteRenderer>();
-        // Preserve the authored Idle alignment; only depth must match the body.
+        // Keep the authored local alignment for the matching body and cloak canvases.
         var position = existing.localPosition;
         position.z = 0;
         existing.localPosition = position;
@@ -74,9 +74,8 @@ public sealed class PlayerCloakVisual : MonoBehaviour
             }
             // Sprite reference matching also covers hit-stop and discrete transition frames exactly.
             cloak.sprite = library.Frame(body.sprite);
-            // Keep the scene's authored 0.15 alignment, compensating only for
-            // the body's switch from its trimmed preview to animation canvases.
-            cloak.transform.localPosition = authoredPosition + (Vector3)library.AnimationOffset;
+            // Both sprite sets share the same canvas and pivot; no preview offset is needed.
+            cloak.transform.localPosition = authoredPosition;
             cloak.flipX = body.flipX; cloak.flipY = body.flipY; cloak.color = body.color;
             cloak.enabled = body.enabled; cloak.forceRenderingOff = body.forceRenderingOff;
         }

@@ -14,6 +14,8 @@ public sealed class WorldMotionEffectsFeature : ScriptableRendererFeature
     [Header("Soft white edge haze")]
     [Range(0f, .95f)] public float hazeThreshold = .5f;
     [Range(0f, .3f)] public float hazeOpacity = .14f;
+    [Tooltip("Forest 흰 안개 불투명도 배율입니다. 0.9 = 기존보다 10% 감소.")]
+    [Range(0f, 1f)] public float forestHazeOpacityMultiplier = .9f;
     [Range(0f, 5f)] public float hazeBlurPixels = 2f;
     [Tooltip("Expands the denser haze inward in output pixels without increasing blur or opacity.")]
     [Range(0f, 8f)] public float hazeSpreadPixels = 1f;
@@ -55,7 +57,8 @@ public sealed class WorldMotionEffectsFeature : ScriptableRendererFeature
             ? Mathf.Clamp(PrototypeScreenEffects.StoryPanBlurPixels, 0f, 64f) : 0f;
         bool gameplay = Application.isPlaying && player != null && camera == Camera.main
             && (camera.gameObject.scene.name == "Forest" || camera.gameObject.scene.name == "Market");
-        pass.haze = new Vector4(hazeThreshold, gameplay ? hazeOpacity : 0f, hazeBlurPixels, hazeSpreadPixels);
+        float sceneHazeOpacity = hazeOpacity * (camera.gameObject.scene.name == "Forest" ? forestHazeOpacityMultiplier : 1f);
+        pass.haze = new Vector4(hazeThreshold, gameplay ? sceneHazeOpacity : 0f, hazeBlurPixels, hazeSpreadPixels);
         pass.rippleBar = pass.rippleParameters = Vector4.zero;
         if (Application.isPlaying && camera == Camera.main)
             InGameVitalsHUD.TryGetRipple(out pass.rippleBar, out pass.rippleParameters);

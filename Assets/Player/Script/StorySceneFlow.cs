@@ -231,7 +231,7 @@ public sealed partial class StorySceneFlow : MonoBehaviour
             controls?.Acquire();
             try
             {
-                if (questHud != null) yield return questHud.PresentOpeningQuest(DeathFadeTransition.RevealCheckpoint);
+                if (questHud != null) yield return questHud.PresentOpeningQuest(DeathFadeTransition.RevealCheckpoint, playQuestSound: true);
                 else DeathFadeTransition.RevealCheckpoint();
             }
             finally { controls?.Release(); }
