@@ -146,6 +146,13 @@ MonoBehaviour:
   baseMusicFadeDuration: 2
   ambienceCrossfadeDuration: 2
   baseMusicVolume: 1
+  forestBgm: {fileID: 8300000, guid: 87feeba2637f4d02a1d055aed3ff8cda, type: 3}
+  voltBattleBgm: {fileID: 8300000, guid: c119274e1c544dd5a96606168e9fcc8c, type: 3}
+  voltRevealSting: {fileID: 8300000, guid: ff2c341946754f59bc3ab17382dc70e2, type: 3}
+  forestMusicVolume: 1
+  forestMusicFadeDuration: 3
+  encounterMusicVolume: 1
+  voltRevealStingVolume: 1
   uiEchoInterval: 0.15
   ambienceVolume: 1
   footstepsVolume: 0.8

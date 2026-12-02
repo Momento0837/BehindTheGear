@@ -139,6 +139,7 @@ public sealed class MonsterFollowController : MonoBehaviour
                 || profile.animatorController != wildcatProfile.animatorController);
         tutorialProtected = false;
         rank = profile.rank;
+        soundSet = profile.soundSet;
         maxHealth = Mathf.Max(1, profile.maxHealth);
         attackPower = Mathf.Max(1, profile.attackPower);
         moveSpeed = Mathf.Max(0f, profile.moveSpeed * Mathf.Max(0f, speedMultiplier));
@@ -178,6 +179,7 @@ public sealed class MonsterFollowController : MonoBehaviour
     }
     private bool tutorialProtected;
     private bool impactHitInProgress; // set by TakeMeleeDamage so TakeDamage can tell direct hits from poison ticks
+    private MonsterSoundSet soundSet; // from the profile; scene monsters without one are gang
     private InventoryItemDefinition[] loot = System.Array.Empty<InventoryItemDefinition>();
     public void ConfigureLoot(InventoryItemDefinition[] items) => loot = items ?? System.Array.Empty<InventoryItemDefinition>();
     public void SetTutorialProtection(bool value)
@@ -507,6 +509,7 @@ public sealed class MonsterFollowController : MonoBehaviour
 
         CurrentHealth = tutorialProtected ? 999 : Mathf.Max(0, CurrentHealth - damage);
         Debug.Log($"[Monster] {name} HP: {CurrentHealth} / {maxHealth}", this);
+        if (CurrentHealth > 0) DarkSoundCues.PlayMonsterHit(soundSet, transform.position, this, !impactHitInProgress);
         if (CurrentHealth == 0) Die();
         else if (!IsAttacking && (rifle == null || !rifle.AbsorbHit(CurrentHealth, maxHealth)))
         {
@@ -597,6 +600,7 @@ public sealed class MonsterFollowController : MonoBehaviour
         if (rifle != null) rifle.Cancel();
         deathLandingPlayed = false;
         if (movementSoundSource != null) movementSoundSource.Stop();
+        DarkSoundCues.PlayMonsterDeath(soundSet, transform.position);
         if (!IsDevelopmentSpawn) QuestJournal.Record("kill", "monster", 1);
         Stop();
         if (!IsDevelopmentSpawn) CreateDrops();

@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MonsterProfile
   displayName: "\uAC31\uB2E8 \uBD80\uB450\uBAA9 \uBCFC\uD2B8"
   rank: 1
+  soundSet: 2
   maxHealth: 80
   playerHitsToKill: 8
   attackPower: 13

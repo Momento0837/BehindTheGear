@@ -35,6 +35,12 @@ public sealed class GameSoundLibrary : ScriptableObject
     [Min(.01f)] public float baseMusicFadeDuration = 2f;
     [Min(.01f)] public float ambienceCrossfadeDuration = 2f;
     [Range(0, 1)] public float baseMusicVolume = 1f;
+    [Header("Forest / Volt (Tools/Audio/synth_music.py)")]
+    public AudioClip forestBgm, voltBattleBgm, voltRevealSting;
+    [Range(0, 1)] public float forestMusicVolume = 1f;
+    [Min(.01f)] public float forestMusicFadeDuration = 3f;
+    [Range(0, 1)] public float encounterMusicVolume = 1f;
+    [Range(0, 1)] public float voltRevealStingVolume = 1f;
     [Min(.01f)] public float uiEchoInterval = .15f;
     [Range(0, 1)] public float ambienceVolume = 1f;
     [Range(0, 1)] public float footstepsVolume = .8f;

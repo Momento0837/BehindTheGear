@@ -81,6 +81,8 @@ public sealed class GameSoundService : MonoBehaviour
         openingQuestSource = CreateSource("Opening Quest", 64, true);
         musicTrack = BackgroundMusicTrack.Attach(CreateSource("Background Music", 160, false));
         SceneManager.sceneUnloaded += ForgetSceneMusic;
+        GameSettings.Changed += ApplyVolumeSettings;
+        ApplyVolumeSettings();
         // Warm the short cues before input is enabled, without changing WAV import settings.
         var clips = new HashSet<AudioClip> { library.mainButton, library.inventoryOpen, library.inventorySlide,
             library.playerAttack13, library.playerAttack2, library.gangBAttack, library.openingQuest };
@@ -106,6 +108,20 @@ public sealed class GameSoundService : MonoBehaviour
         source.priority = priority;
         source.ignoreListenerPause = ignorePause;
         return source;
+    }
+
+    private float AmbienceLevel => library.ambienceVolume * GameSettings.AmbienceVolume;
+
+    // 설정 > 소리. PlayOneShot is scaled by its source's volume, so one value per source covers every cue on it.
+    private void ApplyVolumeSettings()
+    {
+        float sfx = GameSettings.SfxVolume;
+        foreach (var source in new[] { uiSource, menuButtonSource, looseFootstepSource, landingSource, punchSource, playerDamageSource, attackSource })
+            if (source != null) source.volume = sfx;
+        if (footstepSource != null && footstepSource.isPlaying) footstepSource.volume = library.footstepsVolume * sfx;
+        if (openingQuestSource != null && openingQuestSource.isPlaying) openingQuestSource.volume = library.openingQuestVolume * sfx;
+        // A running crossfade keeps its own levels; TransitionBackground applies the setting when it ends.
+        if (ambienceStart == null) foreach (var source in ambienceSources) if (source != null) source.volume = AmbienceLevel;
     }
 
     private static void Load(AudioClip clip)
@@ -141,6 +157,32 @@ public sealed class GameSoundService : MonoBehaviour
         return IsMarketRoom(scene.name, scene.path, room);
     }
 
+    // Forest encounter music (the Volt fight). Held: replaces the Forest song; a null clip means silence (his cutscene).
+    private bool encounterMusicHeld;
+    private AudioClip encounterMusic;
+
+    public static void PushEncounterMusic(AudioClip clip)
+    {
+        var service = Ensure();
+        if (service == null) return;
+        service.encounterMusicHeld = true;
+        service.encounterMusic = clip;
+        Load(clip);
+    }
+
+    public static void PopEncounterMusic()
+    {
+        if (instance == null) return;
+        instance.encounterMusicHeld = false;
+        instance.encounterMusic = null;
+    }
+
+    /// <summary>The Volt fight song from the sound library (null when it is not assigned).</summary>
+    public static AudioClip VoltBattleMusic
+    {
+        get { var service = Ensure(); return service != null && service.library != null ? service.library.voltBattleBgm : null; }
+    }
+
     public static void StartMarketMusic()
     {
         var service = Ensure();
@@ -169,11 +211,22 @@ public sealed class GameSoundService : MonoBehaviour
         // prevents a base room change from restarting its song under the black cover.
         if (SceneFadeTransition.IsRunning || BackgroundMusicTrack.IsTransitionActive) return;
         AudioClip wanted = null;
+        bool forest = false;
         if (!CutsceneVideoSequence.IsAnyVisible && !cutsceneRoutingHeld)
         {
             if (baseArea) wanted = library.baseBgm;
             else if (IsCurrentMarketRoom() && marketMusicScenes.Contains(SceneManager.GetActiveScene().handle))
                 wanted = library.marketBgm;
+            else if (CurrentMap == GameSoundMap.Forest) { forest = true; wanted = encounterMusicHeld ? encounterMusic : library.forestBgm; }
+        }
+        // Forest songs (field <-> Volt fight, or silence for his cutscene) fade the old one out before the next starts.
+        if (forest && musicTrack.IsPlaying && musicTrack.Clip != wanted) { musicTrack.FadeOut(encounterMusicHeld ? .8f : 1.5f); return; }
+        if (forest && musicTrack.IsFadingOut) return;
+        if (forest && wanted != null && !(musicTrack.Clip == wanted && musicTrack.IsPlaying))
+        {
+            musicTrack.PlayLoop(wanted, encounterMusicHeld ? .4f : library.forestMusicFadeDuration,
+                encounterMusicHeld ? library.encounterMusicVolume : library.forestMusicVolume);
+            return;
         }
         if (wanted == null) { musicTrack.Stop(); return; }
         if (musicTrack.Clip == wanted && musicTrack.IsPlaying) return;
@@ -246,8 +299,9 @@ public sealed class GameSoundService : MonoBehaviour
             scheduled = true;
         }
         if (scheduled) yield return new WaitForSecondsRealtime(.05f);
-        yield return FadeBackground(clips, library.ambienceVolume, duration);
+        yield return FadeBackground(clips, AmbienceLevel, duration);
         RetainBackground(clips);
+        foreach (var source in ambienceSources) if (source != null) source.volume = AmbienceLevel;
         ambienceStart = null;
     }
 
@@ -293,7 +347,7 @@ public sealed class GameSoundService : MonoBehaviour
         var clip = service.library.Footstep(CurrentMap);
         if (clip == null) return null;
         service.footstepSource.clip = clip;
-        service.footstepSource.volume = service.library.footstepsVolume;
+        service.footstepSource.volume = service.library.footstepsVolume * GameSettings.SfxVolume;
         service.footstepSource.Play();
         return clip;
     }
@@ -325,7 +379,7 @@ public sealed class GameSoundService : MonoBehaviour
         var service = Ensure();
         if (service == null || service.library == null) return;
         var clip = loose ? service.library.LooseFootstep(CurrentMap) : service.library.Footstep(CurrentMap);
-        if (clip != null) source.PlayOneShot(clip, service.library.footstepsVolume * .5f * Mathf.Clamp01(distanceGain));
+        if (clip != null) source.PlayOneShot(clip, service.library.footstepsVolume * .5f * Mathf.Clamp01(distanceGain) * GameSettings.SfxVolume);
     }
 
     public static void PlayDeathLanding(float volume)
@@ -384,7 +438,7 @@ public sealed class GameSoundService : MonoBehaviour
         source.Stop();
         source.clip = clip;
         source.pitch = service.library.OpeningQuestPitch * service.library.openingQuest.frequency / clip.frequency;
-        source.volume = service.library.openingQuestVolume;
+        source.volume = service.library.openingQuestVolume * GameSettings.SfxVolume;
         source.timeSamples = 0;
         // Keep the quiet beginning intact. The glyph waits for the audible attack,
         // accounting for the shorter lead-in produced by the higher pitch.
@@ -543,6 +597,7 @@ public sealed class GameSoundService : MonoBehaviour
     private void OnDestroy()
     {
         SceneManager.sceneUnloaded -= ForgetSceneMusic;
+        GameSettings.Changed -= ApplyVolumeSettings;
         if (uiSource != null) uiSource.Stop();
         if (menuButtonSource != null) menuButtonSource.Stop();
         if (openingQuestSource != null) openingQuestSource.Stop();

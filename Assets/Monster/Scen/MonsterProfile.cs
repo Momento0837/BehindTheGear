@@ -13,6 +13,9 @@ public sealed class MonsterProfile : ScriptableObject
     [Tooltip("잡몹(Common) / 중간 몹(Elite) / 중간 보스(MiniBoss) / 보스(Boss): picks the reward row in Resources/Monsters/RewardTable.")]
     public MonsterRank rank = MonsterRank.Common;
 
+    [Tooltip("Hit / death voice set (DarkSoundCues): Gang, Wildcat or Volt.")]
+    public MonsterSoundSet soundSet = MonsterSoundSet.Gang;
+
     [Header("Stats")]
     [Min(1)] public int maxHealth = 20;
     [Tooltip("0 = use maxHealth. Above 0: HP = the player's current melee damage x this, set when the monster is placed "

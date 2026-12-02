@@ -24,7 +24,8 @@ public sealed class GameSoundLibraryBuilder : AssetPostprocessor
     private static void OnPostprocessAllAssets(string[] imported, string[] deleted, string[] moved, string[] movedFrom)
     {
         if (imported.Concat(deleted).Concat(moved).Concat(movedFrom).Any(p =>
-            p == "Assets/!Music/Base_BGM.wav" || p == "Assets/!Music/Market_BGM.wav" || (p.StartsWith(Root, StringComparison.Ordinal)
+            p == "Assets/!Music/Base_BGM.wav" || p == "Assets/!Music/Market_BGM.wav" || p.StartsWith("Assets/!Music/BTG_", StringComparison.Ordinal)
+            || (p.StartsWith(Root, StringComparison.Ordinal)
             && p.EndsWith(".wav", StringComparison.OrdinalIgnoreCase))))
         {
             pending = true;
@@ -72,6 +73,9 @@ public sealed class GameSoundLibraryBuilder : AssetPostprocessor
         SetClip(asset, "reservedMetallicButton", "metallic_button_02.wav");
         asset.FindProperty("baseBgm").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/!Music/Base_BGM.wav");
         asset.FindProperty("marketBgm").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/!Music/Market_BGM.wav");
+        asset.FindProperty("forestBgm").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/!Music/BTG_Forest_Clockwork.wav");
+        asset.FindProperty("voltBattleBgm").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/!Music/BTG_Volt_Battle.wav");
+        asset.FindProperty("voltRevealSting").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/!Music/BTG_Volt_Reveal_Sting.wav");
         if (asset.ApplyModifiedPropertiesWithoutUndo()) AssetDatabase.SaveAssetIfDirty(library);
     }
 

@@ -120,6 +120,7 @@ public sealed class RewardPickup : MonoBehaviour
         var inventory = player.GetComponentInParent<PlayerInventory>();
         if (inventory == null) inventory = player.GetComponentInChildren<PlayerInventory>();
         var owner = inventory != null ? inventory.gameObject : player.gameObject; // HideOutPlayerBridge lives next to PlayerInventory
+        DarkSoundCues.PlayPickup(kind, transform.position);
         if (kind == Kind.Experience)
         {
             // Counted at once (never lost to a scene change); the badge only animates the shard flying into the ring.
