@@ -72,6 +72,8 @@ public static class GarbageEquipmentSequenceCheck
             }
             if(stage==2)
             {
+                // The one-page 인벤토리 안내 card comes first (game paused); click it away, then the tutorial must be active.
+                if(GameStartGuide.IsShowing){GameStartGuide.RequestAdvance();next=now+.3;return;}
                 Require(ui.EquipmentTutorialActive && (string)Read(flow,"currentGuide")=="equipment_tutorial","Pickup directly starts inventory/equipment tutorial");
                 Require(!dialogue.IsPlaying,"No dialogue between pickup and equip");
                 var inventory=player.GetComponent<PlayerInventory>();

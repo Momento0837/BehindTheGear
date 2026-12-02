@@ -22,6 +22,10 @@ public sealed partial class StorySceneFlow : MonoBehaviour
     private MarketNpcBubble marketBubble;
     private bool marketNpcSpoken;
     public static bool RestartAtCombat { get; set; }
+    /// <summary>Development shortcut (Ctrl+1): the next Forest story start skips the opening video and goes straight
+    /// to the quest reveal and the start guide. Consumed by the next scene start, whichever flow it takes.</summary>
+    public static bool SkipOpeningVideoOnce { get; set; }
+    private bool skipOpeningVideo;
     private InventoryItemDefinition[] sceneLoot;
     private ControlTutorialUI controlTutorial;
 
@@ -29,6 +33,7 @@ public sealed partial class StorySceneFlow : MonoBehaviour
     private static void Register()
     {
         RestartAtCombat = false;
+        SkipOpeningVideoOnce = false;
         GarbageArrivalOwnsMotion = false;
         pendingArrival = StoryArrival.None;
         travellingSelena = null;
@@ -59,6 +64,8 @@ public sealed partial class StorySceneFlow : MonoBehaviour
 
     private IEnumerator Start()
     {
+        skipOpeningVideo = SkipOpeningVideoOnce;
+        SkipOpeningVideoOnce = false;
         // Wait for duplicate persistent players to be destroyed after scene loading.
         yield return null;
         player = FindFirstObjectByType<PlayerMovement2D>();
@@ -201,6 +208,9 @@ public sealed partial class StorySceneFlow : MonoBehaviour
     private IEnumerator Forest()
     {
         player.GetComponent<InventoryUI>()?.SetTutorialInventoryUnlocked(false);
+        // New game: the "포레스트" notice waits until the start guide is over (it used to show at spawn and again
+        // after the video, both before or under the guide). A retry after dying has no guide and shows it as before.
+        holdLocationNotice = !RestartAtCombat;
         PlacePlayer(new Vector3(-4.44f, -.36f, 0));
         ShowGuide("forest_combat");
         portal.GetComponent<ScenePortal2D>().SetArea(-26.5f, -20.5f);
@@ -224,15 +234,10 @@ public sealed partial class StorySceneFlow : MonoBehaviour
             monster.ConfigureLoot(sceneLoot);
             monster.ConfigureOpeningHealth(player.GetComponent<PlayerMeleeAttack>().ResolvedDamage);
         }
-        // Gang lieutenant "볼트": stands behind the gang (far side from the player) from before the cutscene, AI off until
-        // the gang starts; part of `monsters`, so the portal opens only after he is down too. Plan: Docs/GangLieutenantPlan.md §3.4.
-        var lieutenant = GangLieutenantSpawner.SpawnBehindGang(monsters, player.transform);
-        if (lieutenant != null)
-        {
-            lieutenant.enabled = false;
-            lieutenant.ConfigureLoot(sceneLoot);
-            monsters = monsters.Append(lieutenant).ToArray();
-        }
+        // Gang lieutenant "볼트": built hidden now, revealed by a cutscene once the gang and the wildcats are down
+        // (FinishForestCombat -> ForestVoltEncounter). Plan: Docs/ForestVoltEntrance_Music_Sfx_Plan.md §A.
+        bool voltRetry = PrepareForestVolt();
+        bool freshStart = !RestartAtCombat; // a retry after dying skips the start guide
         if (RestartAtCombat)
         {
             RestartAtCombat = false;
@@ -245,12 +250,29 @@ public sealed partial class StorySceneFlow : MonoBehaviour
             }
             finally { controls?.Release(); }
         }
+        else if (skipOpeningVideo)
+        {
+            // Development shortcut (Ctrl+1): no video; the quest appears as it does after the video, then the guide.
+            var controls = player.GetComponent<PlayerControlLock>();
+            controls?.Acquire();
+            try
+            {
+                if (questHud != null) yield return questHud.PresentOpeningQuest(() => { });
+            }
+            finally { controls?.Release(); }
+        }
         else yield return PlayVideo();
         // Also cover direct scene starts without the authored opening HUD/video.
         if (!ControlHintAnimation.TutorialsLoaded)
             yield return SceneFadeTransition.FadeThrough(ControlHintAnimation.PreloadTutorials());
+        // Click-through 시작 안내 (new game only). Its last page lights up the nearest monster; the guide closes with a
+        // short paused beat, and the monsters start right after it returns.
+        if (freshStart) yield return GameStartGuide.Play(gameObject, player, monsters);
+        if (holdLocationNotice) { holdLocationNotice = false; ShowLocation(); }
         controlTutorial = gameObject.AddComponent<ControlTutorialUI>();
         controlTutorial.Begin(player);
+        // Died to 볼트: straight back to him (short entrance), then the monologue and the portal.
+        if (voltRetry && ForestVoltEncounter.ConsumeRetry()) { yield return FinishForestCombat(); yield break; }
         foreach (var monster in monsters) if (monster != null) monster.enabled = true;
         if (monsters.Length == 0)
         {
@@ -332,7 +354,13 @@ public sealed partial class StorySceneFlow : MonoBehaviour
         if (!resumeCollected)
         {
             AdvanceGuide("equipment_tutorial");
-            player.GetComponent<InventoryUI>()?.BeginEquipmentHint(tutorialGear);
+            var inventoryUi = player.GetComponent<InventoryUI>();
+            // 인벤토리 · 퀵슬롯 안내 (moved here from the Forest start guide): show the bag icon first so the card can
+            // point at the real icon, then hand over to the existing icon / equipment highlights.
+            inventoryUi?.SetTutorialInventoryUnlocked(true);
+            yield return null;
+            yield return GameStartGuide.PlayInventory(gameObject, player);
+            inventoryUi?.BeginEquipmentHint(tutorialGear);
         }
         while (BehindTheGear.HideOut.HideOutTravel.IsVisiting || inventory.GetEquipped(tutorialGear.Slot) != tutorialGear)
             yield return null;
@@ -553,8 +581,12 @@ public sealed partial class StorySceneFlow : MonoBehaviour
         ShowLocation();
     }
 
-    private void ShowLocation() => locationHud?.SetLocation(
-        gameObject.scene.name == "Forest" ? "포레스트" : marketMap ? "마켓" : "가베지");
+    private bool holdLocationNotice; // Forest new game only: see Forest()
+    private void ShowLocation()
+    {
+        if (holdLocationNotice) return;
+        locationHud?.SetLocation(gameObject.scene.name == "Forest" ? "포레스트" : marketMap ? "마켓" : "가베지");
+    }
 
     // Story/tutorial objectives are assigned automatically; NPC requests still require acceptance.
     private void ShowGuide(string definition)

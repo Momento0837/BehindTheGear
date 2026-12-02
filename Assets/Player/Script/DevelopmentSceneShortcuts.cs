@@ -55,13 +55,19 @@ public sealed class DevelopmentSceneShortcuts : MonoBehaviour
         if (!Application.isPlaying) return false;
         if (path != ForestPath && path != MarketPath && path != HideOutPath) return false;
         EnsureInitialized();
-        return instance.BeginTravel(path);
+        if (!instance.BeginTravel(path)) return false;
+        // Ctrl+1: the Forest opens right after the opening video, i.e. at the quest reveal and the start guide (also
+        // from inside the Forest, to replay the guide). Set here, not in Update, because in the editor the menu
+        // shortcut (Assets/Editor/DevelopmentSceneShortcutMenu.cs) reads the same keys first and calls Travel directly.
+        // Only a new-game session shows the guide; after 이어하기 the Forest opens as a free-roam expedition as before.
+        if (path == ForestPath) { StorySceneFlow.SkipOpeningVideoOnce = true; StorySceneFlow.RestartAtCombat = false; }
+        return true;
     }
 
     private bool BeginTravel(string path)
     {
         if (switching || SceneFadeTransition.IsRunning || HideOutTravel.IsTravelling) return false;
-        if (SceneManager.GetActiveScene().path == path)
+        if (SceneManager.GetActiveScene().path == path && path != ForestPath) // the Forest may be reloaded (Ctrl+1)
         { ShowNotice("Already in this scene"); return false; }
         if (!Application.CanStreamedLevelBeLoaded(path))
         { ShowNotice("Scene is missing from the build scene list"); return false; }

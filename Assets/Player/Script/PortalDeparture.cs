@@ -56,6 +56,20 @@ public static class PortalDeparture
         {
             if (inventory != null) inventory.enabled = false;
             if (bounds != null) bounds.enabled = false;
+            // W pressed in mid-air: land first (controls are already held), otherwise the walk-out below keeps the
+            // jump height and the player leaves floating. Only the fall is kept; a short cap in case no ground is found.
+            // "Grounded" turns true a little above the ground (the ground check reaches down), so also wait for the
+            // fall itself to stop: a few physics steps without vertical movement.
+            if (body != null && body.simulated)
+            {
+                int resting = 0;
+                for (float waited = 0f; resting < 3 && waited < 3f; waited += Time.fixedDeltaTime)
+                {
+                    body.linearVelocity = new Vector2(0f, Mathf.Min(body.linearVelocity.y, 0f));
+                    yield return new WaitForFixedUpdate();
+                    resting = player.IsGroundedForStory && Mathf.Abs(body.linearVelocity.y) < .02f ? resting + 1 : 0;
+                }
+            }
             cameraSuspension = new CameraSuspension(player, follow);
             if (body != null) { body.linearVelocity = Vector2.zero; body.simulated = false; }
             int direction = portal.ExitDirection;
