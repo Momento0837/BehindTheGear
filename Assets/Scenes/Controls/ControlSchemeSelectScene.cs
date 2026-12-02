@@ -48,7 +48,9 @@ public sealed class ControlSchemeSelectScene : MonoBehaviour
         music.loop = true;
         music.spatialBlend = 0;
         music.clip = mainBgm;
+        music.volume = GameSettings.MusicVolume; // 설정 > 소리 > 배경음
         BackgroundMusicTrack.Attach(music);
+        GameSettings.Changed += ApplyMusicVolume; // the main menu's Setting button changes it while this plays
         bool playIntro = !introShown;
         introShown = true;
         startupRoutine = StartCoroutine(PlayStartup(playIntro));
@@ -188,6 +190,7 @@ public sealed class ControlSchemeSelectScene : MonoBehaviour
     }
 
     private void StopMusic() { if (music != null) music.Stop(); }
+    private void ApplyMusicVolume() { if (music != null && menuMusicFade == null) music.volume = GameSettings.MusicVolume; }
     public IEnumerator FadeOutMenuMusic()
     {
         RemoveIntroCover();
@@ -233,7 +236,7 @@ public sealed class ControlSchemeSelectScene : MonoBehaviour
     {
         RemoveIntroCover();
         if (music == null || mainBgm == null) return;
-        music.volume = 1;
+        music.volume = GameSettings.MusicVolume;
         if (!music.isPlaying) music.Play();
     }
 
@@ -280,6 +283,7 @@ public sealed class ControlSchemeSelectScene : MonoBehaviour
     private void OnDestroy()
     {
         IsWarningVisible = false;
+        GameSettings.Changed -= ApplyMusicVolume;
         menuMusicFade?.Dispose();
         menuMusicFade = null;
     }

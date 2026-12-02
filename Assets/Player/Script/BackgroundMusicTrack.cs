@@ -11,6 +11,7 @@ public sealed class BackgroundMusicTrack : MonoBehaviour
     private AudioSource source;
     private Coroutine fadeIn;
     private bool pendingStart;
+    private float settledVolume = -1f; // authored level once the fade-in has finished; -1 while fading or stopped
 
     public AudioClip Clip => source != null ? source.clip : null;
     public bool IsPlaying => source != null && (pendingStart || source.isPlaying);
@@ -38,9 +39,15 @@ public sealed class BackgroundMusicTrack : MonoBehaviour
         return track;
     }
 
-    private void OnEnable() { if (source != null) Tracks.Add(this); }
-    private void OnDisable() { CancelFadeIn(); Tracks.Remove(this); }
-    private void OnDestroy() { CancelFadeIn(); Tracks.Remove(this); }
+    private void OnEnable() { if (source != null) Tracks.Add(this); GameSettings.Changed -= ApplyVolumeSetting; GameSettings.Changed += ApplyVolumeSetting; }
+    private void OnDisable() { CancelFadeIn(); Tracks.Remove(this); GameSettings.Changed -= ApplyVolumeSetting; }
+    private void OnDestroy() { CancelFadeIn(); Tracks.Remove(this); GameSettings.Changed -= ApplyVolumeSetting; }
+
+    // 설정 > 소리 > 배경음: a track that has finished fading in follows the slider at once.
+    private void ApplyVolumeSetting()
+    {
+        if (source != null && settledVolume >= 0f && !IsTransitionActive) source.volume = settledVolume * GameSettings.MusicVolume;
+    }
 
     public void PlayLoop(AudioClip clip, float fadeInSeconds, float targetVolume = 1f)
     {
@@ -52,6 +59,7 @@ public sealed class BackgroundMusicTrack : MonoBehaviour
         source.loop = true;
         source.playOnAwake = false;
         source.volume = 0f;
+        settledVolume = -1f;
         pendingStart = true;
         fadeIn = StartCoroutine(PlayWhenLoaded(clip, fadeInSeconds, Mathf.Clamp01(targetVolume)));
     }
@@ -72,10 +80,10 @@ public sealed class BackgroundMusicTrack : MonoBehaviour
         for (float elapsed = 0f; elapsed < safeDuration; elapsed += Time.unscaledDeltaTime)
         {
             if (source == null) yield break;
-            source.volume = volume * Mathf.SmoothStep(0f, 1f, elapsed / safeDuration);
+            source.volume = volume * GameSettings.MusicVolume * Mathf.SmoothStep(0f, 1f, elapsed / safeDuration);
             yield return null;
         }
-        if (source != null) source.volume = volume;
+        if (source != null) { source.volume = volume * GameSettings.MusicVolume; settledVolume = volume; }
         fadeIn = null;
     }
 
@@ -84,11 +92,44 @@ public sealed class BackgroundMusicTrack : MonoBehaviour
         if (fadeIn != null) StopCoroutine(fadeIn);
         fadeIn = null;
         pendingStart = false;
+        if (fadeOut != null) StopCoroutine(fadeOut);
+        fadeOut = null;
+    }
+
+    private Coroutine fadeOut;
+    public bool IsFadingOut => fadeOut != null;
+
+    /// <summary>Fades the playing song to silence and stops it (Forest -> Volt fight and back). Calling it again while
+    /// it runs does nothing. Unscaled time: it also runs during the cutscene's slow motion.</summary>
+    public void FadeOut(float seconds)
+    {
+        if (source == null || fadeOut != null || !IsPlaying || IsTransitionActive) return;
+        if (fadeIn != null) StopCoroutine(fadeIn);
+        fadeIn = null;
+        pendingStart = false;
+        settledVolume = -1f;
+        fadeOut = StartCoroutine(FadeOutRoutine(Mathf.Max(.01f, seconds)));
+    }
+
+    private IEnumerator FadeOutRoutine(float seconds)
+    {
+        float from = source.volume;
+        for (float elapsed = 0f; elapsed < seconds; elapsed += Time.unscaledDeltaTime)
+        {
+            if (source == null) yield break;
+            source.volume = from * (1f - Mathf.SmoothStep(0f, 1f, elapsed / seconds));
+            yield return null;
+        }
+        fadeOut = null;
+        if (source == null) yield break;
+        source.volume = 0f;
+        source.Stop();
     }
 
     public void Stop()
     {
         CancelFadeIn();
+        settledVolume = -1f;
         if (source == null) return;
         source.volume = 0f;
         source.Stop();
@@ -109,6 +150,7 @@ public sealed class BackgroundMusicTrack : MonoBehaviour
             foreach (var track in Tracks)
             {
                 track.CancelFadeIn();
+                track.settledVolume = -1f; // the screen fade owns the level from here
                 sources.Add(track.source);
                 startVolumes.Add(track.source.volume);
             }

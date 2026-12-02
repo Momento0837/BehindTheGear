@@ -134,7 +134,7 @@ public sealed class InGameSkillHUD : MonoBehaviour
         }
 
         bool shockwave = actions != null && actions.SelectedPrimarySkill == PlayerAttackController.PrimarySkill.Shockwave;
-        RefreshSlot(0, "Q " + (shockwave ? "충격파" : "은신"),
+        RefreshSlot(0, GameSettings.KeyLabel(GameKeyAction.SkillOne) + " " + (shockwave ? "충격파" : "은신"),
             skills == null ? 0 : shockwave ? skills.ShockwaveCooldownRemaining : skills.StealthCooldownRemaining,
             skills == null ? 12 : shockwave ? skills.ShockwaveCooldown : skills.StealthCooldown,
             skills == null ? 15 : shockwave ? skills.ShockwaveManaCost : skills.StealthManaCost,
@@ -150,7 +150,7 @@ public sealed class InGameSkillHUD : MonoBehaviour
             float remaining = daggers != null ? daggers.CooldownRemaining : 0;
             bool usable = skills != null && skills.CanUseSkills;
             bool insufficient = daggers != null && mana != null && mana.CurrentMana < daggers.ManaCost;
-            titles[1].text = "E 단검 투척";
+            titles[1].text = GameSettings.KeyLabel(GameKeyAction.SkillTwo) + " 단검 투척";
             var state = !usable ? SkillSlotIconGraphic.State.Idle
                 : remaining > 0 ? SkillSlotIconGraphic.State.Cooldown
                 : insufficient ? SkillSlotIconGraphic.State.Blocked : SkillSlotIconGraphic.State.Ready;
@@ -168,7 +168,7 @@ public sealed class InGameSkillHUD : MonoBehaviour
     {
         if (titles[1] != null)
         {
-            titles[1].text = "E 수류탄";
+            titles[1].text = GameSettings.KeyLabel(GameKeyAction.SkillTwo) + " 수류탄";
             float remaining = grenades != null ? grenades.CooldownRemaining : 0;
             var state = grenades == null ? SkillSlotIconGraphic.State.Idle
                 : grenades.IsAiming ? SkillSlotIconGraphic.State.Active

@@ -42,7 +42,7 @@ public sealed class GamePauseMenu : MonoBehaviour
     private SaveConfirmGraphic dialogGraphic;
     private TMP_Text title, body;
     private GameObject mainGroup, warningGroup;
-    private Button continueButton, menuButton, quitButton, leaveButton, backButton;
+    private Button continueButton, settingsButton, menuButton, quitButton, leaveButton, backButton;
     private TMP_Text leaveLabel;
 
     public static bool IsOpen => instance != null && instance.open;
@@ -51,6 +51,9 @@ public sealed class GamePauseMenu : MonoBehaviour
     /// hold-to-quit here so leaving always goes through this menu's unsaved-progress warning.</summary>
     public static bool InGameplay => instance != null && instance.PlayerPresent()
         && SceneManager.GetActiveScene().name != MenuSceneName;
+
+    /// <summary>Nothing else owns ESC or the player right now. The HUD gear opens the settings window on the same rule.</summary>
+    public static bool CanOpenNow => instance != null && !instance.open && instance.CanOpen();
 
     // ---------- Lifetime (survives scene loads; recreated after SaveGameSession disposes the player scene) ----------
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -117,6 +120,9 @@ public sealed class GamePauseMenu : MonoBehaviour
         if (!open) return;
         // Controls are locked, but suppress this frame too in case the lock does not cover every input.
         if (player != null && player.TryGetComponent(out PlayerInputReader reader)) reader.SuppressGameplayForCurrentFrame();
+        // 설정 is drawn in place of this panel; bring the panel back when it closes.
+        if (GameSettingsMenu.IsOpen) { if (canvas.gameObject.activeSelf) canvas.gameObject.SetActive(false); return; }
+        if (!canvas.gameObject.activeSelf) { canvas.gameObject.SetActive(true); lastSelection = null; Select(settingsButton); }
         KeepFocusInDialog();
     }
 
@@ -125,6 +131,7 @@ public sealed class GamePauseMenu : MonoBehaviour
         // Runs after every Update, so ESC already consumed this frame (e.g. closing the inventory) is visible.
         var keyboard = Keyboard.current;
         if (keyboard == null || !keyboard.escapeKey.wasPressedThisFrame) return;
+        if (GameSettingsMenu.IsOpen || GameSettingsMenu.EscapeHandledThisFrame) return; // ESC belonged to the settings window
         if (open)
         {
             if (view == View.Warning) ShowView(View.Main);
@@ -289,7 +296,7 @@ public sealed class GamePauseMenu : MonoBehaviour
         dialog.transform.SetParent(root.transform, false);
         var rect = (RectTransform)dialog.transform;
         rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(.5f, .5f);
-        rect.sizeDelta = new Vector2(620, 390);
+        rect.sizeDelta = new Vector2(620, 466);
         dialogGraphic = dialog.GetComponent<SaveConfirmGraphic>();
         dialogGraphic.Configure(SaveConfirmGraphic.Mode.Panel);
 
@@ -303,16 +310,16 @@ public sealed class GamePauseMenu : MonoBehaviour
         body.textWrappingMode = TextWrappingModes.Normal;
 
         mainGroup = Group(dialog.transform, "Main");
-        continueButton = MenuButton(mainGroup.transform, "계속하기", -116, Close, true, 300);
-        menuButton = MenuButton(mainGroup.transform, "메인 메뉴로", -194, () => RequestLeave(Leave.Menu), false, 300);
-        quitButton = MenuButton(mainGroup.transform, "게임 종료", -272, () => RequestLeave(Leave.Quit), false, 300);
-        Column(continueButton, menuButton, quitButton);
+        continueButton = MenuButton(mainGroup.transform, "계속하기", -104, Close, true, 380);
+        settingsButton = MenuButton(mainGroup.transform, "설정", -180, GameSettingsMenu.Open, false, 380);
+        menuButton = MenuButton(mainGroup.transform, "메인 메뉴로", -256, () => RequestLeave(Leave.Menu), false, 380);
+        quitButton = MenuButton(mainGroup.transform, "게임 종료", -332, () => RequestLeave(Leave.Quit), false, 380);
+        Column(continueButton, settingsButton, menuButton, quitButton);
 
         warningGroup = Group(dialog.transform, "Warning");
-        leaveButton = MenuButton(warningGroup.transform, "게임 종료", -290, LeaveNow, true, 230, -130);
-        leaveButton.GetComponent<SaveConfirmButtonStyle>().SetTone(SaveConfirmGraphic.Tone.Danger);
+        leaveButton = MenuButton(warningGroup.transform, "게임 종료", -364, LeaveNow, false, 250, -138, destructive: true);
         leaveLabel = leaveButton.GetComponentInChildren<TMP_Text>();
-        backButton = MenuButton(warningGroup.transform, "돌아가기", -290, () => ShowView(View.Main), false, 230, 130);
+        backButton = MenuButton(warningGroup.transform, "돌아가기", -364, () => ShowView(View.Main), true, 250, 138);
         Row(leaveButton, backButton);
 
         root.SetActive(false);
@@ -338,17 +345,47 @@ public sealed class GamePauseMenu : MonoBehaviour
         return go;
     }
 
+    // Same copper nameplate as the save menu's 새 게임 / 이어하기 / 저장 삭제 (SaveSlotButtonStyle).
     private static Button MenuButton(Transform parent, string text, float top, UnityEngine.Events.UnityAction action,
-        bool confirm, float width, float x = 0)
+        bool primary, float width, float x = 0, bool destructive = false)
     {
         var go = new GameObject(text, typeof(RectTransform), typeof(Image), typeof(Button));
         go.transform.SetParent(parent, false);
-        Place((RectTransform)go.transform, x, top, width, 60);
-        var label = Label(go.transform, text, 23);
+        Place((RectTransform)go.transform, x, top, width, 66);
+        var label = Label(go.transform, text, 24);
         var button = go.GetComponent<Button>();
         button.onClick.AddListener(action);
-        go.AddComponent<SaveConfirmButtonStyle>().Configure(label, confirm);
+        var style = go.AddComponent<SaveSlotButtonStyle>();
+        style.Configure(label, null, GearIcon(), destructive);
+        style.SetCornerRadius(30f); // nameplate: almost a capsule, as on the save menu
+        style.SetPrimary(primary);
         return button;
+    }
+
+    // The save menu's gear inlay is the generated icon of CopperGear (12x12, tint .88/.60/.22). That asset is not
+    // under Resources, so the identical pixels are drawn here once.
+    private static Sprite gearIcon;
+    public static Sprite GearIcon()
+    {
+        if (gearIcon != null) return gearIcon;
+        string[] pixels = { "....OOOO....", "....OCCO....", ".OOOCCCCOOO.", ".OCCCCCCCCO.", "OOCCOOOOCCOO", "OCCHO..OCCCO",
+            "OCCHO..OCCCO", "OOCCOOOOCCOO", ".OCCCCCCCCO.", ".OOOCCCCOOO.", "....OCCO....", "....OOOO...." };
+        var tint = new Color(.88f, .60f, .22f);
+        var texture = new Texture2D(12, 12, TextureFormat.RGBA32, false)
+            { name = "Pause Gear Icon", filterMode = FilterMode.Point, hideFlags = HideFlags.HideAndDontSave };
+        for (int y = 0; y < 12; y++)
+            for (int x = 0; x < 12; x++)
+                texture.SetPixel(x, 11 - y, pixels[y][x] switch
+                {
+                    'O' => new Color(.23f, .17f, .15f),
+                    'H' => Color.Lerp(tint, Color.white, .7f),
+                    'C' => tint,
+                    _ => Color.clear
+                });
+        texture.Apply();
+        gearIcon = Sprite.Create(texture, new Rect(0, 0, 12, 12), Vector2.one * .5f, 20f);
+        gearIcon.hideFlags = HideFlags.HideAndDontSave;
+        return gearIcon;
     }
 
     private static void Place(RectTransform rect, float x, float top, float width, float height)

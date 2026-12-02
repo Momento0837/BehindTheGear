@@ -118,7 +118,7 @@ namespace BehindTheGear.HideOut
             reactionAge = 0;
             sparkRoot.gameObject.SetActive(true);
             if (powerful || hit.IsCritical) cameraImpact?.Play();
-            if (hitClip != null && hitAudio != null) hitAudio.PlayOneShot(hitClip, hitVolume);
+            if (hitClip != null && hitAudio != null) hitAudio.PlayOneShot(hitClip, hitVolume * GameSettings.SfxVolume);
         }
 
         private void LateUpdate()

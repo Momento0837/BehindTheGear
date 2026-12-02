@@ -30,7 +30,7 @@ public sealed class MonsterDamageNumbers : MonoBehaviour
 
     public static void Show(MonsterFollowController monster, int damage, bool damageOverTime)
     {
-        if (monster == null || damage <= 0) return;
+        if (monster == null || damage <= 0 || !GameSettings.ShowDamageNumbers) return;
         EnsureInstance();
         instance.Spawn(monster, damage, damageOverTime);
     }
