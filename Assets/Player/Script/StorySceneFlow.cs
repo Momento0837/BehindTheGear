@@ -44,11 +44,12 @@ public sealed partial class StorySceneFlow : MonoBehaviour
         var root = new GameObject("Story Scene Flow");
         SceneManager.MoveGameObjectToScene(root, scene);
         var flow = root.AddComponent<StorySceneFlow>();
-        // Authored portal lights stay hidden even when the portal starts inactive (no Awake yet).
+        // Stop the portal's deferred OnEnable presentation before Start selects a story stage.
+        // Hiding only the lights allows that coroutine to switch them back on during arrival.
+        foreach (var exit in scene.GetRootGameObjects().SelectMany(go => go.GetComponentsInChildren<ScenePortal2D>(true)))
+            exit.gameObject.SetActive(false);
         foreach (var candidate in scene.GetRootGameObjects().SelectMany(go => go.GetComponentsInChildren<Transform>(true)))
-            if (candidate.name.StartsWith("Portal") && candidate.GetComponent<ScenePortal2D>() == null
-                && candidate.GetComponentInChildren<UnityEngine.Rendering.Universal.Light2D>(true) != null)
-                candidate.gameObject.SetActive(false);
+            if (StoryWorldMap.IsPortalMarker(candidate)) candidate.gameObject.SetActive(false);
         var placedItems = scene.GetRootGameObjects().SelectMany(go => go.GetComponentsInChildren<WorldItemPickup>(true)).ToArray();
         flow.sceneLoot = placedItems.Select(pickup => pickup.Definition).Where(item => item != null).Distinct().ToArray();
         foreach (var pickup in placedItems) pickup.gameObject.SetActive(false);
@@ -82,7 +83,7 @@ public sealed partial class StorySceneFlow : MonoBehaviour
         dialogue = InScene<ConversationDialogue>().FirstOrDefault(d => d.GetComponent<BlackMarkerNpc>() != null)
             ?? InScene<ConversationDialogue>().FirstOrDefault(d => d.name == "BlackMarker" || d.name == "Quest Giver NPC");
         cutscene = InScene<CutsceneVideoSequence>().FirstOrDefault();
-        var oldPortal = InScene<ScenePortal2D>().FirstOrDefault();
+        var oldPortal = InScene<ScenePortal2D>().FirstOrDefault(exit => !exit.IsNetworkPortal);
         if (dialogue == null || oldPortal == null)
         {
             Debug.LogError("[Story] Missing dialogue or portal scene references.", this);
@@ -143,6 +144,7 @@ public sealed partial class StorySceneFlow : MonoBehaviour
     {
         // Expeditions start at a safe fixed entrance; saved field position/combat are never replayed.
         marketMap = gameObject.scene.name == "Market";
+        SelectAuthoredStoryMap(marketMap ? 3 : 1);
         PlacePlayer(marketMap ? new Vector3(49f, -2.5f, 0) : new Vector3(-4.44f, -.36f, 0));
         RoomDropCache.SetCurrent(gameObject.scene.path + (marketMap ? "#market" : ""));
         // Expeditions revisit the map without replaying its first-arrival dialogue.
@@ -175,7 +177,7 @@ public sealed partial class StorySceneFlow : MonoBehaviour
                 npc.GetComponent<BlackMarkerNpc>()?.SetMapVisible(true);
             }
         }
-        var exit = InScene<ScenePortal2D>().FirstOrDefault();
+        var exit = InScene<ScenePortal2D>().FirstOrDefault(candidate => !candidate.IsNetworkPortal);
         if (exit != null)
         {
             exit.SetArea(marketMap ? 91f : -26.5f, marketMap ? 97.6f : -20.5f, lightFacesRight: !marketMap);

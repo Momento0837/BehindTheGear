@@ -11,6 +11,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
@@ -40,6 +41,7 @@ public static class StoryWorldNetworkPlayCheck
     private static HideFlags originalInputSettingsFlags;
     private static int dynamicPointerFeeds, fixedPointerFeeds, editorPointerUpdates;
     private static bool Active => SessionState.GetBool(Key, false);
+    private static bool PortalsOnly => SessionState.GetBool(Key + ".portalsOnly", false);
 
     [Serializable] private sealed class Snapshot { public Entry[] entries; public string[] scenes; }
     [Serializable] private sealed class Entry { public string path, hash; }
@@ -66,8 +68,9 @@ public static class StoryWorldNetworkPlayCheck
             if (!EditorApplication.isCompiling && !EditorApplication.isUpdating && !EditorApplication.isPlayingOrWillChangePlaymode
                 && File.Exists(Folder + "/play.request"))
             {
+                bool portalsOnly = File.ReadAllText(Folder + "/play.request").Trim() == "portals-only";
                 File.Delete(Folder + "/play.request");
-                Begin();
+                Begin(portalsOnly);
             }
             return;
         }
@@ -98,15 +101,16 @@ public static class StoryWorldNetworkPlayCheck
     }
 
     [MenuItem("Tools/Checks/Post Clinic World Network Play")]
-    public static void Begin()
+    public static void Begin() => Begin(false);
+
+    private static void Begin(bool portalsOnly)
     {
         Directory.CreateDirectory(Folder);
         if (Active || EditorApplication.isPlayingOrWillChangePlaymode) return;
         var scenes = Enumerable.Range(0, SceneManager.sceneCount).Select(SceneManager.GetSceneAt).ToArray();
-        if (scenes.Any(scene => scene.isDirty || string.IsNullOrEmpty(scene.path))
-            || (SceneManager.GetActiveScene().name != "Forest" && SceneManager.GetActiveScene().name != "Market"))
+        if (scenes.Any(scene => scene.isDirty || string.IsNullOrEmpty(scene.path)))
         {
-            File.WriteAllText(Result, "RESULT: NOT RUN\nRequires a saved Forest or Market scene in Edit mode. No scene was saved or changed.\n");
+            File.WriteAllText(Result, "RESULT: NOT RUN\nRequires all open scenes to be saved and clean in Edit mode. No scene was saved or changed.\n");
             return;
         }
         var state = new Snapshot
@@ -118,6 +122,8 @@ public static class StoryWorldNetworkPlayCheck
         SessionState.SetString(Key + ".isolation", Path.GetFullPath("Temp/StoryWorldNetworkPlayCheck/" + Guid.NewGuid().ToString("N")));
         SessionState.SetBool(Key + ".restore", false);
         SessionState.SetBool(Key + ".prepared", false);
+        SessionState.SetBool(Key + ".openingForestPrepared", false);
+        SessionState.SetBool(Key + ".portalsOnly", portalsOnly);
         SessionState.SetBool(Key, true);
         File.WriteAllText(Result, "Unity " + Application.unityVersion + "\nLive portal verification requested.\n");
         routines.Clear(); lastFrame = -1; runtimeError = null; finishing = false;
@@ -174,7 +180,17 @@ public static class StoryWorldNetworkPlayCheck
             var bridge = player.GetComponent<HideOutPlayerBridge>() ?? player.gameObject.AddComponent<HideOutPlayerBridge>();
             // Initialize explicitly documents that it neither reads nor writes a disk slot.
             if (!bridge.Initialized) bridge.Initialize(settings, false);
-            bridge.State.baseTutorialComplete = bridge.State.baseFirstTreatmentComplete = bridge.State.baseTreatmentDialogueComplete = true;
+            bool openingForest = scene.name == "Forest" && !SessionState.GetBool(Key + ".openingForestPrepared", false);
+            bridge.State.baseTutorialComplete = bridge.State.baseFirstTreatmentComplete = bridge.State.baseTreatmentDialogueComplete = !openingForest;
+            if (openingForest)
+            {
+                // sceneLoaded runs after StorySceneFlow.Register resets its static session state.
+                // Let the real Start/EnterLaterChapter path create the first Selena encounter.
+                var arrival = typeof(StorySceneFlow).GetField("pendingArrival", BindingFlags.Static | BindingFlags.NonPublic);
+                Require(arrival != null, "Opening story arrival field exists");
+                arrival.SetValue(null, Enum.Parse(arrival.FieldType, "ForestFour"));
+                SessionState.SetBool(Key + ".openingForestPrepared", true);
+            }
             var health = player.GetComponent<PlayerHealth>();
             typeof(PlayerHealth).GetField("invincibilityEndTime", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(health, float.PositiveInfinity);
             foreach (var monster in Object.FindObjectsByType<MonsterFollowController>(FindObjectsInactive.Include, FindObjectsSortMode.None)) monster.enabled = false;
@@ -187,39 +203,61 @@ public static class StoryWorldNetworkPlayCheck
     private static IEnumerator Checks()
     {
         AppendSnapshot("checks started");
-        if (SceneManager.GetActiveScene().name != "Forest" && SceneManager.GetActiveScene().name != "Market")
-        {
-            // The project may configure a menu as its Play Mode Start Scene even while Market
-            // is being edited. Respect that editor setting and load the fixture only at runtime.
-            Append("PREPARE runtime Forest load from configured Play start scene: " + SceneManager.GetActiveScene().path);
-            SceneFadeTransition.LoadScene("Forest", .1f);
-        }
-        yield return WaitFor(() => Flow() != null && Flow().CurrentWorldMapId != 0 && !SceneFadeTransition.IsRunning, 15, "initial network activation before opening story");
-        Require(SessionState.GetBool(Key + ".prepared", false), "In-memory validation state prepared before story startup");
         if (SceneManager.GetActiveScene().name != "Forest")
         {
+            // Respect the user's editor scene and configured Play Mode Start Scene. The fixture
+            // is loaded only during Play; Unity restores the original scene setup when it exits.
+            Append("PREPARE runtime Forest load from Play start scene: " + SceneManager.GetActiveScene().path);
             SceneFadeTransition.LoadScene("Forest", .1f);
-            yield return WaitFor(() => SceneManager.GetActiveScene().name == "Forest" && Flow() != null
-                && Flow().CurrentWorldMapId == 4 && !SceneFadeTransition.IsRunning, 20, "initial Forest map 4");
         }
+        yield return WaitFor(() => SceneManager.GetActiveScene().name == "Forest" && Flow() != null
+            && Convert.ToString(ReadPrivate<object>(Flow(), "currentChapter")) == "ForestFour"
+            && ReadPrivate<Transform>(Flow(), "selena") != null && !SceneFadeTransition.IsRunning,
+            20, "real opening Forest map 4 Selena encounter");
+        Require(SessionState.GetBool(Key + ".prepared", false) && SessionState.GetBool(Key + ".openingForestPrepared", false),
+            "In-memory opening-story fixture prepared before story startup");
         var player = Object.FindFirstObjectByType<PlayerMovement2D>();
         var bridge = player.GetComponent<HideOutPlayerBridge>();
         var flow = Flow();
+        Require(!bridge.State.baseTutorialComplete && !bridge.State.baseFirstTreatmentComplete && !bridge.State.baseTreatmentDialogueComplete,
+            "Initial Selena encounter starts before all three clinic completion flags");
+        for (int frame = 0; frame < 8; frame++)
+        {
+            yield return null;
+            Require(flow.CurrentWorldMapId == 0 && ReadPrivate<Transform>(flow, "selena").gameObject.activeInHierarchy,
+                "Opening Selena encounter remains active before the clinic unlock");
+            CheckPortalVisibility(flow, 4, false, "opening Selena frame " + frame);
+        }
+        Append("PASS real opening Selena encounter: eight frames with no portal lights, triggers or orphan hints; map 4 environment lights remain enabled");
         var saved = FieldReturnState.Capture(player.gameObject, flow.gameObject.scene);
         saved.story.worldMapId = 4;
-        bridge.State.baseTreatmentDialogueComplete = false;
-        Require(!flow.TryActivatePostClinicNetwork(saved, fromBaseExit: true), "Base exit remains gated before treatment dialogue completion");
-        bridge.State.baseTreatmentDialogueComplete = true;
+        for (int missing = 0; missing < 3; missing++)
+        {
+            bridge.State.baseTutorialComplete = missing != 0;
+            bridge.State.baseFirstTreatmentComplete = missing != 1;
+            bridge.State.baseTreatmentDialogueComplete = missing != 2;
+            Require(!flow.TryActivatePostClinicNetwork(saved, fromBaseExit: true),
+                "Base exit remains gated with clinic completion flag " + missing + " missing");
+            CheckPortalVisibility(flow, 4, false, "incomplete clinic gate " + missing);
+        }
+        bridge.State.baseTutorialComplete = bridge.State.baseFirstTreatmentComplete = bridge.State.baseTreatmentDialogueComplete = true;
         Require(flow.TryActivatePostClinicNetwork(saved, fromBaseExit: true), "Base exit activates the network after the complete treatment tutorial");
-        Append("PASS live base-exit gate false/true without loading or saving the base");
-        yield return null;
+        Append("PASS live base-exit gate: each incomplete clinic state stays hidden, complete treatment activates the network without loading or saving the base");
+        yield return null; yield return null;
         CheckRestored(4, "initial map 4");
-        yield return CheckInventoryCycle("initial Forest map 4");
-        int[] route = { 4, 6, 7, 6, 5, 4, 3, 2, 3, 5 };
+        if (!PortalsOnly) yield return CheckInventoryCycle("initial Forest map 4");
+        int[] route = { 4, 6, 7, 6, 5, 3, 2, 3, 5, 4, 5, 6, 4 };
+        var traversals = route.Zip(route.Skip(1), (from, to) => from + ">" + to).ToArray();
+        Require(traversals.Distinct().Count() == 12 && traversals.OrderBy(value => value).SequenceEqual(
+            StoryWorldNetwork.Links.Where(link => link.From != 1).Select(link => link.From + ">" + link.To).OrderBy(value => value)),
+            "Live itinerary covers each of the twelve reversible routes exactly once");
         for (int i = 1; i < route.Length; i++) yield return Traverse(route[i - 1], route[i]);
-        Append("PASS nine live portal routes: 4→6→7→6→5→4→3→2→3→5");
-        yield return CheckDuplicateSaveRig();
-        Append("Scope: actual Interactable2D portal callbacks, live scene loads/fades, departure/arrival, physics and control restoration. Inventory HUD/filter/close clicks use a temporary Mouse device through the live EventSystem; duplicate SavePlayerRig cleanup is exercised after travel. Combat disabled; base entry/clinic UI and a disk-backed Continue are not replayed.");
+        Append("PASS twelve live portal routes: 4→6→7→6→5→3→2→3→5→4→5→6→4; every reversible route and requested arrival side covered");
+        if (!PortalsOnly) yield return CheckDuplicateSaveRig();
+        Append("Scope: real first Selena encounter and clinic-state portal gating, actual Interactable2D portal callbacks, live scene loads/fades, departure/arrival, map/portal/hint isolation, physics and control restoration. "
+            + (PortalsOnly ? "Focused portal mode: inventory pointer clicks and duplicate SavePlayerRig cleanup are not replayed. "
+                : "Inventory HUD/filter/close clicks use a temporary Mouse device through the live EventSystem; duplicate SavePlayerRig cleanup is exercised after travel. ")
+            + "Combat disabled; base entry/clinic UI and a disk-backed Continue are not replayed.");
     }
 
     private static IEnumerator Traverse(int from, int to)
@@ -227,6 +265,8 @@ public static class StoryWorldNetworkPlayCheck
         var flow = Flow();
         Require(flow != null && flow.CurrentWorldMapId == from, "Starting map " + from);
         var link = StoryWorldNetwork.Links.Single(item => item.From == from && item.To == to);
+        var expectedArrival = StoryWorldNetworkChecks.ExpectedArrival(from, to);
+        Require(link.ArrivalMarker == expectedArrival.Marker, "Requested arrival marker: " + from + "→" + to);
         var map = StoryWorldMap.Discover(flow.gameObject.scene).Single(item => item.Id == from);
         var marker = map.GetMarker(link.Marker, link.Direction, false);
         var portal = marker != null ? marker.GetComponentInChildren<ScenePortal2D>() : null;
@@ -246,12 +286,36 @@ public static class StoryWorldNetworkPlayCheck
         Require(ScenePortal2D.FindInRange(player.gameObject) == portal, "Actual W-key range lookup resolves the intended portal");
         portal.GetComponent<Interactable2D>().Interact(player.gameObject);
         Require(controls.IsLocked, "Portal immediately locks player input");
-        bool sawWalk = player.IsCinematicWalking;
+        bool sawWalk = player.IsCinematicWalking, sawArrival = false, sawCentralFade = false;
+        float previousArrivalX = 0f;
         float until = Time.realtimeSinceStartup + 20f;
         while (true)
         {
-            sawWalk |= player.IsCinematicWalking;
             var current = Flow();
+            if (current != null && current.CurrentWorldMapId == from && !PortalArrival.IsEntering)
+                sawWalk |= player.IsCinematicWalking;
+            if (current != null && current.CurrentWorldMapId == to && expectedArrival.Side == 0 && SceneFadeTransition.IsRunning)
+            {
+                Require(!player.IsCinematicWalking && !PortalArrival.IsEntering,
+                    "Central destination clears the departure pose before its fade reveals: " + from + "→" + to);
+                sawCentralFade = true;
+            }
+            if (current != null && current.CurrentWorldMapId == to && PortalArrival.IsEntering)
+            {
+                Require(expectedArrival.Side != 0, "Central destination must not start an edge arrival: " + from + "→" + to);
+                var destination = StoryWorldMap.Discover(current.gameObject.scene).Single(candidate => candidate.Id == to);
+                var target = destination.GetMarker(expectedArrival.Marker, expectedArrival.Side, false);
+                Require(target != null, "Requested arrival anchor exists during the transition");
+                float x = player.transform.position.x;
+                if (!sawArrival)
+                    Require(expectedArrival.Side * (x - target.position.x) > -.25f,
+                        "Arrival begins on the requested side of its destination marker: " + from + "→" + to);
+                else
+                    Require(expectedArrival.Side * (x - previousArrivalX) <= .1f,
+                        "Arrival walks inward from the requested side: " + from + "→" + to);
+                previousArrivalX = x;
+                sawArrival = true;
+            }
             bool ready = current != null && current.CurrentWorldMapId == to && !SceneFadeTransition.IsRunning
                 && !PortalArrival.IsEntering && !controls.IsLocked && !player.IsCinematicWalking;
             if (ready) break;
@@ -259,10 +323,31 @@ public static class StoryWorldNetworkPlayCheck
             yield return null;
         }
         if (link.Direction != 0) Require(sawWalk, "Edge portal played its departure walking motion");
+        Require(sawArrival == (expectedArrival.Side != 0), "Only edge destinations play arrival walking: " + from + "→" + to);
+        Require(expectedArrival.Side != 0 || sawCentralFade, "Central arrival was verified during the live fade: " + from + "→" + to);
         yield return null; yield return null;
         CheckRestored(to, from + "→" + to);
-        yield return CheckInventoryCycle(from + "→" + to);
+        CheckArrivalPlacement(Flow(), link, player);
+        if (!PortalsOnly) yield return CheckInventoryCycle(from + "→" + to);
         Append("PASS live " + from + "→" + to + ": correct map, floor, camera height/bounds, input, inventory, body and arrival cleanup");
+    }
+
+    private static void CheckArrivalPlacement(StorySceneFlow flow, StoryWorldNetwork.Link link, PlayerMovement2D player)
+    {
+        var expected = StoryWorldNetworkChecks.ExpectedArrival(link.From, link.To);
+        var map = StoryWorldMap.Discover(flow.gameObject.scene).Single(candidate => candidate.Id == link.To);
+        var marker = map.GetMarker(expected.Marker, expected.Side, false);
+        var portal = marker != null ? marker.GetComponentInChildren<ScenePortal2D>() : null;
+        Require(portal != null && portal.isActiveAndEnabled, "Arrival resolves the requested return portal: " + link.From + "→" + link.To);
+        float x = player.transform.position.x, middle = (map.Bounds.x + map.Bounds.y) * .5f;
+        Require(Mathf.Abs(x - portal.transform.position.x) <= 4f,
+            "Arrival lands beside the requested destination marker: " + link.From + "→" + link.To);
+        if (expected.Side == 0)
+            Require(Mathf.Abs(x - marker.position.x) < .25f,
+                "Central arrival stays at the center marker without edge walk-in: " + link.From + "→" + link.To);
+        else
+            Require(expected.Side * (x - middle) > 0f && expected.Side * (x - portal.transform.position.x) < .5f,
+                "Edge arrival lands inward of the requested left/right exit: " + link.From + "→" + link.To);
     }
 
     private static void CheckRestored(int id, string label)
@@ -285,6 +370,66 @@ public static class StoryWorldNetworkPlayCheck
         float baselineY = (float)typeof(PlayerCameraFollow2D).GetField("defaultFallingCameraY", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(follow);
         Require(Mathf.Abs(camera.transform.position.y - (baselineY + map.VerticalOffset)) < .15f, label + ": camera follows destination height");
         Require(Mathf.Abs(player.transform.position.x - body.position.x) < .1f, label + ": body/transform agree");
+        CheckPortalVisibility(flow, id, true, label);
+    }
+
+    private static void CheckPortalVisibility(StorySceneFlow flow, int id, bool network, string label)
+    {
+        var scene = flow.gameObject.scene;
+        var maps = StoryWorldMap.Discover(scene);
+        var selected = maps.Single(map => map.Id == id);
+        var links = StoryWorldNetwork.Links.Where(link => network && link.From == id).ToArray();
+        Require(maps.Select(map => map.Lights).Distinct().Count() == maps.Count, label + ": light groups have one map owner each");
+        var markerOwners = new Dictionary<Transform, int>();
+        foreach (var map in maps)
+            foreach (var marker in map.GetPortalMarkers())
+            {
+                Require(!markerOwners.ContainsKey(marker), label + ": a portal marker cannot be shared across maps");
+                markerOwners.Add(marker, map.Id);
+            }
+        var visibleMarkers = new HashSet<Transform>();
+        foreach (var map in maps)
+        {
+            bool active = map.Id == id;
+            Require(map.Root.gameObject.activeSelf == active && map.Root.gameObject.activeInHierarchy == active,
+                label + ": only current map root is active (map " + map.Id + ")");
+            Require(map.Lights != null && map.Lights.gameObject.activeSelf == active && map.Lights.gameObject.activeInHierarchy == active,
+                label + ": only current map light group is active (map " + map.Id + ")");
+            foreach (var marker in map.GetPortalMarkers())
+            {
+                bool visible = active && links.Any(link => link.Marker == marker.name);
+                Require(marker.gameObject.activeSelf == visible && marker.gameObject.activeInHierarchy == visible,
+                    label + ": portal marker visibility is scoped to unlocked routes (map " + map.Id + ", " + marker.name + ")");
+                if (visible) visibleMarkers.Add(marker);
+            }
+        }
+        Require(visibleMarkers.Count == links.Length, label + ": visible marker count matches current map routes");
+        var portals = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<ScenePortal2D>(true)).ToArray();
+        var activePortals = portals.Where(portal => portal.isActiveAndEnabled).ToArray();
+        Require(activePortals.Length == links.Length && activePortals.All(portal => portal.IsNetworkPortal
+            && visibleMarkers.Any(marker => portal.transform.IsChildOf(marker))),
+            label + ": only current map route triggers are active");
+        var player = Object.FindFirstObjectByType<PlayerMovement2D>();
+        Require(portals.Where(portal => !portal.isActiveAndEnabled).All(portal => !portal.ContainsPlayer(player.gameObject)),
+            label + ": hidden portals cannot contain the player");
+        if (!network)
+        {
+            var environment = selected.Lights.GetComponentsInChildren<Light2D>(true)
+                .Where(light => !light.GetComponentsInParent<Transform>(true).Any(StoryWorldMap.IsPortalMarker));
+            Require(environment.Any(light => light.isActiveAndEnabled), label + ": opening map environment lighting remains enabled");
+        }
+        var tutorials = Object.FindObjectsByType<ControlTutorialUI>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        foreach (var tutorial in tutorials)
+        {
+            var target = ReadPrivate<GameObject>(tutorial, "portal");
+            if (target == null) continue;
+            bool current = activePortals.Any(portal => portal.gameObject == target);
+            Require(current || (!tutorial.IsPortalHintVisible && (tutorial.PresentationRoot == null || !tutorial.PresentationRoot.activeInHierarchy)),
+                label + ": no previous-map or hidden-portal hint survives");
+        }
+        foreach (var canvas in Object.FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+            .Where(canvas => canvas.name == "Control Tutorial"))
+            Require(tutorials.Any(tutorial => tutorial.PresentationRoot == canvas.gameObject), label + ": no orphan control tutorial canvas survives");
     }
 
     private static IEnumerator CheckInventoryCycle(string label)
