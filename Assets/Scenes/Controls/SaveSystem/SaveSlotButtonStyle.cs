@@ -19,6 +19,9 @@ public sealed class SaveSlotButtonStyle : MonoBehaviour, IPointerEnterHandler, I
     private Image gear;
     private bool hovered, selected, pointerDown, destructive, account, attention;
     private float iconX = 30f, labelLeft = 36f, labelRight = 36f, labelLift;
+    // The lower edge of the plate is drawn darker (shadow strip), so the face looks centred higher than the plate:
+    // lift the label to the middle of the lit face.
+    private const float LabelRaise = 5f;
     private TMP_Text detail;
     private int previousState = -1;
     private bool previousPrimary;
@@ -30,7 +33,7 @@ public sealed class SaveSlotButtonStyle : MonoBehaviour, IPointerEnterHandler, I
     public void ConfigureAccount(TMP_Text text, Sprite icon)
     {
         account = true;
-        iconX = 36f; labelLeft = 62f; labelRight = 24f;
+        iconX = 36f; labelLeft = 40f; labelRight = 40f; // label centred on the whole capsule; the icon sits in the left margin
         Configure(text, null, icon, false);
         plate.CornerRadius = 999f; // clamped to half the height: a capsule
         plate.ShowPin = false;
@@ -166,8 +169,8 @@ public sealed class SaveSlotButtonStyle : MonoBehaviour, IPointerEnterHandler, I
             gear.color = !enabled ? new Color(.42f, .39f, .34f) : icon;
             gear.rectTransform.anchoredPosition = new Vector2(iconX, down ? -2 : 2);
         }
-        label.rectTransform.offsetMin = new Vector2(labelLeft, (down ? 0 : 4) + labelLift);
-        label.rectTransform.offsetMax = new Vector2(-labelRight, down ? -4 : 0);
+        label.rectTransform.offsetMin = new Vector2(labelLeft, (down ? 0 : 4) + labelLift + LabelRaise);
+        label.rectTransform.offsetMax = new Vector2(-labelRight, (down ? -4 : 0) + LabelRaise);
         if (detail != null)
         {
             detail.rectTransform.anchoredPosition = new Vector2(0, down ? 9 : 13);

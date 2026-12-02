@@ -261,10 +261,10 @@ public sealed class CloudAccountPanel : MonoBehaviour
         var go = new GameObject("Cloud Account Button", typeof(RectTransform), typeof(Image), typeof(Button));
         go.transform.SetParent(parent, false);
         var rect = (RectTransform)go.transform;
-        // Under the three slot buttons (they end at 614 in the 1600x900 menu), centred: inside the calm middle column of
+        // Under the three slot buttons (they end at 538 in the 1600x900 menu), centred: inside the calm middle column of
         // the backdrop, where players look anyway, and next in the keyboard order after 저장 삭제.
         rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(.5f, 1);
-        rect.anchoredPosition = new Vector2(0, -638); rect.sizeDelta = new Vector2(284, 54);
+        rect.anchoredPosition = new Vector2(0, -582); rect.sizeDelta = new Vector2(284, 54); // a gap of 44 (slot gap 24) sets it apart
         go.GetComponent<Image>().color = new Color(.34f, .17f, .12f);
         cornerLabel = Label(go.transform, "계정 연동하기", 20, TextAlignmentOptions.Center);
         cornerButton = go.GetComponent<Button>();

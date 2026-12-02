@@ -50,12 +50,13 @@ public sealed class ManualSaveMenu : MonoBehaviour
         panel.GetComponent<Image>().color = new Color(.09f, .045f, .035f, 1);
         SaveMenuBackdrop.Build(panel.transform); // clock-tower interior behind the title and buttons
         CreateTitle(panel.transform);
-        status = Label(panel.transform, "", 230, 24);
-        continueButton = Button(panel.transform, "이어하기", 446, Continue, true);
-        newGameButton = Button(panel.transform, "새 게임", 350, NewGame, true);
-        deleteButton = Button(panel.transform, "삭제", 542, Delete, true, true);
+        status = Label(panel.transform, "", 180, 24);
+        continueButton = Button(panel.transform, "이어하기", 370, Continue, true);
+        newGameButton = Button(panel.transform, "새 게임", 274, NewGame, true);
+        deleteButton = Button(panel.transform, "삭제", 466, Delete, true, true);
         deleteButton.GetComponentInChildren<TMP_Text>().text = "저장 삭제";
-        guidance = Label(panel.transform, "", 670, 22);
+        guidance = Label(panel.transform, "", 618, 22); // the whole button group sits 60 higher (12/1) so it is centred on screen; the account
+                                                        // button and this line sit a little apart from the slot buttons (12/2)
         confirmation = new GameObject("Confirmation", typeof(RectTransform), typeof(Image)); confirmation.transform.SetParent(panel.transform, false);
         rect = (RectTransform)confirmation.transform; rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one; rect.offsetMin = rect.offsetMax = Vector2.zero;
         // Dim (not hide) the slot menu so the dialog reads as a notice laid over it.
