@@ -34,6 +34,8 @@ public sealed class PlayerCameraFollow2D : MonoBehaviour
     private float lookAhead;
     private float lookAheadVelocity;
     private float cameraZ;
+    private bool worldMapVerticalDefaultsCaptured;
+    private float defaultRisingCameraY, defaultFallingCameraY;
     private float nextTargetSearchTime;
     private readonly List<Bounds> mapArtwork = new();
     private ConversationDialogue dialogueOwner;
@@ -174,6 +176,108 @@ public sealed class PlayerCameraFollow2D : MonoBehaviour
         pursuitBlurVelocity = 0f;
     }
 
+    // World-space shouts have a fixed physical size. Read this once, before preparing their canvas.
+    public float GetPursuitReferencePixelSize(float worldZ)
+    {
+        if (attachedCamera == null) return 1f / 72f;
+        float oldLens = CurrentPursuitLens;
+        try
+        {
+            // Calibrate every shout against the normal lens, including the left shout prepared after zoom-in.
+            SetPursuitLens(NormalPursuitLens);
+            if (TryGetPursuitViewport(worldZ, out Rect viewport))
+                return Mathf.Max(.0001f, viewport.height / 720f);
+            return 1f / 72f;
+        }
+        finally { SetPursuitLens(oldLens); }
+    }
+
+    public Vector3 GetPursuitPlayerSideAnchor(float worldZ)
+    {
+        if (attachedCamera == null) return new Vector3(transform.position.x, transform.position.y, worldZ);
+        float oldLens = CurrentPursuitLens;
+        try
+        {
+            SetPursuitLens(NormalPursuitLens * .9f);
+            float playerX = target != null ? target.position.x + followOffset.x : transform.position.x;
+            float cameraX = ClampHorizontalPosition(playerX);
+            if (TryGetPursuitViewport(worldZ, out Rect viewport))
+            {
+                float renderedX = attachedCamera.cameraToWorldMatrix.MultiplyPoint(Vector3.zero).x;
+                // Capture the edge of the player's future view once; the bubble never follows that view.
+                return new Vector3(viewport.xMin + cameraX - renderedX, transform.position.y, worldZ);
+            }
+            return new Vector3(playerX - 5f, transform.position.y, worldZ);
+        }
+        finally { SetPursuitLens(oldLens); }
+    }
+
+    public void AimPursuitBounds(Bounds bounds, bool rightSide, float duration = 0f, bool motionBlur = false)
+    {
+        AimPursuitView(rightSide, duration, motionBlur);
+        if (!pursuitFocus || attachedCamera == null) return;
+        float oldLens = CurrentPursuitLens;
+        try
+        {
+            // Widen only for unusually long authored lines; normal dialogue retains the 90% lens.
+            float halfHeight = Mathf.Max(bounds.extents.y, bounds.extents.x / Mathf.Max(.1f, attachedCamera.aspect)) / .9f;
+            float distance = Mathf.Max(.01f, Mathf.Abs(bounds.center.z - attachedCamera.transform.position.z));
+            float fitLens = attachedCamera.orthographic ? halfHeight
+                : 2f * Mathf.Atan(halfHeight / distance) * Mathf.Rad2Deg;
+            pursuitZoomRatio = Mathf.Max(.9f, fitLens / Mathf.Max(.01f, NormalPursuitLens));
+            SetPursuitLens(NormalPursuitLens * pursuitZoomRatio);
+            if (!TryGetPursuitViewport(bounds.center.z, out Rect viewport)) return;
+            float renderedX = attachedCamera.cameraToWorldMatrix.MultiplyPoint(Vector3.zero).x;
+            float padding = viewport.width * .015f;
+            float minimumX = bounds.max.x + padding - (viewport.xMax - renderedX);
+            float maximumX = bounds.min.x - padding - (viewport.xMin - renderedX);
+            float cameraX = minimumX <= maximumX
+                ? rightSide ? minimumX : maximumX
+                : (minimumX + maximumX) * .5f;
+            pursuitWorldX = ClampHorizontalPosition(cameraX);
+        }
+        finally { SetPursuitLens(oldLens); }
+    }
+
+    public bool IsPursuitBoundsVisible(Bounds bounds)
+    {
+        if (attachedCamera == null || !attachedCamera.isActiveAndEnabled) return false;
+        for (int corner = 0; corner < 8; corner++)
+        {
+            Vector3 point = new Vector3((corner & 1) == 0 ? bounds.min.x : bounds.max.x,
+                (corner & 2) == 0 ? bounds.min.y : bounds.max.y,
+                (corner & 4) == 0 ? bounds.min.z : bounds.max.z);
+            Vector3 viewport = attachedCamera.WorldToViewportPoint(point);
+            if (viewport.z <= 0f || viewport.x < .002f || viewport.x > .998f
+                || viewport.y < .002f || viewport.y > .998f) return false;
+        }
+        return true;
+    }
+
+    private float CurrentPursuitLens => attachedCamera.orthographic ? attachedCamera.orthographicSize : attachedCamera.fieldOfView;
+    private float NormalPursuitLens => !hasDialogueLens ? CurrentPursuitLens
+        : attachedCamera.orthographic ? normalOrthographicSize : normalFieldOfView;
+
+    private void SetPursuitLens(float lens)
+    {
+        if (attachedCamera.orthographic) attachedCamera.orthographicSize = lens;
+        else attachedCamera.fieldOfView = Mathf.Clamp(lens, 1f, 179f);
+    }
+
+    private bool TryGetPursuitViewport(float worldZ, out Rect viewport)
+    {
+        var plane = new Plane(Vector3.forward, new Vector3(0f, 0f, worldZ));
+        Vector2 min = Vector2.positiveInfinity, max = Vector2.negativeInfinity;
+        for (int corner = 0; corner < 4; corner++)
+        {
+            Ray ray = attachedCamera.ViewportPointToRay(new Vector3(corner % 2, corner / 2, 0f));
+            if (!plane.Raycast(ray, out float distance)) { viewport = default; return false; }
+            Vector2 point = ray.GetPoint(distance);
+            min = Vector2.Min(min, point); max = Vector2.Max(max, point);
+        }
+        viewport = Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        return true;
+    }
     private float StepPursuitPan(float destinationX, float deltaTime)
     {
         pursuitPanElapsed = Mathf.Min(pursuitPanDuration, pursuitPanElapsed + Mathf.Max(0f, deltaTime));
@@ -214,6 +318,9 @@ public sealed class PlayerCameraFollow2D : MonoBehaviour
         }
         PrototypeScreenEffects.StoryPanBlurPixels = Mathf.Clamp(current, 0f, 48f);
     }
+
+    public float PursuitPanProgress => !pursuitFocus || pursuitPanDuration <= 0f
+        ? 1f : Mathf.Clamp01(pursuitPanElapsed / pursuitPanDuration);
 
     public bool PursuitPositionSettled
     {
@@ -364,7 +471,13 @@ public sealed class PlayerCameraFollow2D : MonoBehaviour
         foreach (var renderer in FindObjectsByType<SpriteRenderer>(FindObjectsSortMode.None))
         {
             if (renderer.gameObject.scene != gameObject.scene || !renderer.enabled || renderer.sprite == null) continue;
-            bool isMapArt = renderer.sprite.name.Contains("Layer") ||
+            // Authored map layers also use names such as #2_L1 and #3_01 after sprite updates.
+            // Identify their map root instead of depending exclusively on the texture file name.
+            string rootName = renderer.transform.root.name;
+            int separator = rootName.IndexOf('_');
+            bool authoredMap = rootName.StartsWith("#", System.StringComparison.Ordinal) && separator > 1
+                && int.TryParse(rootName.Substring(1, separator - 1), out _);
+            bool isMapArt = authoredMap || renderer.sprite.name.Contains("Layer") ||
                 (renderer.sprite.texture != null && renderer.sprite.texture.name.Contains("Layer"));
             Bounds art = renderer.bounds;
             float overlap = Mathf.Min(bounds.y, art.max.x) - Mathf.Max(bounds.x, art.min.x);
@@ -387,8 +500,25 @@ public sealed class PlayerCameraFollow2D : MonoBehaviour
         return plane.Raycast(ray, out float distance) ? ray.GetPoint(distance).x : playerX;
     }
 
+    public void SetWorldMapVerticalOffset(float offset)
+    {
+        CaptureWorldMapVerticalDefaults();
+        risingCameraY = defaultRisingCameraY + offset;
+        fallingCameraY = defaultFallingCameraY + offset;
+        if (TryFindTarget()) SnapToTarget();
+    }
+
+    private void CaptureWorldMapVerticalDefaults()
+    {
+        if (worldMapVerticalDefaultsCaptured) return;
+        defaultRisingCameraY = risingCameraY;
+        defaultFallingCameraY = fallingCameraY;
+        worldMapVerticalDefaultsCaptured = true;
+    }
+
     private void Awake()
     {
+        CaptureWorldMapVerticalDefaults();
         cameraZ = transform.position.z;
         attachedCamera = GetComponent<Camera>();
         CacheTargetBody();
@@ -491,6 +621,11 @@ public sealed class PlayerCameraFollow2D : MonoBehaviour
 
     private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
     {
+        if (mode == LoadSceneMode.Single && worldMapVerticalDefaultsCaptured)
+        {
+            risingCameraY = defaultRisingCameraY;
+            fallingCameraY = defaultFallingCameraY;
+        }
         RestoreDialogueLens();
         if (TryFindTarget()) SnapToTarget();
     }

@@ -10,6 +10,35 @@ using UnityEngine.UI;
 [DefaultExecutionOrder(-100)]
 public sealed class InventoryUI : MonoBehaviour
 {
+    private static InventoryUI persistentOwner;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void RegisterCanvasOwnership()
+    {
+        persistentOwner = null;
+        SceneManager.sceneLoaded -= CleanupLoadedInventoryCanvases;
+        SceneManager.sceneLoaded += CleanupLoadedInventoryCanvases;
+    }
+
+    // Scene cleanup must also run while InventoryUI is disabled by dialogue/portal input locks.
+    private static void CleanupLoadedInventoryCanvases(Scene scene, LoadSceneMode mode)
+        => persistentOwner?.PreserveCanvasForScene(scene);
+
+    public void PreserveCanvasForScene(Scene scene)
+    {
+        if (!Application.isPlaying || !ready || !usesDesignedCanvas || canvas == null
+            || GetComponent<PersistentPlayer2D>() == null || (persistentOwner != null && persistentOwner != this)) return;
+        persistentOwner = this;
+        // Field scenes own fresh EventSystems; additive base/room scenes create their own UI.
+        if (scene.name == "Forest" || scene.name == "Market") EnsureEventSystem();
+        DontDestroyOnLoad(canvas.transform.root.gameObject);
+        foreach (var candidate in Object.FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (candidate == canvas || candidate.gameObject.scene != scene || !InventoryCanvasAdapter.IsInventoryCanvas(candidate)) continue;
+            candidate.gameObject.SetActive(false);
+            Destroy(candidate.gameObject);
+        }
+    }
     private enum Filter { All, Misc, Consumable, Equipment, Quest }
 
     [SerializeField] private PlayerInventory inventory;
@@ -158,9 +187,23 @@ public sealed class InventoryUI : MonoBehaviour
         if (Time.unscaledTime >= nextShortcutScan)
         {
             nextShortcutScan = Time.unscaledTime + .25f;
+            tutorialShortcutIcons.RemoveAll(icon => icon == null);
             foreach (var image in FindObjectsByType<Image>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-                if ((image.name == "Inventory_Icon" || image.name == "Inventory Icon") && !tutorialShortcutIcons.Contains(image.gameObject))
-                    tutorialShortcutIcons.Add(image.gameObject);
+            {
+                if ((image.name != "Inventory_Icon" && image.name != "Inventory Icon") || tutorialShortcutIcons.Contains(image.gameObject)) continue;
+                tutorialShortcutIcons.Add(image.gameObject);
+                // The authored HUD shortcut is an Image; connect it to this persistent inventory.
+                var button = image.GetComponent<Button>();
+                if (button == null)
+                {
+                    button = image.gameObject.AddComponent<Button>();
+                    button.transition = Selectable.Transition.None;
+                    button.navigation = new Navigation { mode = Navigation.Mode.None };
+                    button.targetGraphic = image;
+                }
+                image.raycastTarget = true;
+                button.onClick.AddListener(OpenInventory);
+            }
         }
         foreach (var icon in tutorialShortcutIcons) if (icon != null && icon.activeSelf != TutorialInventoryUnlocked) icon.SetActive(TutorialInventoryUnlocked);
     }
@@ -339,6 +382,11 @@ public sealed class InventoryUI : MonoBehaviour
 
     private void Awake()
     {
+        if (GetComponent<PersistentPlayer2D>() != null)
+        {
+            if (persistentOwner != null && persistentOwner != this) { enabled = false; return; }
+            persistentOwner = this;
+        }
         if (inventory == null)
         {
             Debug.LogError("InventoryUI requires a PlayerInventory reference.", this);
@@ -353,20 +401,13 @@ public sealed class InventoryUI : MonoBehaviour
         itemCatalogRevision = InventoryItemCatalog.Revision;
         bool designedCanvasBound = InventoryCanvasAdapter.TryBind(this);
 
-        if (canvas == null)
+        if (!designedCanvasBound)
         {
-            if (RequiresDesignedCanvas())
-            {
-                Debug.LogError(designedCanvasBound
-                    ? "[InventoryUI] Inventory_Canvas binding did not assign its Canvas."
-                    : $"[InventoryUI] Inventory_Canvas binding failed. Legacy inventory UI creation is disabled in {gameObject.scene.name}.", this);
-                enabled = false;
-                return;
-            }
-            CreateSceneUI();
-            ownsRuntimeCanvas = true;
+            if (canvas != null) canvas.gameObject.SetActive(false);
+            Debug.LogError("[InventoryUI] Assign the authored Inventory_Canvas prefab. Legacy inventory generation is disabled.", this);
+            enabled = false;
+            return;
         }
-
         if (window == null || closeButton == null || capacityText == null
             || detailText == null || dragIcon == null || slots == null || slots.Length == 0)
         {
@@ -403,12 +444,13 @@ public sealed class InventoryUI : MonoBehaviour
         CloseEquipmentStats();
         if (toast != null) toast.gameObject.SetActive(false);
         CancelDrag();
+        PreserveCanvasForScene(gameObject.scene);
     }
 
     private void OnEnable()
     {
         if (!ready) return;
-        UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnInventorySceneLoaded;
+
         inventory.Changed += Refresh;
         inventory.ItemCollected += Collected;
         inventory.ItemUsed += Used;
@@ -436,7 +478,7 @@ public sealed class InventoryUI : MonoBehaviour
         ResetEquipmentHint();
         SetInventoryModal(false);
         hoveredDisplaySlot = -1;
-        UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnInventorySceneLoaded;
+
         if (inventory != null)
         {
             inventory.Changed -= Refresh;
@@ -470,20 +512,15 @@ public sealed class InventoryUI : MonoBehaviour
             authoredEquipmentGroup.anchoredPosition3D = authoredEquipmentPosition;
     }
 
-    private void OnInventorySceneLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
-    {
-        if (!usesDesignedCanvas || canvas == null || GetComponent<PersistentPlayer2D>() == null
-            || gameObject.scene == scene) return;
-        // The persistent player's bound canvas remains authoritative during travel.
-        DontDestroyOnLoad(canvas.transform.root.gameObject);
-        foreach (Canvas candidate in Object.FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-            if (candidate != canvas && candidate.gameObject.scene == scene
-                && (candidate.name == "Inventory_Canvas" || candidate.name == "Inventory Canvas"))
-                candidate.gameObject.SetActive(false);
-    }
-
     private void OnDestroy()
     {
+        foreach (var icon in tutorialShortcutIcons)
+            if (icon != null) icon.GetComponent<Button>()?.onClick.RemoveListener(OpenInventory);
+        if (persistentOwner == this)
+        {
+            persistentOwner = null;
+            if (canvas != null) Destroy(canvas.gameObject);
+        }
         SetInventoryModal(false);
         if (inventoryDimmer != null) Destroy(inventoryDimmer.gameObject);
         if (ownsRuntimeCanvas && canvas != null) Destroy(canvas.gameObject);
@@ -555,6 +592,7 @@ public sealed class InventoryUI : MonoBehaviour
             return;
         }
 
+        EnsureEventSystem();
         GameSoundService.PlayInventoryOpen();
         Refresh();
         window.SetActive(true);
@@ -1030,90 +1068,8 @@ public sealed class InventoryUI : MonoBehaviour
 
     public void CreateSceneUI()
     {
-        if (canvas != null || inventory == null) return;
-        if (RequiresDesignedCanvas())
-        {
-            if (!InventoryCanvasAdapter.TryBind(this))
-                Debug.LogError($"[InventoryUI] Place the authored Inventory_Canvas prefab in {gameObject.scene.name}. Legacy UI creation is disabled.", this);
-            return;
-        }
-        GameObject root = new("Inventory Canvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
-        SceneManager.MoveGameObjectToScene(root, gameObject.scene);
-        canvas = root.GetComponent<Canvas>();
-        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = 50;
-        CanvasScaler scaler = root.GetComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1280, 720);
-        scaler.matchWidthOrHeight = .5f;
-
-        Image panel = Box("Inventory Window", root.transform, new Vector2(WindowWidth, WindowHeight), new Color(.45f, .25f, .12f));
-        window = panel.gameObject;
-        panel.rectTransform.anchorMin = panel.rectTransform.anchorMax = panel.rectTransform.pivot = new Vector2(.5f, .5f);
-        panel.rectTransform.anchoredPosition = Vector2.zero;
-        Shadow shadow = window.AddComponent<Shadow>();
-        shadow.effectColor = new Color(.12f, .08f, .04f, .35f);
-        shadow.effectDistance = new Vector2(5, -7);
-        Image inside = Box("Parchment", panel.transform, new Vector2(WindowWidth - 10f, WindowHeight - 10f), new Color(.86f, .76f, .57f));
-        Stretch(inside.rectTransform, new Vector2(5, 5), new Vector2(-5, -5));
-        Image header = Box("Header", panel.transform, new Vector2(WindowWidth - 10f, 58f), new Color(.64f, .37f, .17f));
-        TopLeft(header.rectTransform, new Vector2(4, -4));
-        TMP_Text title = Label("Title", header.transform, "Inventory / 인벤토리", new Vector2(560, 56), new Vector2(20, 0), 25);
-        title.color = Cream;
-        closeButton = MakeButton("Close", header.transform, "X", new Vector2(36, 36), new Color(.77f, .36f, .16f), Color.white);
-        TopRight((RectTransform)closeButton.transform, new Vector2(-12, -12));
-        capacityText = Label("Capacity", panel.transform, "", new Vector2(InventoryContentWidth, 30), new Vector2(InventoryContentX, InfoRowY), 16);
-
-        Image viewport = Box("Slot Viewport", panel.transform, new Vector2(InventoryContentWidth, SlotViewportHeight), new Color(.58f, .43f, .28f));
-        TopLeft(viewport.rectTransform, new Vector2(InventoryContentX, SlotViewportY));
-        viewport.gameObject.AddComponent<RectMask2D>();
-        RectTransform content = new GameObject("Slots", typeof(RectTransform)).GetComponent<RectTransform>();
-        content.SetParent(viewport.transform, false);
-        int slotCount = Mathf.Max(BaseSlotCount, inventory.Capacity, inventory.QuestCapacity);
-        content.sizeDelta = new Vector2(InventoryContentWidth, Mathf.CeilToInt(slotCount / 5f) * 92f);
-        TopLeft(content, Vector2.zero);
-        ScrollRect scroll = viewport.gameObject.AddComponent<ScrollRect>();
-        scroll.viewport = viewport.rectTransform;
-        scroll.content = content;
-        scroll.horizontal = false;
-        scroll.movementType = ScrollRect.MovementType.Clamped;
-        scroll.scrollSensitivity = 30;
-        slots = new InventorySlotUI[slotCount];
-        for (int i = 0; i < slots.Length; i++)
-        {
-            Image cell = Box($"Slot {i + 1:00}", content, new Vector2(86, 86), new Color(.95f, .87f, .69f));
-            TopLeft(cell.rectTransform, new Vector2(i % 5 * 94, -(i / 5) * 94));
-            Image icon = Box("Item Icon", cell.transform, new Vector2(42, 42), Color.white);
-            icon.raycastTarget = false;
-            icon.preserveAspect = true;
-            icon.enabled = false;
-            TMP_Text amount = Label("Amount", cell.transform, "", new Vector2(78, 22), new Vector2(4, -58), 15);
-            amount.alignment = TextAlignmentOptions.BottomRight;
-            amount.color = Ink;
-            slots[i] = cell.gameObject.AddComponent<InventorySlotUI>();
-            slots[i].Initialize(this, i, icon, amount);
-        }
-
-        detailText = Label("Item Details", panel.transform, "", new Vector2(InventoryContentWidth, 54), new Vector2(InventoryContentX, DetailTextY), 15);
-        detailText.alignment = TextAlignmentOptions.TopLeft;
-        detailText.textWrappingMode = TextWrappingModes.Normal;
-
-        shortcutButton = MakeButton("Inventory Shortcut", root.transform, "가방 [I]", new Vector2(144, 42), new Color(.29f, .21f, .15f), Cream);
-        RectTransform shortcutRect = (RectTransform)shortcutButton.transform;
-        shortcutRect.anchorMin = shortcutRect.anchorMax = shortcutRect.pivot = new Vector2(1, 0);
-        shortcutRect.anchoredPosition = new Vector2(-24, 20);
-        toast = Label("Pickup Message", root.transform, "", new Vector2(800, 44), Vector2.zero, 20);
-        toast.rectTransform.anchorMin = toast.rectTransform.anchorMax = toast.rectTransform.pivot = new Vector2(.5f, 1);
-        toast.rectTransform.anchoredPosition = new Vector2(0, -16);
-        toast.alignment = TextAlignmentOptions.Center;
-        toast.color = Cream;
-        toast.gameObject.SetActive(false);
-        EnsureToastStyle();
-        dragIcon = Box("Dragged Item", root.transform, new Vector2(48, 48), new Color(1, 1, 1, .85f));
-        dragIcon.raycastTarget = false;
-        dragIcon.preserveAspect = true;
-        dragIcon.gameObject.SetActive(false);
-        ArrangeInventoryWindowLayout();
+        if (InventoryCanvasAdapter.TryBind(this)) return;
+        Debug.LogError("[InventoryUI] Use the authored Inventory_Canvas prefab; legacy canvas generation has been removed.", this);
     }
 
     private void EnsureInventoryExtras()
@@ -2163,7 +2119,8 @@ public sealed class InventoryUI : MonoBehaviour
 
     private static void EnsureEventSystem()
     {
-        EventSystem events = FindFirstObjectByType<EventSystem>();
+        EventSystem events = EventSystem.current;
+        if (events == null) events = FindFirstObjectByType<EventSystem>();
         if (events == null) events = new GameObject("Inventory EventSystem", typeof(EventSystem)).GetComponent<EventSystem>();
         if (events.GetComponent<BaseInputModule>() == null)
             events.gameObject.AddComponent<InputSystemUIInputModule>().AssignDefaultActions();

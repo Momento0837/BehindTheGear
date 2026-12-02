@@ -20,7 +20,11 @@ public sealed class PersistentPlayer2D : MonoBehaviour
     {
         if (instance != null && instance != this)
         {
-            Destroy(gameObject);
+            // Stop duplicate controllers immediately; Destroy alone waits until the end of the frame.
+            gameObject.SetActive(false);
+            var duplicateRoot = DuplicateCleanupRoot();
+            if (duplicateRoot != gameObject) duplicateRoot.SetActive(false);
+            Destroy(duplicateRoot);
             return;
         }
 
@@ -28,6 +32,30 @@ public sealed class PersistentPlayer2D : MonoBehaviour
         body = GetComponent<Rigidbody2D>();
         DontDestroyOnLoad(transform.root.gameObject);
         SceneManager.sceneLoaded += OnSceneLoaded;
+    }
+
+    private GameObject DuplicateCleanupRoot()
+    {
+        Transform root = transform.root;
+        if (root == transform) return gameObject;
+        var players = root.GetComponentsInChildren<PersistentPlayer2D>(true);
+        if (players.Length != 1 || players[0] != this) return gameObject;
+
+        string rootName = root.name.Replace(" ", "").Replace("(Clone)", "");
+        if (rootName == "SavePlayerRig") return root.gameObject;
+
+        // Recognize renamed player rigs only when the plain container owns one player and UI-only siblings.
+        // A map, camera or manager sibling makes it a general scene parent and must be preserved.
+        if (transform.parent != root || root.GetComponents<Component>().Length != 1) return gameObject;
+        bool hasUi = false;
+        foreach (Transform child in root)
+        {
+            if (child == transform) continue;
+            if (child.GetComponent<Canvas>() != null) { hasUi = true; continue; }
+            if (child.GetComponent<UnityEngine.EventSystems.EventSystem>() != null) continue;
+            return gameObject;
+        }
+        return hasUi ? root.gameObject : gameObject;
     }
 
     public bool TravelTo(string sceneName, string spawnPointId, bool animatePortalArrival = false)

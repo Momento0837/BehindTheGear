@@ -32,6 +32,7 @@ public sealed partial class StorySceneFlow : MonoBehaviour
         GarbageArrivalOwnsMotion = false;
         pendingArrival = StoryArrival.None;
         travellingSelena = null;
+        ResetWorldNetworkSession();
         SceneManager.sceneLoaded -= Attach;
         SceneManager.sceneLoaded += Attach;
     }
@@ -45,7 +46,7 @@ public sealed partial class StorySceneFlow : MonoBehaviour
         var flow = root.AddComponent<StorySceneFlow>();
         // Authored portal lights stay hidden even when the portal starts inactive (no Awake yet).
         foreach (var candidate in scene.GetRootGameObjects().SelectMany(go => go.GetComponentsInChildren<Transform>(true)))
-            if (candidate.name == "Portal" && candidate.GetComponent<ScenePortal2D>() == null
+            if (candidate.name.StartsWith("Portal") && candidate.GetComponent<ScenePortal2D>() == null
                 && candidate.GetComponentInChildren<UnityEngine.Rendering.Universal.Light2D>(true) != null)
                 candidate.gameObject.SetActive(false);
         var placedItems = scene.GetRootGameObjects().SelectMany(go => go.GetComponentsInChildren<WorldItemPickup>(true)).ToArray();
@@ -64,7 +65,9 @@ public sealed partial class StorySceneFlow : MonoBehaviour
         player = FindFirstObjectByType<PlayerMovement2D>();
         if (player == null) yield break;
         var fieldReturn = SaveGameSession.TakeFieldReturn(gameObject.scene.path);
-        if (SaveGameSession.Expedition && pendingArrival == StoryArrival.None && fieldReturn == null)
+        if (TryActivatePostClinicNetwork(fieldReturn)) yield break;
+        SelectAuthoredStoryMap(gameObject.scene.name == "Forest" ? 1 : 2);
+        if (SaveGameSession.Expedition && !replayOpeningStory && pendingArrival == StoryArrival.None && fieldReturn == null)
         {
             player.GetComponent<PlayerHealth>()?.ReviveAfterSceneRestart();
             yield return FreeRoam(); yield break;
@@ -73,13 +76,7 @@ public sealed partial class StorySceneFlow : MonoBehaviour
         SceneManager.MoveGameObjectToScene(locationHud.gameObject, gameObject.scene);
         player.GetComponent<PlayerHealth>()?.ReviveAfterSceneRestart();
         var inventoryUi = player.GetComponent<InventoryUI>();
-        if (inventoryUi != null && inventoryUi.SceneCanvas != null)
-        {
-            var keptCanvas = inventoryUi.SceneCanvas;
-            foreach (var canvas in InScene<Canvas>())
-                if (canvas != keptCanvas && canvas.name == "Inventory Canvas") canvas.gameObject.SetActive(false);
-            DontDestroyOnLoad(keptCanvas.transform.root.gameObject);
-        }
+        inventoryUi?.PreserveCanvasForScene(gameObject.scene);
         player.GetComponent<PlayerHealthHUD>()?.PreserveHud();
         player.GetComponent<PlayerInteractionController>()?.PreservePrompt();
         dialogue = InScene<ConversationDialogue>().FirstOrDefault(d => d.GetComponent<BlackMarkerNpc>() != null)
@@ -397,6 +394,7 @@ public sealed partial class StorySceneFlow : MonoBehaviour
 
     private void PrepareMarket()
     {
+        SelectAuthoredStoryMap(3);
         var drops = RoomDropCache.Prepare(gameObject.scene.path + "#market");
         marketMap = true;
         RoomDropCache.Commit(drops, gameObject.scene);

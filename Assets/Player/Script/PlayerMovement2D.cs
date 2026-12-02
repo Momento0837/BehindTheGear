@@ -6,7 +6,7 @@ using UnityEngine;
 public sealed class PlayerMovement2D : MonoBehaviour
 {
     [Header("World size")]
-    [Tooltip("플레이어 본체·망토·충돌 영역의 크기 배율입니다. 1.1 = 기존의 110%.")]
+    [Tooltip("플레이어 본체·망토·충돌 영역의 기본 배율입니다. 최종 크기에는 5% 축소가 적용됩니다.")]
     [SerializeField, Min(.01f)] private float worldScaleMultiplier = 1.1f;
     // Keep the applied factor when an already-initialized player is cloned.
     [SerializeField, HideInInspector] private float appliedWorldScaleMultiplier = 1f;
@@ -167,7 +167,7 @@ public sealed class PlayerMovement2D : MonoBehaviour
 
     private void ApplyWorldScale()
     {
-        float target = Mathf.Max(.01f, worldScaleMultiplier);
+        float target = Mathf.Max(.01f, worldScaleMultiplier * .95f);
         float factor = target / Mathf.Max(.01f, appliedWorldScaleMultiplier);
         transform.localScale = Vector3.Scale(transform.localScale, new Vector3(factor, factor, 1f));
         appliedWorldScaleMultiplier = target;

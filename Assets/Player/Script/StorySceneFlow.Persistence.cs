@@ -10,7 +10,7 @@ public sealed partial class StorySceneFlow
 
     public StoryFieldState CaptureFieldState() => new()
     {
-        chapter = (int)currentChapter, guide = currentGuide, marketMap = marketMap,
+        chapter = (int)currentChapter, worldMapId = worldMapId, guide = currentGuide, marketMap = marketMap,
         ready = ready, marketNpcSpoken = marketNpcSpoken,
         greetingCompleted = marketBubble != null && marketBubble.HasPresented,
         garbageCollected = garbageCollected,

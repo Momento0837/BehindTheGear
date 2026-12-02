@@ -1,0 +1,174 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
+
+/// <summary>Runtime map geometry and authored portal-light anchors, without changing scene assets.</summary>
+public sealed class StoryWorldMap
+{
+    public int Id;
+    public Transform Root, Lights;
+    public Vector2 Bounds;
+    public float FloorTop, VerticalOffset;
+
+    private GameObject generatedFloor;
+    private Collider2D floor;
+    private float expectedFloorCenter;
+
+    public static List<StoryWorldMap> Discover(Scene scene)
+    {
+        var result = new List<StoryWorldMap>();
+        if (!scene.IsValid() || !scene.isLoaded) return result;
+        var roots = scene.GetRootGameObjects();
+        for (int i = 0; i < roots.Length; i++)
+        {
+            Transform root = roots[i].transform;
+            string name = root.name;
+            int separator = name.IndexOf('_');
+            if (!name.StartsWith("#", StringComparison.Ordinal) || separator <= 1
+                || !int.TryParse(name.Substring(1, separator - 1), out int id)) continue;
+
+            string mapName = name.Substring(separator + 1);
+            if (!string.Equals(mapName, "Forest", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(mapName, "Garbage", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(mapName, "Market", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(mapName, "Neighborhood", StringComparison.OrdinalIgnoreCase)) continue;
+            var map = new StoryWorldMap { Id = id, Root = root };
+            map.Lights = root.GetComponentsInChildren<Transform>(true)
+                .FirstOrDefault(t => t != root && IsLightGroup(t.name, mapName));
+            if (map.Lights == null && i + 1 < roots.Length
+                && roots[i + 1].name.TrimStart('@').StartsWith("Lights", StringComparison.OrdinalIgnoreCase))
+                map.Lights = roots[i + 1].transform;
+            if (map.Lights == null)
+                map.Lights = roots.Select(go => go.transform)
+                    .FirstOrDefault(t => string.Equals(t.name.TrimStart('@'), mapName + "_Lamps", StringComparison.OrdinalIgnoreCase));
+
+            var artwork = root.GetComponentsInChildren<SpriteRenderer>(true)
+                .Where(r => r.sprite != null && r.bounds.size.x > 10f).ToArray();
+            if (artwork.Length == 0)
+            {
+                Debug.LogWarning("[World Map] No large artwork bounds for " + name + ".", root);
+                continue;
+            }
+            map.Bounds = new Vector2(artwork.Max(r => r.bounds.min.x), artwork.Min(r => r.bounds.max.x));
+            if (map.Bounds.y <= map.Bounds.x)
+            {
+                Debug.LogWarning("[World Map] Artwork layers do not overlap in " + name + ".", root);
+                continue;
+            }
+            float baseline = string.Equals(scene.name, "Forest", StringComparison.OrdinalIgnoreCase) ? .6f : .65f;
+            map.VerticalOffset = root.position.y - baseline;
+            map.expectedFloorCenter = -4.23f + map.VerticalOffset;
+            map.FloorTop = map.expectedFloorCenter + .5f;
+            result.Add(map);
+        }
+        return result.OrderBy(map => map.Id).ToList();
+    }
+
+    private static bool IsLightGroup(string name, string mapName)
+    {
+        name = name.TrimStart('@');
+        return name.StartsWith("Lights", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(name, mapName + "_Lamps", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public Transform GetMarker(string name, int direction, bool create)
+    {
+        if (Root == null) return null;
+        Transform parent = Lights != null ? Lights : Root;
+        var marker = parent.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == name);
+        if (marker == null && create)
+        {
+            var template = parent.GetComponentsInChildren<Transform>(true)
+                .Where(t => t.name.StartsWith("Portal", StringComparison.Ordinal)
+                    && t.GetComponentInChildren<Light2D>(true) != null)
+                .FirstOrDefault(t => !HasPortalBehaviour(t));
+            GameObject instance;
+            float z = template != null ? template.position.z : parent.position.z;
+            if (template != null)
+                instance = UnityEngine.Object.Instantiate(template.gameObject, parent, false);
+            else
+            {
+                instance = new GameObject(name);
+                instance.transform.SetParent(parent, false);
+            }
+            instance.name = name;
+            marker = instance.transform;
+            float x = direction < 0 ? Bounds.x + 1f : direction > 0 ? Bounds.y - 1f : (Bounds.x + Bounds.y) * .5f;
+            marker.position = new Vector3(x, FloorTop + (direction == 0 ? 1.5f : 4.3f), z);
+            instance.SetActive(true);
+        }
+        // This one-way arrival anchor is not a usable return portal or a visible portal light.
+        if (marker != null && name == "Network Arrival From Forest")
+            foreach (var light in marker.GetComponentsInChildren<Light2D>(true)) light.enabled = false;
+        return marker;
+    }
+
+    private static bool HasPortalBehaviour(Transform marker)
+    {
+        // Cloning an already-wired portal would also clone its callbacks and destination.
+        return marker.GetComponentsInChildren<MonoBehaviour>(true).Any(component => component != null
+            && (component is Interactable2D
+                || component.GetType().Name.IndexOf("Portal", StringComparison.OrdinalIgnoreCase) >= 0));
+    }
+
+    public void SetActive(bool active)
+    {
+        if (Root != null) Root.gameObject.SetActive(active);
+        if (Lights != null && Lights != Root) Lights.gameObject.SetActive(active);
+        if (generatedFloor != null) generatedFloor.SetActive(active);
+    }
+
+    public void EnsureFloor()
+    {
+        if (Root == null) return;
+        if (floor != null)
+        {
+            FloorTop = ColliderBounds(floor).max.y;
+            return;
+        }
+        int groundLayer = LayerMask.NameToLayer("Ground");
+        floor = Root.gameObject.scene.GetRootGameObjects()
+            .SelectMany(go => go.GetComponentsInChildren<Collider2D>(true))
+            .Where(c => c.enabled && !c.isTrigger && c.gameObject.layer == groundLayer)
+            .Select(c => new { Collider = c, Bounds = ColliderBounds(c) })
+            .Where(entry => entry.Bounds.min.x <= Bounds.x + 1f && entry.Bounds.max.x >= Bounds.y - 1f
+                && Mathf.Abs(entry.Bounds.center.y - expectedFloorCenter) < 2f)
+            .OrderBy(entry => Mathf.Abs(entry.Bounds.center.y - expectedFloorCenter))
+            .Select(entry => entry.Collider).FirstOrDefault();
+        if (floor == null)
+        {
+            generatedFloor = new GameObject("World Map " + Id + " Ground", typeof(BoxCollider2D));
+            SceneManager.MoveGameObjectToScene(generatedFloor, Root.gameObject.scene);
+            if (groundLayer >= 0) generatedFloor.layer = groundLayer;
+            const float height = 1.25f;
+            generatedFloor.transform.position = new Vector3((Bounds.x + Bounds.y) * .5f,
+                expectedFloorCenter + .5f - height * .5f, 0f);
+            var box = generatedFloor.GetComponent<BoxCollider2D>();
+            box.size = new Vector2(Bounds.y - Bounds.x + 6f, height);
+            floor = box;
+            generatedFloor.SetActive(Root.gameObject.activeInHierarchy);
+        }
+        if (generatedFloor == null && floor.name == "World Map " + Id + " Ground")
+            generatedFloor = floor.gameObject;
+        Physics2D.SyncTransforms();
+        FloorTop = ColliderBounds(floor).max.y;
+    }
+
+    private static UnityEngine.Bounds ColliderBounds(Collider2D collider)
+    {
+        // Unity reports an empty bounds for inactive colliders; retain their authored box geometry.
+        if (collider is BoxCollider2D box && !collider.gameObject.activeInHierarchy)
+        {
+            Vector2 half = box.size * .5f;
+            var bounds = new UnityEngine.Bounds(box.transform.TransformPoint(box.offset - half), Vector3.zero);
+            bounds.Encapsulate(box.transform.TransformPoint(box.offset + half));
+            bounds.Encapsulate(box.transform.TransformPoint(box.offset + new Vector2(half.x, -half.y)));
+            bounds.Encapsulate(box.transform.TransformPoint(box.offset + new Vector2(-half.x, half.y)));
+            return bounds;
+        }
+        return collider.bounds;
+    }
+}
