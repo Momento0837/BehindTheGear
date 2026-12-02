@@ -22,7 +22,12 @@ namespace BehindTheGear.HideOut
     // Server off, too slow or failing: the caller gets nothing and uses SelenaLinePool exactly as before.
     // Start the server before pressing Play; a server started later is noticed within about 20 seconds.
     // "continued" and the treatment upgrade events are not server situations; they stay on the pool / rule lines.
-    // Switch: Tools > HideOut > Selena realtime lines (SLM server). On by default in the Editor, off in builds.
+    // Switch: Tools > HideOut > Selena realtime lines (SLM server). On by default in the Editor; in builds on by
+    // default only when the local model is bundled.
+    // Local model (2026-12-01): when SelenaLocalServer has its files (StreamingAssets/Selena in a build, the folder
+    // chosen in the Editor), lines come from the model running on this PC instead of the Python server: candidates
+    // are sampled there and checked here by SelenaLineRules (the C# port of the server's validator). Everything else
+    // in this class (prefetch, queue, waiting, falling back to the pool) is unchanged.
     public static class SelenaRealtime
     {
         public const string LineUrl = "http://127.0.0.1:8765/line";
@@ -60,6 +65,10 @@ namespace BehindTheGear.HideOut
             public string key, json, text;
             public bool waited; // A caller is waiting for this answer and takes the line itself.
             public bool done;
+            // Local model: the same request as json, already in SelenaLineRules' shape.
+            public SelenaRawState raw;
+            public string[] recentLines;
+            public bool fast;
         }
         private sealed class ReadyLine
         {
@@ -98,7 +107,7 @@ namespace BehindTheGear.HideOut
         {
             get
             {
-                if (!enabled.HasValue) enabled = PlayerPrefs.GetInt(PrefKey, Application.isEditor ? 1 : 0) != 0;
+                if (!enabled.HasValue) enabled = PlayerPrefs.GetInt(PrefKey, Application.isEditor || UseLocal ? 1 : 0) != 0;
                 return enabled.Value;
             }
             set
@@ -110,6 +119,9 @@ namespace BehindTheGear.HideOut
         }
 
         private static bool Usable => Application.isPlaying && Enabled && Time.realtimeSinceStartup >= retryAt;
+
+        // The model files are there: lines come from the local model, not from the Python server.
+        private static bool UseLocal => SelenaLocalServer.FilesPresent(SelenaLocalServer.Folder);
 
         private static void Clear()
         {
@@ -127,6 +139,7 @@ namespace BehindTheGear.HideOut
             if (!Usable || Time.realtimeSinceStartup < nextTick) return;
             nextTick = Time.realtimeSinceStartup + .25f;
             if (!SelenaGameState.SelenaPresent(bridge)) return;
+            if (SelenaLocalServer.Available) SelenaLocalServer.EnsureStarted(); // Loads the model while the base is on screen.
             player = bridge;
             // Inside the treatment screen the visit line was just used; RoomTick asks for that screen's lines.
             if (!TreatmentRoomScene.IsActive) Prefetch(bridge, SelenaGameState.PeekClinicVisit(bridge));
@@ -169,7 +182,7 @@ namespace BehindTheGear.HideOut
             // The state moved on: the oldest queued prefetch nobody waits for makes room.
             for (int i = 0; queue.Count >= MaxQueued && i < queue.Count; i++)
                 if (!queue[i].waited) { queue[i].done = true; queue.RemoveAt(i); break; }
-            Enqueue(new Job { key = key, json = Body(state, gearName, false) }, false);
+            Enqueue(NewJob(key, state, gearName, false), false);
         }
 
         // True with a prefetched line for exactly this state. Never waits and never sends a request.
@@ -209,7 +222,7 @@ namespace BehindTheGear.HideOut
             {
                 // Someone is watching the screen: the server answers as soon as one candidate passes (its own pool
                 // line when the batch fails), and this request goes ahead of queued prefetches.
-                job = new Job { key = key, json = Body(state, gearName, true) };
+                job = NewJob(key, state, gearName, true);
                 Enqueue(job, true);
             }
             job.waited = true;
@@ -274,6 +287,13 @@ namespace BehindTheGear.HideOut
             };
             return JsonUtility.ToJson(body);
         }
+
+        private static Job NewJob(string key, SelenaLineState state, string gearName, bool fast) => new Job
+        {
+            key = key, json = Body(state, gearName, fast), fast = fast,
+            raw = SelenaLineRules.FromGame(SelenaLinePool.Normalize(state), gearName ?? string.Empty),
+            recentLines = recent.ToArray(),
+        };
 
         // ---------- Ready lines ----------
 
@@ -379,8 +399,38 @@ namespace BehindTheGear.HideOut
             catch (Exception) { return null; }
         }
 
+        // Local model: the server is started if needed, four candidates are sampled and checked here.
+        // A request someone waits for tries one batch (fast); a prefetch may try up to three, like the Python server.
+        private static IEnumerator SendLocal(Job job)
+        {
+            SelenaLocalServer.EnsureStarted();
+            while (SelenaLocalServer.State == SelenaLocalServer.Status.Starting && !job.done) yield return null;
+            if (job.done) yield break;
+            if (SelenaLocalServer.State != SelenaLocalServer.Status.Ready)
+            {
+                ServerDown(job, "local model server " + (SelenaLocalServer.FailReason ?? "is off"));
+                yield break;
+            }
+            var task = SelenaLocalServer.GenerateAsync(job.raw, job.recentLines, job.fast, job.fast ? 1 : 3);
+            while (!task.IsCompleted) yield return null;
+            if (job.done) yield break;
+            var reply = task.IsFaulted || task.IsCanceled ? null : task.Result;
+            if (reply == null || reply.attempts == 0)
+            {
+                string reason = task.Exception?.GetBaseException().Message ?? "no candidates came back";
+                ServerDown(job, "local model server: " + reason);
+                yield break;
+            }
+            if (down) Debug.Log("[Selena] Local model server is answering again.");
+            down = false; alive = true;
+            if (reply.text == null) Debug.Log($"[Selena] local: no candidate passed for {job.key} ({reply.attempts} candidates, {reply.ms} ms); the line pool is used.");
+            else Debug.Log($"[Selena] local generated in {reply.ms / 1000f:0.0}s ({reply.attempts} candidates) {job.key}: {reply.text}");
+            Finish(job, reply.text, reply.text != null);
+        }
+
         private static IEnumerator Send(Job job)
         {
+            if (UseLocal) { yield return SendLocal(job); yield break; }
             float started = Time.realtimeSinceStartup;
             postError = null;
             Task<HttpResponseMessage> post = Post(job.json);
