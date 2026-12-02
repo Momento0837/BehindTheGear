@@ -62,7 +62,7 @@ public sealed class FieldReturnState
         if ((scenePath != "Assets/Scenes/Main/Forest.unity" && scenePath != "Assets/Scenes/Main/Market.unity")
             || !finite(position.x) || !finite(position.y) || !finite(position.z) || !finite(facing)
             || (hasBounds && (!finite(bounds.x) || !finite(bounds.y) || bounds.x >= bounds.y))
-            || (story != null && (story.chapter < 0 || story.chapter > 2)))
+            || (story != null && (story.chapter < 0 || story.chapter > 2 || story.worldMapId < 0 || story.worldMapId > 7)))
             throw new InvalidDataException("기지 복귀 위치 또는 스토리 기록이 올바르지 않습니다.");
     }
 }
@@ -71,6 +71,8 @@ public sealed class FieldReturnState
 public sealed class StoryFieldState
 {
     public int chapter;
+    // Zero preserves legacy story saves; 1..7 identifies the post-clinic field map.
+    public int worldMapId;
     public string guide;
     public bool marketMap, ready, marketNpcSpoken, greetingCompleted, garbageCollected;
     public bool hasSelena;

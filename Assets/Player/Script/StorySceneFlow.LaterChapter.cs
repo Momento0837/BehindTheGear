@@ -41,6 +41,7 @@ public sealed partial class StorySceneFlow
         portal.SetActive(false);
         ready = false;
         bool forest = arrival == StoryArrival.ForestFour;
+        SelectAuthoredStoryMap(forest ? 4 : 5);
         string mapName = forest ? "#4_Forest" : "#5_Neighborhood";
         var map = InScene<Transform>().FirstOrDefault(t => t.name == mapName)
             ?? (!forest ? InScene<Transform>().FirstOrDefault(t => t.name == "#4_Neighborhood") : null);
@@ -178,7 +179,7 @@ public sealed partial class StorySceneFlow
 
     private void ConfigureSelena()
     {
-        selena = InScene<Transform>().FirstOrDefault(t => t.name == "Selena");
+        selena = InScene<Transform>().FirstOrDefault(t => t.name.TrimStart('/') == "Selena");
         if (selena == null) { Debug.LogError("[Story] Missing Selena NPC.", this); return; }
         selena.gameObject.layer = LayerMask.NameToLayer("Interactable");
         var trigger = selena.GetComponent<BoxCollider2D>();

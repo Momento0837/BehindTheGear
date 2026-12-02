@@ -8,6 +8,9 @@ using UnityEngine.Rendering.RenderGraphModule.Util;
 public sealed class WorldMotionEffectsFeature : ScriptableRendererFeature
 {
     public Material passMaterial;
+    [Header("World color grading")]
+    [Tooltip("맵 대비 배율입니다. 1 = 원본, 1.1 = 대비 10% 증가.")]
+    [Range(0f, 2f)] public float worldContrast = 1.1f;
     [Min(.01f)] public float fullEffectSpeed = 30f;
     [Min(0f)] public float minimumSeparationPixels = 2f;
     [Min(0f)] public float maximumSeparationPixels = 5f;
@@ -51,6 +54,7 @@ public sealed class WorldMotionEffectsFeature : ScriptableRendererFeature
         pass.material = passMaterial;
         pass.pixelSize = new Vector2(1f / Mathf.Max(1, camera.pixelWidth), 1f / Mathf.Max(1, camera.pixelHeight));
         pass.separation = separation;
+        pass.contrast = IsWorldMapCamera(camera) ? Mathf.Clamp(worldContrast, 0f, 2f) : 1f;
         pass.healthTint = new Vector3(healthEffect.y, healthEffect.z, healthEffect.w);
         pass.damageFlash = Application.isPlaying ? PrototypeScreenEffects.DamageFlashOpacity : 0f;
         pass.storyPanBlurPixels = Application.isPlaying && camera == Camera.main
@@ -63,6 +67,15 @@ public sealed class WorldMotionEffectsFeature : ScriptableRendererFeature
         if (Application.isPlaying && camera == Camera.main)
             InGameVitalsHUD.TryGetRipple(out pass.rippleBar, out pass.rippleParameters);
         renderer.EnqueuePass(pass);
+    }
+
+    private static bool IsWorldMapCamera(Camera camera)
+    {
+        string sceneName = camera.gameObject.scene.name;
+        if (sceneName == "DontDestroyOnLoad")
+            sceneName = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+        return sceneName == "Forest" || sceneName == "Market" || sceneName == "Base_Test"
+            || sceneName == "HideOutSystemScene" || sceneName == "TreatmentScene" || sceneName == "ScareCrowScene";
     }
 
     // Item sprites use a dedicated LightMode, so they are drawn once, after the world's
@@ -97,6 +110,7 @@ public sealed class WorldMotionEffectsFeature : ScriptableRendererFeature
         public Material material;
         public Vector2 pixelSize;
         public float separation;
+        public float contrast = 1f;
         public Vector3 healthTint;
         public float damageFlash;
         public float storyPanBlurPixels;
@@ -133,6 +147,7 @@ public sealed class WorldMotionEffectsFeature : ScriptableRendererFeature
             var properties = new MaterialPropertyBlock();
             properties.SetVector("_OutputPixelSize", new Vector4(pixelSize.x, pixelSize.y, 0, 0));
             properties.SetFloat("_SeparationPixels", separation);
+            properties.SetFloat("_WorldContrast", contrast);
             properties.SetVector("_HealthTint", new Vector4(healthTint.x, healthTint.y, healthTint.z, 0));
             properties.SetFloat("_DamageFlashOpacity", damageFlash);
             properties.SetVector("_EdgeHaze", haze);

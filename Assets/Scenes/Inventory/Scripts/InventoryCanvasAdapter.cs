@@ -8,20 +8,31 @@ using UnityEngine.UI;
 /// <summary>Connects the authored Inventory_Canvas prefab hierarchy to the existing inventory controller.</summary>
 public static class InventoryCanvasAdapter
 {
-    private const string DesignedCanvasName = "Inventory_Canvas";
+    // The prefab's content identifies the view. Hierarchy organization prefixes such as //
+    // (or a renamed root) must not cause a second inventory to appear.
+    public static bool IsDesignedCanvas(Canvas candidate) => candidate != null
+        && candidate.transform.Find("BG/Inventory/Inventory/Viewport/Content") != null
+        && candidate.transform.Find("BG/Inventory/Close") != null
+        && candidate.transform.Find("Info_Equip/Equip_Desc") != null;
+
+    public static bool IsInventoryCanvas(Canvas candidate) => IsDesignedCanvas(candidate)
+        || (candidate != null && candidate.name.TrimStart('/').Trim() == "Inventory Canvas");
+
+    public static Canvas FindDesignedCanvas(InventoryUI ui)
+    {
+        if (ui == null) return null;
+        if (IsDesignedCanvas(ui.SceneCanvas)) return ui.SceneCanvas;
+        foreach (var candidate in ui.transform.root.GetComponentsInChildren<Canvas>(true))
+            if (IsDesignedCanvas(candidate)) return candidate;
+        foreach (var candidate in Object.FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            if (candidate.gameObject.scene == ui.gameObject.scene && IsDesignedCanvas(candidate)) return candidate;
+        return null;
+    }
 
     public static bool TryBind(InventoryUI ui)
     {
         if (ui == null) return false;
-
-        Canvas designedCanvas = null;
-        foreach (Canvas candidate in Object.FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-        {
-            if (candidate.gameObject.scene != ui.gameObject.scene || candidate.name != DesignedCanvasName) continue;
-            designedCanvas = candidate;
-            break;
-        }
-
+        Canvas designedCanvas = FindDesignedCanvas(ui);
         if (designedCanvas == null) return false;
         Transform root = designedCanvas.transform;
         Transform infoEquip = root.Find("Info_Equip");
@@ -36,7 +47,7 @@ public static class InventoryCanvasAdapter
         TMP_Text statMessage = Find<TMP_Text>(root, "Info_Stat/Stat_Desc");
         if (content == null || close == null || capacity == null || details == null)
         {
-            Debug.LogError("[InventoryUI] Inventory_Canvas hierarchy is incomplete; the legacy UI remains active.", designedCanvas);
+            Debug.LogError("[InventoryUI] Inventory_Canvas hierarchy is incomplete; inventory binding was stopped.", designedCanvas);
             return false;
         }
 
@@ -48,7 +59,7 @@ public static class InventoryCanvasAdapter
                 Image background = Find<Image>(content, $"{row}Line/{column}Slot");
                 if (background == null)
                 {
-                    Debug.LogError($"[InventoryUI] Inventory_Canvas slot {row}:{column} is missing; the legacy UI remains active.", designedCanvas);
+                    Debug.LogError($"[InventoryUI] Inventory_Canvas slot {row}:{column} is missing; inventory binding was stopped.", designedCanvas);
                     return false;
                 }
 

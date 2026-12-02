@@ -1,5 +1,9 @@
 Shader "BehindTheGear/World Chromatic Motion"
 {
+    Properties
+    {
+        _WorldContrast ("World Contrast", Range(0, 2)) = 1
+    }
     SubShader
     {
         Tags { "RenderPipeline"="UniversalPipeline" }
@@ -14,6 +18,7 @@ Shader "BehindTheGear/World Chromatic Motion"
             #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
             float4 _OutputPixelSize;
             float _SeparationPixels;
+            float _WorldContrast;
             float4 _HealthTint;
             float _DamageFlashOpacity;
             float4 _EdgeHaze; // edge threshold, opacity, blur radius, spread (output pixels)
@@ -92,10 +97,18 @@ Shader "BehindTheGear/World Chromatic Motion"
                 half3 overlay = lerp(2 * display * tint, 1 - 2 * (1 - display) * (1 - tint), step(.5, display));
                 display = lerp(display, overlay, _HealthTint.x) * (1 - _HealthTint.y);
                 // A very light overall haze, increasing smoothly toward the frame. HUD is rendered later.
-                display = lerp(display, half3(1, 1, 1), _EdgeHaze.y * lerp(.12, 1.0, edge));
+                // White Overlay = min(2 * base, 1); preserve black instead of lifting it as Screen does.
+                half3 hazeOverlay = saturate(display * 2);
+                half hazeOpacity = saturate(_EdgeHaze.y * lerp(.12, 1.0, edge));
+                display = lerp(display, hazeOverlay, hazeOpacity);
+                // Layer a subtle 5% white Screen veil over Overlay, only while gameplay haze is enabled.
+                half screenHazeOpacity = _EdgeHaze.y > 0 ? .05 : 0;
+                display = 1 - (1 - display) * (1 - screenHazeOpacity);
                 display = lerp(display, half3(1, 0, 0), saturate(_DamageFlashOpacity));
                 // Bevel-style highlight/shadow belongs to the refracted scenery, not the light contour.
                 display = saturate(display + emboss);
+                // Display-space contrast keeps middle grey fixed; 1.10 increases contrast by 10%.
+                display = saturate((display - .5) * _WorldContrast + .5);
                 color = SRGBToLinear(display);
                 half4 original = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, uv);
                 return half4(color, original.a);

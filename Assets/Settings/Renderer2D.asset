@@ -87,6 +87,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WorldMotionEffectsFeature
   m_Active: 1
   passMaterial: {fileID: 2100000, guid: dc98695f07344de3a573a6c0b55bba35, type: 2}
+  worldContrast: 1.1
   fullEffectSpeed: 30
   minimumSeparationPixels: 2
   maximumSeparationPixels: 5

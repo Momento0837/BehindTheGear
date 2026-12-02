@@ -14,6 +14,8 @@ public sealed class ScenePortal2D : MonoBehaviour
     private readonly List<GameObject> authoredLights = new();
     private ControlTutorialUI portalHint;
     private bool presentationReady, hintUsed;
+    private bool scopedNetworkPortal;
+    public void ConfigureNetworkPortal(int direction) { scopedNetworkPortal = true; glowFacesRight = direction <= 0; }
     private Vector3 hintArea;
 
     public bool ContainsPlayer(GameObject actor)
@@ -21,8 +23,13 @@ public sealed class ScenePortal2D : MonoBehaviour
         var area = GetComponent<Collider2D>();
         var body = actor != null ? actor.GetComponent<Collider2D>() : null;
         var interaction = GetComponent<Interactable2D>();
-        return isActiveAndEnabled && area != null && area.enabled && body != null
-            && interaction != null && interaction.isActiveAndEnabled && area.bounds.Intersects(body.bounds);
+        if (!isActiveAndEnabled || area == null || !area.enabled || body == null
+            || !body.enabled || !body.gameObject.activeInHierarchy
+            || interaction == null || !interaction.isActiveAndEnabled) return false;
+        // Lights can be authored at any depth. 2D interaction must ignore inherited Z (including
+        // sub-pixel floating-point residuals), just like the Physics2D trigger itself does.
+        var a = area.bounds; var b = body.bounds;
+        return a.min.x <= b.max.x && a.max.x >= b.min.x && a.min.y <= b.max.y && a.max.y >= b.min.y;
     }
     public static ScenePortal2D FindInRange(GameObject actor)
     {
@@ -40,6 +47,7 @@ public sealed class ScenePortal2D : MonoBehaviour
     private void Awake()
     {
         GetComponent<Interactable2D>().AllowFromEitherSide = true;
+        if (scopedNetworkPortal) return;
         // Include inactive authored lights, but never create or alter their lighting settings.
         foreach (var root in gameObject.scene.GetRootGameObjects())
             foreach (var candidate in root.GetComponentsInChildren<Transform>(true))
