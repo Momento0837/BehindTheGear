@@ -5,6 +5,11 @@ using UnityEngine;
 [RequireComponent(typeof(Rigidbody2D), typeof(BoxCollider2D), typeof(PlayerInputReader))]
 public sealed class PlayerMovement2D : MonoBehaviour
 {
+    [Header("World size")]
+    [Tooltip("플레이어 본체·망토·충돌 영역의 기본 배율입니다. 최종 크기에는 5% 축소가 적용됩니다.")]
+    [SerializeField, Min(.01f)] private float worldScaleMultiplier = 1.1f;
+    // Keep the applied factor when an already-initialized player is cloned.
+    [SerializeField, HideInInspector] private float appliedWorldScaleMultiplier = 1f;
     [SerializeField, Min(0f)] private float moveSpeed = 7f;
     [Header("Walk - hold Ctrl")]
     [SerializeField, Min(0f)] private float walkSpeed = 5.25f;
@@ -108,6 +113,7 @@ public sealed class PlayerMovement2D : MonoBehaviour
 
     private void Awake()
     {
+        ApplyWorldScale();
         // Also migrate already-loaded scene instances carrying the previous defaults.
         if (Mathf.Approximately(dashDuration, .15f)) dashDuration = .25f;
         if (Mathf.Approximately(walkSpeed, 3.5f)) walkSpeed = 5.25f;
@@ -157,6 +163,14 @@ public sealed class PlayerMovement2D : MonoBehaviour
         playerInput.BasicAttackPressed += HandleAttackPressed;
         playerInput.DashPressed += HandleDashPressed;
         if (GetComponent<PlayerMovementSounds>() == null) gameObject.AddComponent<PlayerMovementSounds>();
+    }
+
+    private void ApplyWorldScale()
+    {
+        float target = Mathf.Max(.01f, worldScaleMultiplier * .95f);
+        float factor = target / Mathf.Max(.01f, appliedWorldScaleMultiplier);
+        transform.localScale = Vector3.Scale(transform.localScale, new Vector3(factor, factor, 1f));
+        appliedWorldScaleMultiplier = target;
     }
 
     private void HandleDashPressed() => TryStartDash();
@@ -472,19 +486,78 @@ public sealed class PlayerMovement2D : MonoBehaviour
         if (animator == null) return;
         if (hasAttackTriggerParameter) animator.ResetTrigger(AttackTriggerHash);
         if (hasIsMovingParameter) animator.SetBool(IsMovingParameterHash, cinematicWalking);
-        if (hasIsGroundedParameter) animator.SetBool(IsGroundedParameterHash, cinematicWalking || IsGrounded());
+        if (hasIsGroundedParameter) animator.SetBool(IsGroundedParameterHash, cinematicWalking ? cinematicGrounded : IsGrounded());
     }
 
     private bool cinematicWalking;
+    private bool cinematicGrounded = true;
     public bool IsCinematicWalking => cinematicWalking;
+    public bool IsCinematicGrounded => cinematicWalking && cinematicGrounded;
     public float RunningSpeed => moveSpeed * (GetComponent<RecoveryPotionPenalty>()?.Multiplier ?? 1f);
-    public void SetCinematicWalking(bool value)
+    public void SetCinematicWalking(bool value, bool grounded = true)
     {
         cinematicWalking = value;
+        cinematicGrounded = grounded;
         if (value) GetComponent<PlayerSpriteFacing>()?.FaceAttack(1f);
         if (animator != null) animator.speed = 1f;
         RefreshAnimationWhileControlLocked();
+        if (value && !grounded && animator != null && hasJumpTriggerParameter)
+        {
+            var state = animator.GetCurrentAnimatorStateInfo(0);
+            // Preserve an existing jump's progress; only repair an airborne locomotion state.
+            if (!state.IsName("Jump") && !state.IsName("Run_Jump")) animator.SetTrigger(JumpTriggerHash);
+        }
     }
+
+    internal bool AdvanceCinematicFall(ref float verticalVelocity, float deltaTime)
+    {
+        if (IsCinematicGrounded) return true;
+        float step = Mathf.Max(0f, deltaTime);
+        float gravity = Physics2D.gravity.y * body.gravityScale;
+        float displacement = verticalVelocity * step + .5f * gravity * step * step;
+        verticalVelocity += gravity * step;
+        Vector3 position = transform.position;
+        bool landed = false;
+        if (displacement < 0f)
+        {
+            // The portal bypasses side walls, so its body is not simulated. Query the actual
+            // collider shape independently instead of using a disabled body's ground cast.
+            ContactFilter2D filter = new();
+            int mask = groundLayers.value;
+            int monsterLayer = LayerMask.NameToLayer("Monster");
+            if (monsterLayer >= 0) mask &= ~(1 << monsterLayer);
+            filter.SetLayerMask(mask);
+            filter.useTriggers = false;
+            Vector3 scale = transform.lossyScale;
+            Vector2 size = Vector2.Scale(box.size, new Vector2(Mathf.Abs(scale.x), Mathf.Abs(scale.y)));
+            int count = Physics2D.BoxCast(transform.TransformPoint(box.offset), size,
+                transform.eulerAngles.z, Vector2.down, filter, cinematicGroundHits, -displacement + .01f);
+            float nearest = float.PositiveInfinity;
+            for (int i = 0; i < count; i++)
+            {
+                var hit = cinematicGroundHits[i];
+                if (hit.collider != box && hit.rigidbody != body && hit.normal.y > .5f
+                    && !ignoredPlatforms.Contains(hit.collider)) nearest = Mathf.Min(nearest, hit.distance);
+            }
+            if (!float.IsPositiveInfinity(nearest))
+            {
+                displacement = -Mathf.Max(0f, nearest - .01f);
+                verticalVelocity = 0f;
+                landed = true;
+            }
+        }
+        position.y += displacement;
+        transform.position = position;
+        body.position = position;
+        if (landed)
+        {
+            cinematicGrounded = true;
+            RefreshAnimationWhileControlLocked();
+        }
+        return landed;
+    }
+
+    private readonly RaycastHit2D[] cinematicGroundHits = new RaycastHit2D[16];
 
     private IEnumerator DropThroughOneWayPlatform()
     {

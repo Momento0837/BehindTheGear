@@ -20,7 +20,7 @@ public sealed class GameSoundLibrary : ScriptableObject
     public AudioClip[] punchHits = Array.Empty<AudioClip>();
     public AudioClip openingQuest;
     [Range(0, 1)] public float openingQuestVolume = .1f;
-    [Range(-12f, 30f)] public float openingQuestPitchSemitones = -9f;
+    [Range(-12f, 30f)] public float openingQuestPitchSemitones = 15f;
     [Tooltip("Audible attack position in the original WAV. Used only to time the first quest glyph; the entire clip plays from sample zero.")]
     [Min(0f)] public float openingQuestAudibleOnsetSeconds = 686f / 48000f;
     public float OpeningQuestPitch => Mathf.Pow(2f, openingQuestPitchSemitones / 12f);

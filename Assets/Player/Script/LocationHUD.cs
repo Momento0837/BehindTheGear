@@ -48,7 +48,8 @@ public sealed class LocationHUD : MonoBehaviour
         if (background == null)
         {
             var canvas = FindObjectsByType<Canvas>(FindObjectsSortMode.None)
-                .FirstOrDefault(c => c.name == "InGame_Canvas" && c.isActiveAndEnabled);
+                .FirstOrDefault(c => c.isActiveAndEnabled
+                    && (c.GetComponent<InGameQuestHUD>() != null || c.name.TrimStart('/') == "InGame_Canvas"));
             if (canvas == null)
             {
                 canvas = gameObject.AddComponent<Canvas>();

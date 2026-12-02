@@ -27,7 +27,8 @@ MonoBehaviour:
   m_RendererFeatures:
   - {fileID: 11400001}
   - {fileID: 11400002}
-  m_RendererFeatureMap: 41f3ad000000000042f3ad0000000000
+  - {fileID: 11400003}
+  m_RendererFeatureMap: 41f3ad000000000042f3ad000000000043f3ad0000000000
   m_UseNativeRenderPass: 0
   m_LayerMask:
     serializedVersion: 2
@@ -50,8 +51,8 @@ MonoBehaviour:
     maskTextureChannel: 1
     blendMode: 0
   m_UseDepthStencilBuffer: 1
-  m_UseCameraSortingLayersTexture: 0
-  m_CameraSortingLayersTextureBound: -1
+  m_UseCameraSortingLayersTexture: 1
+  m_CameraSortingLayersTextureBound: 1307886297
   m_CameraSortingLayerDownsamplingMethod: 0
   m_MaxLightRenderTextureCount: 16
   m_MaxShadowRenderTextureCount: 1
@@ -86,10 +87,33 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WorldMotionEffectsFeature
   m_Active: 1
   passMaterial: {fileID: 2100000, guid: dc98695f07344de3a573a6c0b55bba35, type: 2}
+  worldContrast: 1.1
   fullEffectSpeed: 30
   minimumSeparationPixels: 2
   maximumSeparationPixels: 5
   hazeThreshold: 0.5
   hazeOpacity: 0.14
+  forestHazeOpacityMultiplier: 0.9
   hazeBlurPixels: 2
   hazeSpreadPixels: 1
+--- !u!114 &11400003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b148b12439494a4c9695a1c30e9ab187, type: 3}
+  m_Name: Forest Background Cross Bloom
+  m_EditorClassIdentifier: Assembly-CSharp::ForestBackgroundCrossBloomFeature
+  m_Active: 1
+  bloomShader: {fileID: 4800000, guid: a85d4f01b765414da1d864fdc1d951df, type: 3}
+  occlusionShader: {fileID: 4800000, guid: 6f4a2ceb90fb45139ac745f82857f8f2, type: 3}
+  threshold: 0.35
+  softKnee: 0.08
+  intensity: 1
+  rayLengthPixels: 64
+  foregroundOpacity: 0.2
+  showInSceneView: 1

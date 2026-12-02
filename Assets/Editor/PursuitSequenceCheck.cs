@@ -8,6 +8,11 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using TMPro;
+using UnityEngine.UI;
+using System.Collections.Generic;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 [InitializeOnLoad]
 public static class PursuitSequenceCheck
@@ -123,33 +128,7 @@ public static class PursuitSequenceCheck
             Require(Mathf.Abs(camera.WorldToViewportPoint(artEdge).x - 1f) < .001f,
                 "Pursuit source reaches the visible rightmost map edge");
 
-            var overlay = New(preview, "Map-edge bubble layout check", typeof(RectTransform), typeof(Canvas));
-            var overlayCanvas = overlay.GetComponent<Canvas>();
-            overlayCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            visual.transform.SetParent(overlay.transform, false);
-            var bubbleRect = visual.GetComponent<RectTransform>();
-            bubbleRect.anchorMin = bubbleRect.anchorMax = new Vector2(.5f, .5f);
-            bubbleRect.sizeDelta = new Vector2(200f, 80f);
-            bubbleRect.pivot = new Vector2(.9f, .05f);
-            var background = New(preview, "Map-edge background", typeof(RectTransform), typeof(UnityEngine.UI.Image));
-            background.transform.SetParent(visual.transform, false);
-            Set(bubble, "canvas", overlayCanvas);
-            Set(bubble, "image", background.GetComponent<UnityEngine.UI.Image>());
-            bubble.ScreenLeft = false; bubble.ScreenRight = true; bubble.RightMapEdge = artEdge;
-            Call(bubble, "ApplyEntrance", 1f);
-            Canvas.ForceUpdateCanvases();
-            Call(bubble, "PositionBubble", camera);
-            float anchoredX = bubbleRect.anchoredPosition.x;
-            RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)overlay.transform,
-                camera.WorldToScreenPoint(artEdge), null, out Vector2 edgeLocal);
-            Require(Mathf.Abs(anchoredX + bubbleRect.rect.width * (1f - bubbleRect.pivot.x) - edgeLocal.x) < .01f,
-                "Bubble right border aligns with the world map edge");
-            cameraObject.transform.position += Vector3.left;
-            camera.ResetWorldToCameraMatrix();
-            Call(bubble, "PositionBubble", camera);
-            Require(bubbleRect.anchoredPosition.x > anchoredX + 1f,
-                "Right bubble follows the world edge instead of staying at a viewport percentage");
-            report.AppendLine("PASS world-anchored right bubble, perspective map edge, and camera-relative projection");
+            VerifyWorldBubblePresentation(preview, camera, follow, report);
             var shader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/Settings/WorldMotionEffects.shader");
             Require(shader != null && !ShaderUtil.ShaderHasError(shader), "World motion shader imported without errors");
             report.AppendLine("PASS transient world-blur shader import");
@@ -165,33 +144,14 @@ public static class PursuitSequenceCheck
             Set(follow, "cameraZ", -10f);
             Set(follow, "hasDialogueLens", false);
             follow.StoryLookOffset = .7f;
-            var rightShout = (IEnumerator)Call(flow, "PanToRightPursuitShout",
-                "Dialogue/Garbage/garbage_pursuit_shout", follow, 1f, .5f);
-            Require(rightShout.MoveNext() && rightShout.Current is IEnumerator,
-                "Right shout begins with a camera arrival wait");
-            Require((bool)Read(follow, "pursuitFocus") && Mathf.Approximately((float)Read(follow, "pursuitWorldX"), 97.28f)
-                && follow.StoryLookOffset == 0f, "Shared shout flow targets the full map edge, not a short look offset");
-            var arrival = (IEnumerator)rightShout.Current;
-            Require(arrival.MoveNext() && arrival.MoveNext() && !follow.PursuitViewSettled,
-                "Bubble flow waits while the camera is still on the player side");
-            Require(flowObject.GetComponent<AutomaticNpcBubble>() == null, "No bubble is spawned before camera arrival");
-            for (int frame = 0; frame < 30; frame++)
-            {
-                Call(follow, "UpdateFocusLens", 4.5f, 1f / 60f);
-                float panX = (float)Call(follow, "StepPursuitPan", 97.28f, 1f / 60f);
-                cameraObject.transform.position = new Vector3(panX, 0f, -10f);
-                camera.ResetWorldToCameraMatrix();
-            }
-            Require(follow.PursuitPositionSettled && follow.PursuitViewSettled && !arrival.MoveNext(),
-                "First bubble starts after the half-second pan and synchronized zoom both finish");
-            Require(Mathf.Abs(camera.orthographicSize - 4.5f) < .0001f,
-                "Garbage shout reaches its intended zoom at the horizontal arrival time");
-            Require(rightShout.MoveNext() && rightShout.Current is IEnumerator,
-                "Bubble playback follows the completed camera movement");
-            (rightShout as IDisposable)?.Dispose();
-            follow.EndPursuitFocus();
-            report.AppendLine("PASS shared Garbage/Market shout camera pan and bubble-after-arrival sequencing");
-
+            float garbageDuration = (float)typeof(StorySceneFlow).GetField("GarbagePursuitPanSeconds",
+                BindingFlags.Static | BindingFlags.NonPublic).GetRawConstantValue();
+            float marketDuration = (float)typeof(StorySceneFlow).GetField("MarketPursuitPanSeconds",
+                BindingFlags.Static | BindingFlags.NonPublic).GetRawConstantValue();
+            float marketReturnDuration = (float)typeof(StorySceneFlow).GetField("MarketPursuitReturnSeconds",
+                BindingFlags.Static | BindingFlags.NonPublic).GetRawConstantValue();
+            Require(garbageDuration >= 1f && marketDuration >= 1f, "Full-map opening pans have time to ease in and out");
+            VerifyFlowWaitsForWorldBubble(flow, follow, camera, garbageDuration, report);
             foreach (bool orthographic in new[] { true, false })
             foreach (int fps in new[] { 30, 60, 144 })
             foreach (bool garbage in new[] { true, false })
@@ -201,7 +161,7 @@ public static class PursuitSequenceCheck
                 camera.fieldOfView = 20f;
                 float z = orthographic ? -10f : -27.24f;
                 float normalLens = orthographic ? 5f : 20f;
-                float duration = garbage ? .5f : .8f;
+                float duration = garbage ? garbageDuration : marketDuration;
                 string label = (garbage ? "Garbage" : "Market") + (orthographic ? " orthographic" : " perspective") + " at " + fps + " FPS";
                 cameraObject.transform.position = new Vector3(60f, 0f, z);
                 camera.ResetWorldToCameraMatrix();
@@ -213,8 +173,9 @@ public static class PursuitSequenceCheck
                 follow.BeginPursuitFocus();
                 follow.AimPursuitView(true, duration: duration);
                 VerifySynchronizedPan(follow, camera, normalLens * .9f, duration, fps, label + " right/zoom-in");
-                follow.AimPursuitView(false, duration: duration, returnToNormalZoom: garbage);
-                VerifySynchronizedPan(follow, camera, normalLens * (garbage ? 1f : .9f), duration, fps,
+                float returnDuration = garbage ? garbageDuration : marketReturnDuration;
+                follow.AimPursuitView(false, duration: returnDuration, returnToNormalZoom: garbage);
+                VerifySynchronizedPan(follow, camera, normalLens * (garbage ? 1f : .9f), returnDuration, fps,
                     label + (garbage ? " return/zoom-out" : " left/held zoom"));
                 follow.EndPursuitFocus();
                 if (garbage)
@@ -224,7 +185,7 @@ public static class PursuitSequenceCheck
                         label + ": ending pursuit after the return causes no extra zoom-out tail");
                 }
             }
-            report.AppendLine("PASS synchronized Garbage 0.5s zoom-in/out and eased Market 0.8s pans with held left zoom; orthographic/perspective at 30 / 60 / 144 FPS");
+            report.AppendLine("PASS softened synchronized 1.1s Garbage / 1.25s Market opening pans, 0.8s left Market return, held left zoom; 30 / 60 / 144 FPS");
 
             var actor = player.AddComponent<PlayerMovement2D>();
             Set(actor, "body", player.GetComponent<Rigidbody2D>());
@@ -248,10 +209,11 @@ public static class PursuitSequenceCheck
                 Require(!incoming.Enter().MoveNext() && follow.enabled,
                     "Arrival completion restores camera tracking before Market dialogue");
                 var marketShout = (IEnumerator)Call(flow, "PanToRightPursuitShout",
-                    "Dialogue/Market/market_pursuit_shout", follow, .5f, .8f);
+                    "Dialogue/Market/market_pursuit_shout", follow, .5f, marketDuration);
                 Require(marketShout.MoveNext() && (bool)Read(follow, "pursuitFocus")
-                    && Read(follow, "pursuitWorldX") != null && Mathf.Approximately((float)Read(follow, "pursuitPanDuration"), .8f),
+                    && Read(follow, "pursuitWorldX") != null && Mathf.Approximately((float)Read(follow, "pursuitPanDuration"), marketDuration),
                     "Market pursuit acquires its camera after the actual portal arrival lifecycle");
+                foreach (var prepared in flow.GetComponents<AutomaticNpcBubble>()) UnityEngine.Object.DestroyImmediate(prepared);
                 (marketShout as IDisposable)?.Dispose();
                 follow.EndPursuitFocus();
                 follow.enabled = false;
@@ -281,6 +243,242 @@ public static class PursuitSequenceCheck
             EditorSceneManager.ClosePreviewScene(preview);
             File.WriteAllText(Folder + "/result.txt", report.ToString());
         }
+    }
+    private static void VerifyWorldBubblePresentation(Scene preview, Camera camera, PlayerCameraFollow2D follow,
+        StringBuilder report)
+    {
+        var library = Resources.Load<DialogueCanvasPrefabs>("Dialogue/CanvasPrefabs");
+        var style = library != null && library.storyCanvas != null
+            ? library.storyCanvas.GetComponent<DialogueCanvasView>()?.talking : null;
+        Require(style != null && style.sprite != null, "World shouts use the authored sliced speech-bubble image");
+        string[] paths = { "Dialogue/Garbage/garbage_pursuit_shout", "Dialogue/Market/market_pursuit_shout",
+            "Dialogue/Market/market_pursuit_shout_left" };
+        var mapArtwork = ReadSavedMapArtwork();
+        var artwork = (List<Bounds>)Read(follow, "mapArtwork");
+        for (int index = 0; index < paths.Length; index++)
+        {
+            bool leftSide = index == 2;
+            Vector2 mapBounds = index == 0 ? new Vector2(-8f, 26.18f) : new Vector2(44.92f, 97.28f);
+            Set(follow, "horizontalWorldBounds", mapBounds);
+            artwork.Clear(); artwork.AddRange(mapArtwork[index == 0 ? 0 : 1]);
+            var lines = ConversationDialogue.GetGreetingLines(Resources.Load<TextAsset>(paths[index]), int.MaxValue);
+            var host = New(preview, paths[index]);
+            host.transform.position = new Vector3(-100, 20, 0);
+            var shout = host.AddComponent<AutomaticNpcBubble>();
+            shout.ScreenLeft = leftSide; shout.ScreenRight = !leftSide; shout.Opacity = index == 1 ? .5f : 1f;
+            camera.orthographic = false; camera.fieldOfView = 20f;
+            camera.transform.position = new Vector3((mapBounds.x + mapBounds.y) * .5f, .1f, -27.24f);
+            camera.ResetWorldToCameraMatrix();
+            Set(follow, "cameraZ", -27.24f); Set(follow, "hasDialogueLens", false);
+            follow.BeginPursuitFocus();
+            Require(follow.TryGetRightMapEdge(out Vector3 rightAnchor), paths[index] + ": map source edge exists");
+            Vector3 anchor = leftSide ? follow.GetPursuitPlayerSideAnchor(0f) : rightAnchor;
+            shout.PrepareWorld(style, lines, anchor, follow.GetPursuitReferencePixelSize(anchor.z));
+            var canvas = (Canvas)Read(shout, "canvas");
+            var rect = (RectTransform)Read(shout, "bubble");
+            var group = (CanvasGroup)Read(shout, "group");
+            var text = (TMP_Text)Read(shout, "text");
+            var image = (Image)Read(shout, "image");
+            Bounds bounds = shout.WorldPresentationBounds;
+            Require(canvas != null && canvas.renderMode == RenderMode.WorldSpace
+                && canvas.gameObject.scene == preview && canvas.transform.parent == null,
+                paths[index] + ": physical Canvas is an independent object in the isolated preview scene");
+            Require(!canvas.enabled && group.alpha == 0f && !shout.IsPlaying && shout.RevealedLineCount == 0,
+                paths[index] + ": preparation measures the line without showing or playing it");
+            Require(text.text == lines[0] && text.font != null && text.fontSharedMaterial != null
+                && image.sprite == style.sprite && image.type == Image.Type.Sliced,
+                paths[index] + ": authored JSON text, font material, and sliced background are connected");
+            Require(bounds.size.x > 0f && bounds.size.y > 0f && Mathf.Abs(bounds.center.z - anchor.z) < .0001f,
+                paths[index] + ": full presentation bounds retain the actual map plane");
+            Require(!group.interactable && !group.blocksRaycasts && !image.raycastTarget && !text.raycastTarget,
+                paths[index] + ": world presentation cannot consume UI or gameplay pointer events");
+            Vector3 rootPosition = canvas.transform.position, rootScale = canvas.transform.lossyScale;
+            Quaternion rootRotation = canvas.transform.rotation;
+            canvas.worldCamera = camera;
+            canvas.enabled = true; // Edit-mode validation does not start live MonoBehaviour coroutines.
+            text.maxVisibleCharacters = int.MaxValue;
+            Call(shout, "ApplyEntrance", 1f); Call(shout, "PositionBubble", camera);
+            Canvas.ForceUpdateCanvases(); text.ForceMeshUpdate();
+            Rect before = Project(camera, rect);
+            camera.transform.position += Vector3.right * 2f;
+            camera.ResetWorldToCameraMatrix();
+            Call(shout, "PositionBubble", camera);
+            Rect afterPan = Project(camera, rect);
+            Require(afterPan.center.x < before.center.x - 1f && Mathf.Abs(afterPan.width - before.width) < .1f,
+                paths[index] + ": a camera pan moves the fixed bubble across the screen without resizing it");
+            camera.fieldOfView = 16f;
+            Call(shout, "PositionBubble", camera);
+            Rect afterZoom = Project(camera, rect);
+            Require(afterZoom.width > afterPan.width * 1.1f && afterZoom.height > afterPan.height * 1.1f,
+                paths[index] + ": zoom naturally enlarges the physical bubble and its text");
+            foreach (float t in new[] { 0f, .1f, .2f, .22f, .38f, .48f, 1f })
+            {
+                Call(shout, "ApplyEntrance", t); Call(shout, "PositionBubble", camera);
+                Require((canvas.transform.position - rootPosition).sqrMagnitude < .00000001f
+                    && (canvas.transform.lossyScale - rootScale).sqrMagnitude < .00000001f
+                    && Quaternion.Angle(canvas.transform.rotation, rootRotation) < .0001f,
+                    paths[index] + ": pan, zoom, and local entrance never move or rescale the world root");
+                Require((shout.WorldPresentationBounds.center - bounds.center).sqrMagnitude < .00000001f
+                    && (shout.WorldPresentationBounds.size - bounds.size).sqrMagnitude < .00000001f,
+                    paths[index] + ": camera framing bounds remain fixed throughout the follow-through");
+                Require(group.alpha >= 0 && group.alpha <= shout.Opacity + .0001f,
+                    paths[index] + ": authored opacity remains capped during world-space entrance");
+            }
+            camera.fieldOfView = 20f;
+            camera.transform.position = new Vector3((mapBounds.x + mapBounds.y) * .5f, .1f, -27.24f);
+            camera.ResetWorldToCameraMatrix();
+            follow.EndPursuitFocus(); Set(follow, "hasDialogueLens", false); follow.BeginPursuitFocus();
+            follow.AimPursuitBounds(bounds, !leftSide, duration: 1.25f);
+            float destination = (float)Read(follow, "pursuitWorldX");
+            for (int frame = 0; frame < 76; frame++)
+            {
+                float x = (float)Call(follow, "StepPursuitPan", destination, 1f / 60f);
+                camera.transform.position = new Vector3(x, camera.transform.position.y, camera.transform.position.z);
+                camera.ResetWorldToCameraMatrix();
+            }
+            Require(follow.IsPursuitBoundsVisible(bounds), paths[index] + ": the camera frames the entire fixed bubble at arrival");
+            Require(Mathf.Abs((float)Call(follow, "ClampHorizontalPosition", camera.transform.position.x)
+                - camera.transform.position.x) < .002f, paths[index] + ": framing respects the actual artwork boundary");
+            Require((canvas.transform.position - anchor).sqrMagnitude < .00000001f,
+                paths[index] + ": visibility is achieved by moving the camera, never by screen clamping the bubble");
+            report.AppendLine($"PASS {paths[index]} saved map [{mapBounds.x}, {mapBounds.y}], artwork={artwork.Count}, anchor={anchor}, bounds={bounds}, camera={camera.transform.position}, FOV={camera.fieldOfView}");
+            if (index == 0) RenderWorldBubblePreview(preview, camera, text, report);
+            follow.EndPursuitFocus();
+            UnityEngine.Object.DestroyImmediate(host);
+        }
+        report.AppendLine("PASS three authored world shouts: hidden preparation, real Canvas/TMP, fixed anchors and scales, camera-relative motion/zoom, both sides visible inside map bounds");
+    }
+
+    private static List<Bounds>[] ReadSavedMapArtwork()
+    {
+        var result = new[] { new List<Bounds>(), new List<Bounds>() };
+        var source = EditorSceneManager.OpenPreviewScene("Assets/Scenes/Main/Market.unity");
+        try
+        {
+            string[] names = { "#2_Garbage", "#3_Market" };
+            Vector2[] limits = { new Vector2(-8f, 26.18f), new Vector2(44.92f, 97.28f) };
+            for (int index = 0; index < names.Length; index++)
+            {
+                GameObject map = Array.Find(source.GetRootGameObjects(), root => root.name == names[index]);
+                Require(map != null, "Saved map root exists: " + names[index]);
+                foreach (var renderer in map.GetComponentsInChildren<SpriteRenderer>(true))
+                {
+                    if (!renderer.enabled || renderer.sprite == null) continue;
+                    Bounds local = renderer.sprite.bounds;
+                    Bounds bounds = new Bounds(renderer.transform.TransformPoint(local.center), Vector3.zero);
+                    for (int corner = 0; corner < 8; corner++)
+                        bounds.Encapsulate(renderer.transform.TransformPoint(new Vector3(
+                            (corner & 1) == 0 ? local.min.x : local.max.x,
+                            (corner & 2) == 0 ? local.min.y : local.max.y,
+                            (corner & 4) == 0 ? local.min.z : local.max.z)));
+                    float overlap = Mathf.Min(limits[index].y, bounds.max.x) - Mathf.Max(limits[index].x, bounds.min.x);
+                    if (bounds.size.x > 10f && overlap > (limits[index].y - limits[index].x) * .5f)
+                        result[index].Add(bounds);
+                }
+                Require(result[index].Count > 0, "Saved map supplies real parallax artwork bounds: " + names[index]);
+            }
+        }
+        finally { EditorSceneManager.ClosePreviewScene(source); }
+        return result;
+    }
+
+    private static void RenderWorldBubblePreview(Scene preview, Camera camera, TMP_Text text, StringBuilder report)
+    {
+        var previous = RenderTexture.active;
+        var target = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32);
+        var readback = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+        CameraClearFlags clear = camera.clearFlags;
+        Color background = camera.backgroundColor;
+        try
+        {
+            camera.scene = preview;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(.13f, .17f, .21f, 1f);
+            camera.GetUniversalAdditionalCameraData().renderPostProcessing = false;
+            target.Create();
+            Canvas.ForceUpdateCanvases(); text.ForceMeshUpdate();
+            RenderPipeline.SubmitRenderRequest(camera,
+                new UniversalRenderPipeline.SingleCameraRequest { destination = target });
+            RenderTexture.active = target;
+            readback.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0); readback.Apply();
+            string path = Folder + "/world-bubble-preview.png";
+            File.WriteAllBytes(path, readback.EncodeToPNG());
+            report.AppendLine("RENDER " + path);
+        }
+        finally
+        {
+            camera.clearFlags = clear; camera.backgroundColor = background;
+            RenderTexture.active = previous;
+            target.Release(); UnityEngine.Object.DestroyImmediate(target); UnityEngine.Object.DestroyImmediate(readback);
+        }
+    }
+
+    private static Rect Project(Camera camera, RectTransform rect)
+    {
+        var corners = new Vector3[4]; rect.GetWorldCorners(corners);
+        Vector2 min = Vector2.positiveInfinity, max = Vector2.negativeInfinity;
+        foreach (Vector3 point in corners)
+        {
+            Vector2 screen = camera.WorldToScreenPoint(point);
+            min = Vector2.Min(min, screen); max = Vector2.Max(max, screen);
+        }
+        return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+    }
+
+    private static void VerifyFlowWaitsForWorldBubble(StorySceneFlow flow, PlayerCameraFollow2D follow,
+        Camera camera, float duration, StringBuilder report)
+    {
+        var sequence = (IEnumerator)Call(flow, "PanToRightPursuitShout",
+            "Dialogue/Garbage/garbage_pursuit_shout", follow, 1f, duration);
+        try
+        {
+            Require(sequence.MoveNext() && sequence.Current is IEnumerator,
+                "Right shout prepares its world object and begins a camera visibility wait");
+            var prepared = flow.GetComponent<AutomaticNpcBubble>();
+            Require(prepared != null && prepared.WorldPresentationBounds.size.x > 0f && !prepared.IsPlaying
+                && !((Canvas)Read(prepared, "canvas")).enabled,
+                "The actual story sequence prepares a hidden world bubble before moving the camera");
+            Bounds bounds = prepared.WorldPresentationBounds;
+            float destination = (float)Read(follow, "pursuitWorldX");
+            Require((bool)Read(follow, "pursuitFocus") && follow.StoryLookOffset == 0f
+                && destination > camera.transform.position.x,
+                "Shared shout flow frames the real bubble toward the map edge, without a short look offset");
+            var reveal = (IEnumerator)sequence.Current;
+            Require(reveal.MoveNext(), "Camera reveal waits at least one update before testing visibility");
+            bool waiting = true;
+            for (int frame = 0; frame < 180 && waiting; frame++)
+            {
+                if (frame > 0)
+                {
+                    bool ready = follow.PursuitPanProgress >= .35f && follow.IsPursuitBoundsVisible(bounds);
+                    waiting = reveal.MoveNext();
+                    Require(waiting != ready, "Story playback waits for both camera lead-in and complete world-bubble visibility");
+                    if (!waiting) break;
+                }
+                float x = (float)Call(follow, "StepPursuitPan", destination, 1f / 60f);
+                camera.transform.position = new Vector3(x, camera.transform.position.y, camera.transform.position.z);
+                camera.ResetWorldToCameraMatrix();
+            }
+            Require(!waiting && follow.IsPursuitBoundsVisible(bounds), "World shout becomes readable without moving its anchor");
+            Require(sequence.MoveNext() && sequence.Current is IEnumerator,
+                "Prepared bubble playback follows the visibility wait");
+            for (int frame = 0; frame < 180 && !follow.PursuitPositionSettled; frame++)
+            {
+                float x = (float)Call(follow, "StepPursuitPan", destination, 1f / 60f);
+                camera.transform.position = new Vector3(x, camera.transform.position.y, camera.transform.position.z);
+                camera.ResetWorldToCameraMatrix();
+            }
+            Require(follow.PursuitViewSettled, "Camera completes its synchronized position and lens while the shout is presented");
+            Require(sequence.MoveNext() && sequence.Current is IEnumerator,
+                "The story sequence keeps its final arrival guard after the shout");
+        }
+        finally
+        {
+            foreach (var prepared in flow.GetComponents<AutomaticNpcBubble>()) UnityEngine.Object.DestroyImmediate(prepared);
+            (sequence as IDisposable)?.Dispose();
+            follow.EndPursuitFocus();
+        }
+        report.AppendLine("PASS actual story sequence: hidden world layout first, eased camera lead-in, complete visibility before playback, guarded arrival");
     }
     private static float Lens(Camera camera) => camera.orthographic ? camera.orthographicSize : camera.fieldOfView;
 

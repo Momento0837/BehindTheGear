@@ -25,11 +25,11 @@ public static class RoomDropCache
     }
     public static Snapshot Previous { get; private set; }
     public static string CurrentRoom { get; private set; }
-    public static string RoomAt(Scene scene, Vector3 position) => scene.name == "Market"
-        ? scene.path + (position.x < 44f ? "#garbage" : "#market") : scene.path;
-    public static string SceneRoom(string scene) => scene == "Market" || scene.EndsWith("/Market.unity")
+    public static string RoomAt(Scene scene, Vector3 position) => StorySceneFlow.WorldRoomAt(scene, position) ?? (scene.name == "Market"
+        ? scene.path + (position.x < 44f ? "#garbage" : "#market") : scene.path);
+    public static string SceneRoom(string scene) => StorySceneFlow.PendingWorldRoom(scene) ?? (scene == "Market" || scene.EndsWith("/Market.unity")
         ? "Assets/Scenes/Main/Market.unity" + (SaveGameSession.Expedition ? "#market" : "#garbage")
-        : scene == "Forest" ? "Assets/Scenes/Main/Forest.unity" : scene;
+        : scene == "Forest" ? "Assets/Scenes/Main/Forest.unity" : scene);
     private static Vector3 Origin(string room) => room != null && room.EndsWith("#market") ? new Vector3(44.92f, 0, 0) : Vector3.zero;
     public static void SetCurrent(string room) => CurrentRoom = room;
     public static Transition Prepare(string destination)
@@ -68,7 +68,7 @@ public static class RoomDropCache
             if (pickup.gameObject.scene == scene && RoomAt(scene, pickup.transform.position) == transition.departing.roomId
                 && transition.destination != transition.departing.roomId)
             { pickup.gameObject.SetActive(false); UnityEngine.Object.Destroy(pickup.gameObject); }
-        Previous = transition.departing; CurrentRoom = transition.destination;
+        Previous = transition.departing; CurrentRoom = StorySceneFlow.CurrentWorldRoom(scene) ?? transition.destination;
     }
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     public static void Clear() { Previous = null; CurrentRoom = null; }

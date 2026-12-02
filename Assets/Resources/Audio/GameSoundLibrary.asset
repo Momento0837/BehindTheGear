@@ -129,7 +129,7 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 376d59b464f4d5341b64c002d7e83897, type: 3}
   openingQuest: {fileID: 8300000, guid: ed5c9d6fea5dc794e899b7bb5702dab3, type: 3}
   openingQuestVolume: 0.1
-  openingQuestPitchSemitones: -9
+  openingQuestPitchSemitones: 15
   openingQuestAudibleOnsetSeconds: 0.014291667
   playerAttack13: {fileID: 8300000, guid: 6235a2b03075ab340832e09ddb138ef1, type: 3}
   playerAttack2: {fileID: 8300000, guid: 1392c5f62815d0f43b08018bd8f735e0, type: 3}

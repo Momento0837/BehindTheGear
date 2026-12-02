@@ -8,12 +8,17 @@ using UnityEngine.Rendering.RenderGraphModule.Util;
 public sealed class WorldMotionEffectsFeature : ScriptableRendererFeature
 {
     public Material passMaterial;
+    [Header("World color grading")]
+    [Tooltip("맵 대비 배율입니다. 1 = 원본, 1.1 = 대비 10% 증가.")]
+    [Range(0f, 2f)] public float worldContrast = 1.1f;
     [Min(.01f)] public float fullEffectSpeed = 30f;
     [Min(0f)] public float minimumSeparationPixels = 2f;
     [Min(0f)] public float maximumSeparationPixels = 5f;
     [Header("Soft white edge haze")]
     [Range(0f, .95f)] public float hazeThreshold = .5f;
     [Range(0f, .3f)] public float hazeOpacity = .14f;
+    [Tooltip("Forest 흰 안개 불투명도 배율입니다. 0.9 = 기존보다 10% 감소.")]
+    [Range(0f, 1f)] public float forestHazeOpacityMultiplier = .9f;
     [Range(0f, 5f)] public float hazeBlurPixels = 2f;
     [Tooltip("Expands the denser haze inward in output pixels without increasing blur or opacity.")]
     [Range(0f, 8f)] public float hazeSpreadPixels = 1f;
@@ -49,17 +54,28 @@ public sealed class WorldMotionEffectsFeature : ScriptableRendererFeature
         pass.material = passMaterial;
         pass.pixelSize = new Vector2(1f / Mathf.Max(1, camera.pixelWidth), 1f / Mathf.Max(1, camera.pixelHeight));
         pass.separation = separation;
+        pass.contrast = IsWorldMapCamera(camera) ? Mathf.Clamp(worldContrast, 0f, 2f) : 1f;
         pass.healthTint = new Vector3(healthEffect.y, healthEffect.z, healthEffect.w);
         pass.damageFlash = Application.isPlaying ? PrototypeScreenEffects.DamageFlashOpacity : 0f;
         pass.storyPanBlurPixels = Application.isPlaying && camera == Camera.main
             ? Mathf.Clamp(PrototypeScreenEffects.StoryPanBlurPixels, 0f, 64f) : 0f;
         bool gameplay = Application.isPlaying && player != null && camera == Camera.main
             && (camera.gameObject.scene.name == "Forest" || camera.gameObject.scene.name == "Market");
-        pass.haze = new Vector4(hazeThreshold, gameplay ? hazeOpacity : 0f, hazeBlurPixels, hazeSpreadPixels);
+        float sceneHazeOpacity = hazeOpacity * (camera.gameObject.scene.name == "Forest" ? forestHazeOpacityMultiplier : 1f);
+        pass.haze = new Vector4(hazeThreshold, gameplay ? sceneHazeOpacity : 0f, hazeBlurPixels, hazeSpreadPixels);
         pass.rippleBar = pass.rippleParameters = Vector4.zero;
         if (Application.isPlaying && camera == Camera.main)
             InGameVitalsHUD.TryGetRipple(out pass.rippleBar, out pass.rippleParameters);
         renderer.EnqueuePass(pass);
+    }
+
+    private static bool IsWorldMapCamera(Camera camera)
+    {
+        string sceneName = camera.gameObject.scene.name;
+        if (sceneName == "DontDestroyOnLoad")
+            sceneName = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+        return sceneName == "Forest" || sceneName == "Market" || sceneName == "Base_Test"
+            || sceneName == "HideOutSystemScene" || sceneName == "TreatmentScene" || sceneName == "ScareCrowScene";
     }
 
     // Item sprites use a dedicated LightMode, so they are drawn once, after the world's
@@ -94,6 +110,7 @@ public sealed class WorldMotionEffectsFeature : ScriptableRendererFeature
         public Material material;
         public Vector2 pixelSize;
         public float separation;
+        public float contrast = 1f;
         public Vector3 healthTint;
         public float damageFlash;
         public float storyPanBlurPixels;
@@ -130,6 +147,7 @@ public sealed class WorldMotionEffectsFeature : ScriptableRendererFeature
             var properties = new MaterialPropertyBlock();
             properties.SetVector("_OutputPixelSize", new Vector4(pixelSize.x, pixelSize.y, 0, 0));
             properties.SetFloat("_SeparationPixels", separation);
+            properties.SetFloat("_WorldContrast", contrast);
             properties.SetVector("_HealthTint", new Vector4(healthTint.x, healthTint.y, healthTint.z, 0));
             properties.SetFloat("_DamageFlashOpacity", damageFlash);
             properties.SetVector("_EdgeHaze", haze);

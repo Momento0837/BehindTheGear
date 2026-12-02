@@ -1,0 +1,367 @@
+#if UNITY_EDITOR
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Security.Cryptography;
+using BehindTheGear.HideOut;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using Object = UnityEngine.Object;
+
+/// <summary>Opt-in live portal traversal. Never saves scenes, assets, preferences or a player slot.</summary>
+[InitializeOnLoad]
+public static class StoryWorldNetworkPlayCheck
+{
+    private const string Folder = "Logs/Validation/StoryWorldNetwork";
+    private const string Key = "BTG.WorldNetworkPlayCheck";
+    private const string Result = Folder + "/play-result.txt";
+    private static readonly Stack<IEnumerator> routines = new();
+    private static int lastFrame = -1;
+    private static double deadline;
+    private static string runtimeError;
+    private static bool finishing;
+    private static HideOutSettings settings;
+    private static bool Active => SessionState.GetBool(Key, false);
+
+    [Serializable] private sealed class Snapshot { public Entry[] entries; public string[] scenes; }
+    [Serializable] private sealed class Entry { public string path, hash; }
+
+    static StoryWorldNetworkPlayCheck()
+    {
+        EditorApplication.update += Tick;
+        EditorApplication.playModeStateChanged += OnPlayMode;
+        if (Active) SubscribeRuntime();
+    }
+
+    private static void SubscribeRuntime()
+    {
+        SceneManager.sceneLoaded -= PrepareScene;
+        SceneManager.sceneLoaded += PrepareScene;
+        Application.logMessageReceived -= OnLog;
+        Application.logMessageReceived += OnLog;
+    }
+
+    private static void Tick()
+    {
+        if (!Active)
+        {
+            if (!EditorApplication.isCompiling && !EditorApplication.isUpdating && !EditorApplication.isPlayingOrWillChangePlaymode
+                && File.Exists(Folder + "/play.request"))
+            {
+                File.Delete(Folder + "/play.request");
+                Begin();
+            }
+            return;
+        }
+        if (!EditorApplication.isPlaying || EditorApplication.isCompiling || EditorApplication.isPaused || finishing) return;
+        try
+        {
+            if (runtimeError != null) throw new InvalidOperationException("Runtime exception: " + runtimeError);
+            if (routines.Count == 0)
+            {
+                deadline = EditorApplication.timeSinceStartup + 240;
+                routines.Push(Checks());
+            }
+            if (EditorApplication.timeSinceStartup > deadline) throw new TimeoutException("Live portal checks exceeded 240 seconds.");
+            if (lastFrame == Time.frameCount) return;
+            lastFrame = Time.frameCount;
+            // Only these verification enumerators are stepped here. Production fades, departure,
+            // arrival and story coroutines run normally on their real runtime owners.
+            while (routines.Count != 0)
+            {
+                IEnumerator current = routines.Peek();
+                if (!current.MoveNext()) { (current as IDisposable)?.Dispose(); routines.Pop(); continue; }
+                if (current.Current is IEnumerator child) { routines.Push(child); continue; }
+                return;
+            }
+            Finish(null);
+        }
+        catch (Exception error) { Finish(error); }
+    }
+
+    [MenuItem("Tools/Checks/Post Clinic World Network Play")]
+    public static void Begin()
+    {
+        Directory.CreateDirectory(Folder);
+        if (Active || EditorApplication.isPlayingOrWillChangePlaymode) return;
+        var scenes = Enumerable.Range(0, SceneManager.sceneCount).Select(SceneManager.GetSceneAt).ToArray();
+        if (scenes.Any(scene => scene.isDirty || string.IsNullOrEmpty(scene.path))
+            || (SceneManager.GetActiveScene().name != "Forest" && SceneManager.GetActiveScene().name != "Market"))
+        {
+            File.WriteAllText(Result, "RESULT: NOT RUN\nRequires a saved Forest or Market scene in Edit mode. No scene was saved or changed.\n");
+            return;
+        }
+        var state = new Snapshot
+        {
+            scenes = SceneSignature(),
+            entries = CaptureFiles(scenes.Select(scene => scene.path)).ToArray()
+        };
+        SessionState.SetString(Key + ".snapshot", JsonUtility.ToJson(state));
+        SessionState.SetString(Key + ".isolation", Path.GetFullPath("Temp/StoryWorldNetworkPlayCheck/" + Guid.NewGuid().ToString("N")));
+        SessionState.SetBool(Key + ".restore", false);
+        SessionState.SetBool(Key + ".prepared", false);
+        SessionState.SetBool(Key, true);
+        File.WriteAllText(Result, "Unity " + Application.unityVersion + "\nLive portal verification requested.\n");
+        routines.Clear(); lastFrame = -1; runtimeError = null; finishing = false;
+        SubscribeRuntime();
+        // Do not open or save any editor scene. Unity restores the existing scene setup on exit.
+        EditorApplication.EnterPlaymode();
+    }
+
+    private static void OnPlayMode(PlayModeStateChange state)
+    {
+        if (Active) Append("EVENT PlayMode=" + state + " applicationPlaying=" + Application.isPlaying + " frame=" + Time.frameCount);
+        if (state == PlayModeStateChange.EnteredPlayMode && Active)
+        {
+            SubscribeRuntime();
+            if (!SessionState.GetBool(Key + ".prepared", false)) PrepareScene(SceneManager.GetActiveScene(), LoadSceneMode.Single);
+        }
+        if (state == PlayModeStateChange.ExitingPlayMode && Active && !finishing)
+            Finish(new OperationCanceledException("Play was stopped before the live route checks finished."));
+        if (state != PlayModeStateChange.EnteredEditMode || !SessionState.GetBool(Key + ".restore", false)) return;
+        SessionState.SetBool(Key + ".restore", false);
+        ManualSaveStore.UseValidationDirectory(null);
+        try
+        {
+            var before = JsonUtility.FromJson<Snapshot>(SessionState.GetString(Key + ".snapshot", "{}"));
+            Require(before.scenes.SequenceEqual(SceneSignature()), "Original editor scene setup and dirty flags restored");
+            foreach (var file in before.entries) Require(Hash(file.path) == file.hash, "File unchanged: " + file.path);
+            string production = Path.Combine(Application.persistentDataPath, "HideOutPrototype");
+            var originalSaves = before.entries.Where(entry => entry.path.StartsWith(production, StringComparison.OrdinalIgnoreCase))
+                .Select(entry => entry.path).OrderBy(path => path).ToArray();
+            string[] finalSaves = Directory.Exists(production) ? Directory.GetFiles(production, "*", SearchOption.AllDirectories).OrderBy(path => path).ToArray() : Array.Empty<string>();
+            Require(originalSaves.SequenceEqual(finalSaves), "No production save files created or deleted");
+            string isolation = SessionState.GetString(Key + ".isolation", "");
+            Require(!Directory.Exists(isolation) || Directory.GetFiles(isolation, "*", SearchOption.AllDirectories).Length == 0, "No validation save operation occurred");
+            Append("PASS original editor scenes and authored files restored; production save files unchanged; no save or PlayerPrefs API called");
+            Append("RESULT: " + (SessionState.GetBool(Key + ".passed", false) ? "PASS" : "FAIL"));
+        }
+        catch (Exception error) { Append("FAIL restoration: " + error); Append("RESULT: FAIL"); }
+    }
+
+    private static void PrepareScene(Scene scene, LoadSceneMode mode)
+    {
+        if (Active) Append("EVENT SceneLoaded name=" + scene.name + " path=" + scene.path + " mode=" + mode + " playing=" + Application.isPlaying + " frame=" + Time.frameCount);
+        if (!Active || !Application.isPlaying || (scene.name != "Forest" && scene.name != "Market")) return;
+        try
+        {
+            ManualSaveStore.UseValidationDirectory(SessionState.GetString(Key + ".isolation", ""));
+            settings ??= AssetDatabase.FindAssets("t:HideOutSettings").Select(AssetDatabase.GUIDToAssetPath)
+                .Select(AssetDatabase.LoadAssetAtPath<HideOutSettings>).FirstOrDefault(item => item != null);
+            Require(settings != null, "Authored HideOutSettings exists");
+            Append("PREPARE settings=" + AssetDatabase.GetAssetPath(settings) + " scene=" + scene.path);
+            var player = PlayerTargetRegistry.Current != null ? PlayerTargetRegistry.Current.GetComponent<PlayerMovement2D>()
+                : Object.FindFirstObjectByType<PlayerMovement2D>();
+            Require(player != null, "Scene player exists before StorySceneFlow.Start");
+            var bridge = player.GetComponent<HideOutPlayerBridge>() ?? player.gameObject.AddComponent<HideOutPlayerBridge>();
+            // Initialize explicitly documents that it neither reads nor writes a disk slot.
+            if (!bridge.Initialized) bridge.Initialize(settings, false);
+            bridge.State.baseTutorialComplete = bridge.State.baseFirstTreatmentComplete = bridge.State.baseTreatmentDialogueComplete = true;
+            var health = player.GetComponent<PlayerHealth>();
+            typeof(PlayerHealth).GetField("invincibilityEndTime", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(health, float.PositiveInfinity);
+            foreach (var monster in Object.FindObjectsByType<MonsterFollowController>(FindObjectsInactive.Include, FindObjectsSortMode.None)) monster.enabled = false;
+            SessionState.SetBool(Key + ".prepared", true);
+            AppendSnapshot("scene state prepared");
+        }
+        catch (Exception error) { Append("PREPARE FAILED " + error); runtimeError = error.ToString(); }
+    }
+
+    private static IEnumerator Checks()
+    {
+        AppendSnapshot("checks started");
+        if (SceneManager.GetActiveScene().name != "Forest" && SceneManager.GetActiveScene().name != "Market")
+        {
+            // The project may configure a menu as its Play Mode Start Scene even while Market
+            // is being edited. Respect that editor setting and load the fixture only at runtime.
+            Append("PREPARE runtime Forest load from configured Play start scene: " + SceneManager.GetActiveScene().path);
+            SceneFadeTransition.LoadScene("Forest", .1f);
+        }
+        yield return WaitFor(() => Flow() != null && Flow().CurrentWorldMapId != 0 && !SceneFadeTransition.IsRunning, 15, "initial network activation before opening story");
+        Require(SessionState.GetBool(Key + ".prepared", false), "In-memory validation state prepared before story startup");
+        if (SceneManager.GetActiveScene().name != "Forest")
+        {
+            SceneFadeTransition.LoadScene("Forest", .1f);
+            yield return WaitFor(() => SceneManager.GetActiveScene().name == "Forest" && Flow() != null
+                && Flow().CurrentWorldMapId == 4 && !SceneFadeTransition.IsRunning, 20, "initial Forest map 4");
+        }
+        var player = Object.FindFirstObjectByType<PlayerMovement2D>();
+        var bridge = player.GetComponent<HideOutPlayerBridge>();
+        var flow = Flow();
+        var saved = FieldReturnState.Capture(player.gameObject, flow.gameObject.scene);
+        saved.story.worldMapId = 4;
+        bridge.State.baseTreatmentDialogueComplete = false;
+        Require(!flow.TryActivatePostClinicNetwork(saved, fromBaseExit: true), "Base exit remains gated before treatment dialogue completion");
+        bridge.State.baseTreatmentDialogueComplete = true;
+        Require(flow.TryActivatePostClinicNetwork(saved, fromBaseExit: true), "Base exit activates the network after the complete treatment tutorial");
+        Append("PASS live base-exit gate false/true without loading or saving the base");
+        yield return null;
+        CheckRestored(4, "initial map 4");
+        int[] route = { 4, 6, 7, 6, 5, 4, 3, 2, 3, 5 };
+        for (int i = 1; i < route.Length; i++) yield return Traverse(route[i - 1], route[i]);
+        Append("PASS nine live portal routes: 4→6→7→6→5→4→3→2→3→5");
+        Append("Scope: actual Interactable2D portal callbacks, live scene loads/fades, departure/arrival, physics and control restoration. Combat disabled; base entry/clinic UI itself not replayed.");
+    }
+
+    private static IEnumerator Traverse(int from, int to)
+    {
+        var flow = Flow();
+        Require(flow != null && flow.CurrentWorldMapId == from, "Starting map " + from);
+        var link = StoryWorldNetwork.Links.Single(item => item.From == from && item.To == to);
+        var map = StoryWorldMap.Discover(flow.gameObject.scene).Single(item => item.Id == from);
+        var marker = map.GetMarker(link.Marker, link.Direction, false);
+        var portal = marker != null ? marker.GetComponentInChildren<ScenePortal2D>() : null;
+        Require(portal != null && portal.isActiveAndEnabled, "Active source portal " + from + "→" + to);
+        var player = Object.FindFirstObjectByType<PlayerMovement2D>();
+        var body = player.GetComponent<Rigidbody2D>();
+        var controls = player.GetComponent<PlayerControlLock>();
+        body.simulated = true; body.linearVelocity = Vector2.zero;
+        Vector3 sourcePosition = new Vector3(portal.transform.position.x, map.FloorTop + 3f, 0f);
+        player.transform.position = sourcePosition; body.position = sourcePosition;
+        Physics2D.SyncTransforms(); Require(player.SettleOnGround(12f), "Portal source has reachable floor");
+        var follow = Camera.main.GetComponent<PlayerCameraFollow2D>();
+        follow.SetWorldMapVerticalOffset(map.VerticalOffset);
+        follow.SetStoryBounds(map.Bounds);
+        yield return null;
+        Require(portal.ContainsPlayer(player.gameObject), "Player overlaps actual portal trigger");
+        Require(ScenePortal2D.FindInRange(player.gameObject) == portal, "Actual W-key range lookup resolves the intended portal");
+        portal.GetComponent<Interactable2D>().Interact(player.gameObject);
+        Require(controls.IsLocked, "Portal immediately locks player input");
+        bool sawWalk = player.IsCinematicWalking;
+        float until = Time.realtimeSinceStartup + 20f;
+        while (true)
+        {
+            sawWalk |= player.IsCinematicWalking;
+            var current = Flow();
+            bool ready = current != null && current.CurrentWorldMapId == to && !SceneFadeTransition.IsRunning
+                && !PortalArrival.IsEntering && !controls.IsLocked && !player.IsCinematicWalking;
+            if (ready) break;
+            if (Time.realtimeSinceStartup > until) throw new TimeoutException("Portal " + from + "→" + to + " did not restore controls within 20 seconds");
+            yield return null;
+        }
+        if (link.Direction != 0) Require(sawWalk, "Edge portal played its departure walking motion");
+        yield return null; yield return null;
+        CheckRestored(to, from + "→" + to);
+        Append("PASS live " + from + "→" + to + ": correct map, floor, camera height/bounds, input, inventory, body and arrival cleanup");
+    }
+
+    private static void CheckRestored(int id, string label)
+    {
+        var flow = Flow();
+        Require(flow != null && flow.CurrentWorldMapId == id && flow.gameObject.scene.name == StoryWorldNetwork.SceneName(id), label + ": destination scene/map");
+        var player = Object.FindFirstObjectByType<PlayerMovement2D>();
+        var body = player.GetComponent<Rigidbody2D>();
+        var bounds = player.GetComponent<PlayerMapBounds2D>();
+        var map = StoryWorldMap.Discover(flow.gameObject.scene).Single(item => item.Id == id);
+        var camera = Camera.main;
+        var follow = camera != null ? camera.GetComponent<PlayerCameraFollow2D>() : null;
+        Require(player.enabled && !player.GetComponent<PlayerControlLock>().IsLocked, label + ": movement/input restored");
+        Require(player.GetComponent<InventoryUI>().enabled, label + ": inventory input restored");
+        Require(body.simulated && !player.IsCinematicWalking && !PortalArrival.IsEntering, label + ": body/cinematic restored");
+        Require(bounds.enabled && bounds.HasHorizontalBounds && (bounds.HorizontalBounds - map.Bounds).sqrMagnitude < .001f, label + ": bounds restored");
+        Require(player.transform.position.x >= map.Bounds.x - .1f && player.transform.position.x <= map.Bounds.y + .1f, label + ": player inside destination");
+        Require(player.IsGroundedForStory && Mathf.Abs(player.transform.position.y - map.FloorTop) < 5f, label + ": landed on destination floor");
+        Require(follow != null && follow.enabled, label + ": destination follow enabled");
+        float baselineY = (float)typeof(PlayerCameraFollow2D).GetField("defaultFallingCameraY", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(follow);
+        Require(Mathf.Abs(camera.transform.position.y - (baselineY + map.VerticalOffset)) < .15f, label + ": camera follows destination height");
+        Require(Mathf.Abs(player.transform.position.x - body.position.x) < .1f, label + ": body/transform agree");
+    }
+
+    private static StorySceneFlow Flow() => Object.FindObjectsByType<StorySceneFlow>(FindObjectsSortMode.None)
+        .FirstOrDefault(flow => flow.gameObject.scene == SceneManager.GetActiveScene());
+    private static IEnumerator WaitFor(Func<bool> done, float seconds, string label)
+    {
+        float until = Time.realtimeSinceStartup + seconds;
+        float nextDiagnostic = Time.realtimeSinceStartup;
+        while (!done())
+        {
+            if (Time.realtimeSinceStartup >= nextDiagnostic) { AppendSnapshot("waiting: " + label); nextDiagnostic = Time.realtimeSinceStartup + 5f; }
+            if (Time.realtimeSinceStartup > until) throw new TimeoutException(label);
+            yield return null;
+        }
+    }
+    private static void OnLog(string message, string stack, LogType type)
+    {
+        if (!Active || finishing) return;
+        if (type == LogType.Exception || type == LogType.Assert || type == LogType.Error)
+        {
+            Append("RUNTIME " + type + ": " + message + "\n" + stack);
+            runtimeError = message + "\n" + stack;
+        }
+    }
+    private static void Finish(Exception error)
+    {
+        if (finishing) return;
+        finishing = true;
+        while (routines.Count != 0) { try { (routines.Pop() as IDisposable)?.Dispose(); } catch { } }
+        if (error != null) { AppendSnapshot("failure"); Append("FAIL " + error); }
+        SessionState.SetBool(Key + ".passed", error == null);
+        SessionState.SetBool(Key + ".restore", true);
+        SessionState.SetBool(Key, false);
+        SceneManager.sceneLoaded -= PrepareScene;
+        Application.logMessageReceived -= OnLog;
+        Append("Leaving Play mode; checking restoration next.");
+        if (EditorApplication.isPlaying) EditorApplication.ExitPlaymode();
+    }
+    private static void AppendSnapshot(string label)
+    {
+        try
+        {
+            string Field(object target, string name) => target == null ? "null" :
+                Convert.ToString(target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(target)) ?? "null";
+            string Static(string name) => Convert.ToString(typeof(StorySceneFlow).GetField(name, BindingFlags.Static | BindingFlags.NonPublic)?.GetValue(null)) ?? "null";
+            Append("STATE " + label + " frame=" + Time.frameCount + " time=" + Time.realtimeSinceStartup + " scale=" + Time.timeScale
+                + " active=" + SceneManager.GetActiveScene().path + " prepared=" + SessionState.GetBool(Key + ".prepared", false)
+                + " fade=" + SceneFadeTransition.IsRunning + " restart=" + StorySceneFlow.RestartAtCombat
+                + " replay=" + Static("replayOpeningStory") + " garbageMotion=" + StorySceneFlow.GarbageArrivalOwnsMotion);
+            for (int i = 0; i < SceneManager.sceneCount; i++)
+            {
+                Scene scene = SceneManager.GetSceneAt(i);
+                Append("  scene " + scene.name + " path=" + scene.path + " loaded=" + scene.isLoaded + " roots=" + scene.rootCount);
+            }
+            var flows = Object.FindObjectsByType<StorySceneFlow>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            Append("  flows=" + flows.Length);
+            foreach (var flow in flows)
+                Append("  flow id=" + flow.GetInstanceID() + " scene=" + flow.gameObject.scene.path + " active=" + flow.gameObject.activeInHierarchy
+                    + " enabled=" + flow.enabled + " world=" + flow.CurrentWorldMapId + " ready=" + Field(flow, "ready")
+                    + " busy=" + Field(flow, "busy") + " player=" + Field(flow, "player") + " portals=" + Field(flow, "worldPortalsCreated"));
+            foreach (var player in Object.FindObjectsByType<PlayerMovement2D>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                var bridge = player.GetComponent<HideOutPlayerBridge>();
+                var state = bridge != null ? bridge.State : null;
+                var body = player.GetComponent<Rigidbody2D>();
+                var controls = player.GetComponent<PlayerControlLock>();
+                Append("  player " + player.name + " id=" + player.GetInstanceID() + " scene=" + player.gameObject.scene.name
+                    + " active=" + player.gameObject.activeInHierarchy + " enabled=" + player.enabled + " position=" + player.transform.position
+                    + " body=" + (body != null && body.simulated) + " lock=" + (controls != null && controls.IsLocked)
+                    + " bridge=" + (bridge != null) + " initialized=" + (bridge != null && bridge.Initialized)
+                    + " flags=" + (state == null ? "null" : state.baseTutorialComplete + "/" + state.baseFirstTreatmentComplete + "/" + state.baseTreatmentDialogueComplete)
+                    + " unlocked=" + StoryWorldNetwork.IsUnlocked(state));
+            }
+        }
+        catch (Exception error) { Append("DIAGNOSTIC FAILED " + error.Message); }
+    }
+    private static string[] SceneSignature() => Enumerable.Range(0, SceneManager.sceneCount).Select(i => SceneManager.GetSceneAt(i))
+        .Select(scene => scene.path + "|" + scene.isLoaded + "|" + (scene == SceneManager.GetActiveScene()) + "|" + scene.isDirty).ToArray();
+    private static IEnumerable<Entry> CaptureFiles(IEnumerable<string> scenes)
+    {
+        var paths = new HashSet<string>(scenes.Concat(new[] { "Assets/Scenes/Main/Forest.unity", "Assets/Scenes/Main/Market.unity" }));
+        string production = Path.Combine(Application.persistentDataPath, "HideOutPrototype");
+        if (Directory.Exists(production)) foreach (string path in Directory.GetFiles(production, "*", SearchOption.AllDirectories)) paths.Add(path);
+        foreach (string path in paths) yield return new Entry { path = path, hash = Hash(path) };
+    }
+    private static string Hash(string path)
+    {
+        if (!File.Exists(path)) return "missing";
+        using var sha = SHA256.Create();
+        using var stream = File.OpenRead(path);
+        return Convert.ToBase64String(sha.ComputeHash(stream));
+    }
+    private static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+    private static void Append(string message) => File.AppendAllText(Result, message + "\n");
+}
+#endif

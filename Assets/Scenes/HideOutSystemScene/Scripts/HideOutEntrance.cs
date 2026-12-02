@@ -287,6 +287,8 @@ namespace BehindTheGear.HideOut
                 bridge.State.fieldReturn.RestorePlacement(bridge.gameObject, origin);
                 var flow = Array.Find(UnityEngine.Object.FindObjectsByType<StorySceneFlow>(FindObjectsSortMode.None), f => f.gameObject.scene == origin);
                 bridge.State.fieldReturn.RestoreQuest(flow != null ? (object)flow : typeof(HideOutTravel));
+                // An additive base visit resumes the live scene without running StorySceneFlow.Start again.
+                flow?.TryActivatePostClinicNetwork(bridge.State.fieldReturn, fromBaseExit: true);
             }
             foreach (var hud in UnityEngine.Object.FindObjectsByType<LocationHUD>(FindObjectsSortMode.None)) hud.Dismiss();
             suspended.Clear();

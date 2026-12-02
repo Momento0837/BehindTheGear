@@ -23,6 +23,7 @@ public static class SaveGameSession
     public static void BeginNewGame()
     {
         StorySceneFlow.RestartAtCombat = false;
+        StorySceneFlow.ResetWorldNetworkSession();
         pendingFieldReturn = null;
         MenuMessage = null; DisposePlayer(); pending = null; pendingPlayer = null; Expedition = false;
         HideOutTravel.ClearSession(); RoomDropCache.Clear(); QuestTracker.Reset(); QuestJournal.Clear();
@@ -32,6 +33,7 @@ public static class SaveGameSession
         if (SceneFadeTransition.IsRunning || pending != null) return;
         if (playerPrefab == null) throw new InvalidOperationException("이어하기 플레이어 프리팹이 연결되지 않았습니다.");
         HideOutPlayerBridge.ValidateSnapshot(save, settings);
+        StorySceneFlow.ResetWorldNetworkSession();
         MenuMessage = null; Settings = settings; pending = save; pendingPlayer = playerPrefab;
         SceneFadeTransition.LoadScene(settings.scenePath, .4f, success =>
         {
