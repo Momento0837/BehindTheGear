@@ -60,6 +60,9 @@ public sealed class PlayerMeleeAttack : MonoBehaviour
             return Mathf.Max(1, result);
         }
     }
+    /// <summary>ResolvedDamage without the personal attack stat (PlayerStats), which raises basic melee only; skills that
+    /// scale from melee damage use this.</summary>
+    public int SkillBaseDamage => Mathf.Max(1, ResolvedDamage - (TryGetComponent(out PlayerStats stats) ? stats.AttackPowerBonus : 0));
 
     // Targeted training uses exactly the same damage and cooldown as normal melee attacks.
     public bool TryAttackTarget(IMeleeDamageReceiver target)
@@ -206,7 +209,7 @@ public sealed class PlayerMeleeAttack : MonoBehaviour
     {
         if (clip == null || sfxSource == null) return;
         sfxSource.pitch = 1f + Random.Range(-pitchJitter, pitchJitter);
-        sfxSource.PlayOneShot(clip, volume);
+        sfxSource.PlayOneShot(clip, volume * GameSettings.SfxVolume);
     }
 
     private int ResolveSwingDamage()

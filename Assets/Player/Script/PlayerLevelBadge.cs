@@ -193,6 +193,7 @@ public sealed class PlayerLevelBadge : MonoBehaviour
     {
         flashUntil = Time.time + FlashSeconds;
         MonsterDamageNumbers.ShowLabel(AbovePlayer(.2f), "LEVEL UP!", LevelUpColor, 1.15f);
+        DarkSoundCues.PlayLevelUp();
         // One "AP +n" for everything gained in this burst, after "LEVEL UP!" (0.8 s label) has faded.
         if (shownLevel >= level.Level) actionPointLabelAt = Time.time + .8f;
     }

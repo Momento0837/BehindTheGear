@@ -520,9 +520,9 @@ public sealed class InventoryUI : MonoBehaviour
 #endif
         if (keyboard != null && !sceneShortcut)
         {
-            if (keyboard.digit1Key.wasPressedThisFrame || keyboard.numpad1Key.wasPressedThisFrame) HandleQuickSlotKey(0);
-            if (keyboard.digit2Key.wasPressedThisFrame || keyboard.numpad2Key.wasPressedThisFrame) HandleQuickSlotKey(1);
-            if (keyboard.digit3Key.wasPressedThisFrame || keyboard.numpad3Key.wasPressedThisFrame) HandleQuickSlotKey(2);
+            if (GameSettings.QuickSlotPressed(keyboard, 0)) HandleQuickSlotKey(0);
+            if (GameSettings.QuickSlotPressed(keyboard, 1)) HandleQuickSlotKey(1);
+            if (GameSettings.QuickSlotPressed(keyboard, 2)) HandleQuickSlotKey(2);
         }
         if (toast != null && toast.gameObject.activeSelf && Time.unscaledTime >= toastUntil) toast.gameObject.SetActive(false);
         if (holdsInventoryLock && inventoryDimmer != null)
@@ -1706,8 +1706,25 @@ public sealed class InventoryUI : MonoBehaviour
                 ? match.Value : values[index++].ToString());
     }
 
+    // Stealth and persuasion are not in the prototype (PlayerStats.IsActiveInPrototype): row greyed out, "+" disabled.
+    private void ApplyStatAvailability()
+    {
+        if (statRows == null) return;
+        for (int i = 0; i < statRows.Length; i++)
+        {
+            bool active = PlayerStats.IsActiveInPrototype(GetUiStatType(i));
+            if (statUpgradeButtons != null && i < statUpgradeButtons.Length && statUpgradeButtons[i] != null) statUpgradeButtons[i].interactable = active;
+            if (statRows[i] == null) continue;
+            Transform row = usesDesignedCanvas && statRows[i].transform.parent != null ? statRows[i].transform.parent : statRows[i].transform;
+            var group = row.GetComponent<CanvasGroup>();
+            if (group == null) { if (active) continue; group = row.gameObject.AddComponent<CanvasGroup>(); }
+            group.alpha = active ? 1f : .38f;
+        }
+    }
+
     private void RefreshStats()
     {
+        ApplyStatAvailability();
         for (int i = 0; i < statMinusButtons.Length; i++)
             if (statMinusButtons[i] != null) statMinusButtons[i].interactable = stats != null && stats.GetBaseValue(GetUiStatType(i)) > 0;
         if (usesDesignedCanvas)

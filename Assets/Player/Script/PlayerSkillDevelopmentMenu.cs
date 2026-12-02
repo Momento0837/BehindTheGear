@@ -34,7 +34,12 @@ public sealed class PlayerSkillDevelopmentMenu : MonoBehaviour
         }
         if (ownsLock && (keyboard.escapeKey.wasPressedThisFrame || GetComponent<PlayerHealth>()?.IsDead == true)) Close();
         if (ownsLock && selectedLabel != null)
-            selectedLabel.text = $"Q / C  ·  {(actions.SelectedPrimarySkill == PlayerAttackController.PrimarySkill.Stealth ? "은신" : "충격파")}     E / V  ·  {(actions.SelectedThrowSkill == PlayerAttackController.ThrowSkill.PoisonDaggers ? "단검 투척" : "수류탄")}";
+            selectedLabel.text = $"Q / C  ·  {(actions.SelectedPrimarySkill == PlayerAttackController.PrimarySkill.Stealth ? "은신" : "충격파")}     E / V  ·  {(actions.SelectedThrowSkill == PlayerAttackController.ThrowSkill.PoisonDaggers ? "단검 투척" : "수류탄")}"
+                + (TryGetComponent(out PlayerStats stats) ? $"     스탯 포인트 {stats.AvailablePoints}" : "");
+    }
+    private void AddStatPoints()
+    {
+        if (TryGetComponent(out PlayerStats stats)) stats.AddPoints(5); // saved with the other stats (HideOutPlayerBridge playerStats)
     }
     public bool Open()
     {
@@ -73,6 +78,8 @@ public sealed class PlayerSkillDevelopmentMenu : MonoBehaviour
         Button(window.transform, "Throw category", "투척 스킬", 30, 140, 190, 64, () => ShowPage(true));
         Button(window.transform, "Primary category", "근접 / 보조", 30, 218, 190, 64, () => ShowPage(false));
         Label(window.transform, "장착 후 창을 닫으면\n스킬 키로 사용합니다.\n\n수류탄 탄약·쿨타임은\n교체해도 유지됩니다.", 32, 316, 185, 178, 15, new Color(.58f, .7f, .73f));
+        // Personal stat points have no source yet in the game: test-only grant (this whole menu is editor/dev builds only).
+        Button(window.transform, "Stat points", "스탯 포인트 +5", 30, 470, 190, 50, AddStatPoints);
         selectedLabel = Label(window.transform, "", 30, 544, 920, 34, 17, new Color(.5f, .93f, .68f));
         throwPage = Page(window.transform, "Throw skills");
         Label(throwPage.transform, "투척 · E / V", 0, 0, 660, 35, 24, Color.white);

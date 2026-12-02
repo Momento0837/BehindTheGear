@@ -11,8 +11,13 @@ public enum PersonalStatType
 }
 
 [DisallowMultipleComponent]
-public sealed class PlayerStats : MonoBehaviour
+public sealed class PlayerStats : MonoBehaviour, IMeleeDamageModifier
 {
+    /// <summary>Stealth and persuasion have no game system yet in the prototype (no detection gauge, no shop): they are
+    /// shown greyed out, cannot be raised, and are left out of the spread limit.</summary>
+    public static bool IsActiveInPrototype(PersonalStatType type) =>
+        type != PersonalStatType.Stealth && type != PersonalStatType.Persuasion;
+
     [SerializeField, Min(0)] private int availablePoints = 5;
     [SerializeField, Min(0)] private int evasion;
     [SerializeField, Min(0)] private int stealth;
@@ -35,6 +40,9 @@ public sealed class PlayerStats : MonoBehaviour
     public int AttackPowerBonus => Attack;
     public float DamageReduction => Defense < 2 ? 0f : Mathf.Clamp01(Defense * .005f);
     public int ShopPriceDiscount => Persuasion;
+    // Melee only: PlayerMeleeAttack.ResolvedDamage sums every IMeleeDamageModifier on the player, so the attack stat
+    // counts once in every scene (HideOutPlayerBridge no longer adds it). Skills use PlayerMeleeAttack.SkillBaseDamage.
+    public int MeleeDamageBonus => AttackPowerBonus;
 
     public int GetValue(PersonalStatType type)
     {
@@ -61,6 +69,11 @@ public sealed class PlayerStats : MonoBehaviour
 
     public bool TryUpgrade(PersonalStatType type, out string message)
     {
+        if (!IsActiveInPrototype(type))
+        {
+            message = "추후 구현 예정인 스탯입니다.";
+            return false;
+        }
         if (availablePoints <= 0)
         {
             message = "포인트가 부족합니다.";
@@ -103,6 +116,7 @@ public sealed class PlayerStats : MonoBehaviour
 
     public string GetEffectSummary(PersonalStatType type)
     {
+        if (!IsActiveInPrototype(type)) return "추후 구현 예정 · 아직 효과가 없습니다.";
         return type switch
         {
             PersonalStatType.Evasion => $"몬스터 공격 무시 +{GetValue(type) * .5f:0.#}%",
@@ -139,7 +153,8 @@ public sealed class PlayerStats : MonoBehaviour
 
     private int GetLowestStatValue()
     {
-        return Mathf.Min(evasion, stealth, attack, defense, persuasion);
+        // Only stats that can be raised: the disabled stealth/persuasion stay at 0 and would cap the others at the limit.
+        return Mathf.Min(evasion, attack, defense);
     }
 
     private void SetValue(PersonalStatType type, int value)

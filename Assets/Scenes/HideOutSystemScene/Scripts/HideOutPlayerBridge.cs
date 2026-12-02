@@ -54,8 +54,8 @@ namespace BehindTheGear.HideOut
             {
                 if (!Initialized) return 0;
                 var weapon = EquippedWeapon;
-                return (weapon != null ? HideOutModel.DummyBonus(State, weapon.ItemId) : 0)
-                    + (Inventory.Stats != null ? Inventory.Stats.AttackPowerBonus : 0);
+                // The attack stat is PlayerStats' own IMeleeDamageModifier, so it also counts where this bridge is not initialized.
+                return weapon != null ? HideOutModel.DummyBonus(State, weapon.ItemId) : 0;
             }
         }
         private string validationSavePath;

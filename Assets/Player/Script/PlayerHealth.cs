@@ -20,6 +20,8 @@ public sealed class PlayerHealth : MonoBehaviour
 
     private PlayerControlLock playerControlLock;
     private float invincibilityEndTime;
+    private double defenseCarry;
+    private static readonly Color EvadeColor = new(.75f, .92f, 1f);
 
     private void Awake()
     {
@@ -41,6 +43,26 @@ public sealed class PlayerHealth : MonoBehaviour
     {
         if (attackPower <= 0 || IsDead || Time.time < invincibilityEndTime) return;
         int damage = Mathf.Max(1, attackPower - defense);
+        if (TryGetComponent(out PlayerStats stats)) // personal stats (inventory stat window); without them nothing changes
+        {
+            float ignore = stats.MonsterAttackIgnoreChance;
+            if (ignore > 0f && (ignore >= 1f || UnityEngine.Random.value < ignore))
+            {
+                // Evasion: the hit never lands — no HP loss, invincibility, flash or hurt sound.
+                MonsterDamageNumbers.ShowLabel(transform.position + new Vector3(0f, 1.7f, 0f), "회피", EvadeColor, .9f);
+                return;
+            }
+            float reduction = stats.DamageReduction;
+            if (reduction > 0f)
+            {
+                // Defense: the fractional part carries over between hits so small hits are reduced on average too.
+                // Rounded: float percentages (.01f is 0.0099999998) would otherwise drift the carry over many hits.
+                defenseCarry += damage * Math.Round(reduction, 6);
+                int cut = (int)Math.Floor(defenseCarry + 1e-9);
+                defenseCarry -= cut;
+                damage = Mathf.Max(1, damage - cut);
+            }
+        }
 
         CurrentHealth = Mathf.Max(0, CurrentHealth - damage);
         invincibilityEndTime = Time.time + invincibilityDuration;
