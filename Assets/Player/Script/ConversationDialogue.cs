@@ -229,9 +229,20 @@ public sealed class ConversationDialogue : MonoBehaviour
         if (selenaSpeakerMaterial != null) Destroy(selenaSpeakerMaterial);
     }
 
+    private System.Collections.Generic.Dictionary<string, Sprite> speakerPortraits;
+    /// <summary>Portrait for a speaker the portrait library does not know (a cutscene's own character, e.g. 볼트).
+    /// Only affects this dialogue object; a line's own portrait still wins.</summary>
+    public void SetSpeakerPortrait(string speaker, Sprite sprite)
+    {
+        if (string.IsNullOrWhiteSpace(speaker)) return;
+        speakerPortraits ??= new System.Collections.Generic.Dictionary<string, Sprite>();
+        speakerPortraits[speaker.Trim()] = sprite;
+    }
+
     private void SetPortrait(string speaker, Sprite overrideSprite, string expression = null)
     {
         if (portraitImage == null) return;
+        if (overrideSprite == null && speakerPortraits != null) speakerPortraits.TryGetValue((speaker ?? string.Empty).Trim(), out overrideSprite);
         if (portraitLibrary == null) portraitLibrary = Resources.Load<DialoguePortraitLibrary>("Dialogue/Portraits");
         if (animatedPortrait == null)
         {
@@ -685,7 +696,8 @@ public sealed class ConversationDialogue : MonoBehaviour
                 break;
 
             characterTimer += Time.unscaledDeltaTime;
-            while (characterTimer >= characterInterval && character < fullText.Length)
+            float interval = characterInterval * GameSettings.DialogueIntervalScale; // 설정 > 게임플레이 > 대사 속도
+            while (characterTimer >= interval && character < fullText.Length)
             {
                 int spaceEnd = character;
                 while (spaceEnd < fullText.Length && fullText[spaceEnd] == ' ') spaceEnd++;
@@ -700,7 +712,7 @@ public sealed class ConversationDialogue : MonoBehaviour
                 if (bodyText != null) bodyText.text += revealedCharacter;
                 CharacterRevealed?.Invoke(revealedCharacter);
                 character++;
-                characterTimer -= characterInterval;
+                characterTimer -= interval;
             }
             yield return null;
         }

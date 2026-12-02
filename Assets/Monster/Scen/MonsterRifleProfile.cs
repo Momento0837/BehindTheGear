@@ -70,6 +70,18 @@ public sealed class MonsterRifleProfile : ScriptableObject
     [Tooltip("Keeps chasing at any distance until the player hides (Q) or dies; walks at this speed to get back in range.")]
     [Min(0f)] public float chaseSpeed = 4.2f;
 
+    [Header("Cornered: slips past the player to the open side")]
+    [Tooltip("Walk speed while slipping past the player, as a multiple of chaseSpeed.")]
+    [Min(1f)] public float breakoutSpeedMultiplier = 1.8f;
+    [Tooltip("He stops slipping past once he is this far beyond keepAwayDistance on the other side.")]
+    [Min(0f)] public float breakoutClearance = 2f;
+    [Tooltip("Longest a single slip-past may take (seconds).")]
+    [Min(.2f)] public float breakoutMaxSeconds = 2.5f;
+    [Tooltip("Seconds before he may slip past again.")]
+    [Min(0f)] public float breakoutCooldown = 4f;
+    [Tooltip("He never walks closer than this to the edge of the area the player can reach (PlayerMapBounds2D).")]
+    [Min(0f)] public float mapEdgeMargin = 1f;
+
     [Header("Guard and counter (player melee only)")]
     [Tooltip("Chance to block a melee swing from the front while he is free (not aiming, firing or reloading).")]
     [Range(0f, 1f)] public float guardChance = .35f;

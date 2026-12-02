@@ -12,6 +12,7 @@ public sealed partial class StorySceneFlow
     {
         chapter = (int)currentChapter, guide = currentGuide, marketMap = marketMap,
         ready = ready, marketNpcSpoken = marketNpcSpoken,
+        voltEngaged = ForestVoltEncounter.Engaged, voltDefeated = ForestVoltEncounter.Defeated,
         greetingCompleted = marketBubble != null && marketBubble.HasPresented,
         garbageCollected = garbageCollected,
         hasSelena = selena != null,
@@ -109,16 +110,18 @@ public sealed partial class StorySceneFlow
             restored.Add(monster);
         }
         // The gang lieutenant is rebuilt from the scene's gang (profile + rifle), before unused gang copies are hidden.
-        foreach (var saved in lieutenants)
+        // He is not a story monster any more: RestoreForestVolt decides whether he waits for his cutscene or his duel.
+        MonsterFollowController savedVolt = null;
+        foreach (var saved in lieutenants.Take(1))
         {
-            var lieutenant = GangLieutenantSpawner.Spawn(template, saved.position, player.transform, false);
-            if (lieutenant == null) continue;
-            lieutenant.ConfigureLoot(sceneLoot);
-            lieutenant.RestoreEncounterHealth(saved.health);
-            restored.Add(lieutenant);
+            savedVolt = GangLieutenantSpawner.Spawn(template, saved.position, player.transform, false);
+            if (savedVolt == null) continue;
+            savedVolt.ConfigureLoot(sceneLoot);
+            savedVolt.RestoreEncounterHealth(saved.health);
         }
         foreach (var monster in monsters) if (!restored.Contains(monster)) monster.gameObject.SetActive(false);
         monsters = restored.ToArray();
+        RestoreForestVolt(state, template, savedVolt, restored.Count > 0);
         if (!state.ready) StartCoroutine(WaitForRestoredCombat());
     }
 

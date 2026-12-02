@@ -45,6 +45,9 @@ public sealed class MonsterRifleTactics : MonoBehaviour
     private float phaseStart, phaseEnd;
     private float nextShotTime, nextSnipeTime, nextGuardTime;
     private bool engaged, halfHealthFlinchUsed, currentIsSnipe;
+    // Cornered (cannot back away from a close player): he walks past the player to the open side, then fights on.
+    private float breakoutUntil, nextBreakoutTime, breakoutDirection;
+    private PlayerMapBounds2D mapBounds;
     private float aimDirection;
     private Vector2 aimVector;    // normal shot: fixed when the aim starts
     private Vector2 reticle, lockPoint;
@@ -151,6 +154,32 @@ public sealed class MonsterRifleTactics : MonoBehaviour
         }
 
         // Free: decide what to do this frame.
+        // Slipping out of a corner: keep walking past the player until he is clear on the other side.
+        if (now < breakoutUntil)
+        {
+            bool clear = dx * breakoutDirection < 0f && distance >= profile.keepAwayDistance + profile.breakoutClearance;
+            if (!clear && CanStepTo(breakoutDirection))
+            {
+                owner.TacticFace(breakoutDirection);
+                owner.TacticMove(breakoutDirection * profile.chaseSpeed * profile.breakoutSpeedMultiplier);
+                owner.TacticPlay("Walk");
+                return true;
+            }
+            breakoutUntil = 0f;
+        }
+        // Cornered: the player is close and there is no room behind him (wall, ledge or the map edge). Instead of
+        // standing pinned there, he slips past to the side with room. Open to hits on the way: bodies do not collide.
+        // Does not wait to be "engaged": a player who is already inside knife range never triggers the noticing
+        // below, and he would stand there stabbing instead of getting out.
+        if (distance < profile.keepAwayDistance && now >= nextBreakoutTime && !owner.TacticBusy
+            && !CanStepTo(dx < 0f ? 1f : -1f) && CanStepTo(dx < 0f ? -1f : 1f))
+        {
+            if (!engaged) Engage(now);
+            breakoutDirection = dx < 0f ? -1f : 1f;
+            breakoutUntil = now + profile.breakoutMaxSeconds;
+            nextBreakoutTime = breakoutUntil + profile.breakoutCooldown;
+            return true;
+        }
         float sinceStab = now - owner.LastAttackEndTime;
         if (sinceStab >= 0f && sinceStab < profile.retreatAfterStabSeconds && distance < profile.keepAwayDistance)
         {
@@ -346,6 +375,14 @@ public sealed class MonsterRifleTactics : MonoBehaviour
     private bool CanStepTo(float direction)
     {
         Vector2 origin = owner.BodyPosition;
+        // The edge of the area the player can reach counts as a wall: he must never back out to where he cannot be hit.
+        if (mapBounds == null && owner.Target != null) mapBounds = owner.Target.GetComponent<PlayerMapBounds2D>();
+        if (mapBounds != null && mapBounds.isActiveAndEnabled && mapBounds.HasHorizontalBounds)
+        {
+            Vector2 range = mapBounds.HorizontalBounds;
+            float next = origin.x + direction * 1.2f;
+            if (direction < 0f ? next < range.x + profile.mapEdgeMargin : next > range.y - profile.mapEdgeMargin) return false;
+        }
         int ground = LayerMask.GetMask("Ground");
         var filter = new ContactFilter2D { useTriggers = false };
         filter.SetLayerMask(ground);
@@ -375,7 +412,7 @@ public sealed class MonsterRifleTactics : MonoBehaviour
         source.spatialBlend = 0f;
         source.dopplerLevel = 0f;
         source.priority = 100;
-        source.PlayOneShot(clip, Mathf.Clamp01(volume * gain));
+        source.PlayOneShot(clip, Mathf.Clamp01(volume * gain) * GameSettings.SfxVolume);
         Destroy(go, clip.length + .1f);
     }
 

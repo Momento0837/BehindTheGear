@@ -11,6 +11,7 @@ public sealed partial class StorySceneFlow
         bool previousBusy = busy;
         busy = true;
         portal.SetActive(false);
+        yield return RunVoltEncounter(); // Forest: 볼트 entrance cutscene + 1:1 fight, before the closing monologue
         var controls = player.GetComponent<PlayerControlLock>();
         controls?.Acquire();
         try

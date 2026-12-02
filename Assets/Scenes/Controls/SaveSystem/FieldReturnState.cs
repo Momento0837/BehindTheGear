@@ -77,6 +77,8 @@ public sealed class StoryFieldState
     public Vector3 selenaPosition;
     public Vector3 selenaScale = Vector3.one;
     public FieldMonsterState[] monsters;
+    // Forest gang lieutenant "볼트" (ForestVoltEncounter). Missing in older saves -> false (he appears with his cutscene).
+    public bool voltEngaged, voltDefeated;
 }
 
 [Serializable]

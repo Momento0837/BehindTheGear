@@ -77,7 +77,8 @@ public sealed class WildcatFieldSpawner : MonoBehaviour
     // The Forest's own (story) monsters that are present and alive; optionally only those whose AI is on.
     private List<MonsterFollowController> StoryMonsters(bool enabledOnly) => gameObject.scene.GetRootGameObjects()
         .SelectMany(root => root.GetComponentsInChildren<MonsterFollowController>(false))
-        .Where(m => !m.IsAmbientSpawn && !m.IsDevelopmentSpawn && m.CurrentHealth > 0 && (!enabledOnly || m.enabled))
+        .Where(m => !m.IsAmbientSpawn && !m.IsDevelopmentSpawn && m.CurrentHealth > 0 && (!enabledOnly || m.enabled)
+            && !GangLieutenantSpawner.IsLieutenant(m)) // 볼트 restored for his short entrance is not a wildcat anchor
         .ToList();
 
     private void Spawn(MonsterProfile profile, List<MonsterFollowController> anchors, Transform player)
