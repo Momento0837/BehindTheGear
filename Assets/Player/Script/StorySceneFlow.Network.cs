@@ -59,7 +59,11 @@ public sealed partial class StorySceneFlow
         if (!worldPortalsCreated) CreateWorldPortals();
         ready = false;
         pendingArrival = StoryArrival.None;
-        if (controlTutorial != null) { Destroy(controlTutorial); controlTutorial = null; }
+        if (controlTutorial != null)
+        {
+            controlTutorial.ClearPresentation();
+            Destroy(controlTutorial); controlTutorial = null;
+        }
         SelectWorldMap(id, arriving ? request.Link.ArrivalMarker : null, arriving ? null : saved);
         if (arriving)
         {
@@ -67,6 +71,7 @@ public sealed partial class StorySceneFlow
             var destination = StoryWorldNetwork.Links.FirstOrDefault(l => l.From == id && l.Marker == request.Link.ArrivalMarker);
             // Central doors fade in place. Edge doors keep the established walk-in presentation.
             if (destination == null || destination.Direction != 0) request.Arrival = PortalArrival.Prepare(player);
+            else player.SetCinematicWalking(false);
             request.Ready = true;
         }
         return true;
@@ -75,15 +80,23 @@ public sealed partial class StorySceneFlow
     private void SelectAuthoredStoryMap(int id)
     {
         worldMaps ??= StoryWorldMap.Discover(gameObject.scene);
+        var exits = gameObject.scene.GetRootGameObjects()
+            .SelectMany(root => root.GetComponentsInChildren<ScenePortal2D>(true))
+            .Where(exit => !exit.IsNetworkPortal).ToArray();
+        foreach (var exit in exits) exit.gameObject.SetActive(false);
         foreach (var map in worldMaps) map.SetActive(map.Id == id);
+        var selected = worldMaps.FirstOrDefault(map => map.Id == id);
+        var storyExit = portal != null ? portal.GetComponent<ScenePortal2D>() : exits.FirstOrDefault();
+        if (storyExit != null)
+            storyExit.BindAuthoredLight(selected?.GetMarker("Portal", 0, false), selected?.Root);
     }
 
     private void CreateWorldPortals()
     {
         foreach (var old in InScene<ScenePortal2D>()) old.gameObject.SetActive(false);
         foreach (var map in worldMaps) map.EnsureFloor();
-        // Resolve all missing light markers before adding interactive children, so a cloned light
-        // can never clone another portal's interaction, coroutine or destination.
+        // Resolve the explicitly allowed missing anchors before adding interactive children.
+        // Authored map lights stay in place and are never borrowed by another exit.
         foreach (var link in StoryWorldNetwork.Links)
         {
             var map = worldMaps.FirstOrDefault(m => m.Id == link.From);
@@ -136,7 +149,7 @@ public sealed partial class StorySceneFlow
         var area = node.AddComponent<BoxCollider2D>();
         area.isTrigger = true; area.size = new Vector2(3.5f, 5.5f);
         var exit = node.AddComponent<ScenePortal2D>();
-        exit.ConfigureNetworkPortal(link.Direction);
+        exit.ConfigureNetworkPortal(link.Direction, map.Root);
         return exit;
     }
     private StoryWorldMap NearestWorldMap(Vector3 position) => worldMaps
@@ -272,6 +285,7 @@ public sealed partial class StorySceneFlow
                 PortalDeparture.ResumeCameraForArrival(actor);
                 var destination = StoryWorldNetwork.Links.FirstOrDefault(l => l.From == request.Link.To && l.Marker == request.Link.ArrivalMarker);
                 if (destination == null || destination.Direction != 0) request.Arrival = PortalArrival.Prepare(actor);
+                else actor.SetCinematicWalking(false);
                 request.Ready = true;
             }, .65f);
         }

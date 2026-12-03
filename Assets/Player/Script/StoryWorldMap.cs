@@ -81,10 +81,27 @@ public sealed class StoryWorldMap
         var marker = parent.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == name);
         if (marker == null && create)
         {
-            var template = parent.GetComponentsInChildren<Transform>(true)
-                .Where(t => t.name.StartsWith("Portal", StringComparison.Ordinal)
-                    && t.GetComponentInChildren<Light2D>(true) != null)
-                .FirstOrDefault(t => !HasPortalBehaviour(t));
+            // Only the deliberately missing anchors may be synthesized. Never turn an
+            // unrecognized/misnamed authored portal into a copy of another map's light.
+            bool arrivalOnly = Id == 2 && name == "Network Arrival From Forest" && direction == 1;
+            bool marketLeft = Id == 3 && name == "Network Portal Garbage" && direction == -1;
+            bool forestCenter = Id == 6 && name == "Portal (2)" && direction == 0;
+            if (!arrivalOnly && !marketLeft && !forestCenter)
+                throw new InvalidOperationException("[World Map] Missing authored portal " + Id + ":" + name);
+            Transform template = marketLeft ? GetMarker("Portal", 1, false) : null;
+            float height = direction == 0 ? 1.5f : 4.3f;
+            if (forestCenter)
+            {
+                // The requested new center door uses the existing Forest center-light style,
+                // not the much wider edge beam. The copy belongs solely to map 6's lights.
+                var forestFour = Discover(Root.gameObject.scene).FirstOrDefault(map => map.Id == 4);
+                template = forestFour?.GetMarker("Portal (2)", 0, false);
+                if (template == null)
+                    throw new InvalidOperationException("[World Map] Forest 4 center light is required to create Forest 6 center.");
+                height = template.position.y - forestFour.FloorTop;
+            }
+            if (template != null && HasPortalBehaviour(template))
+                throw new InvalidOperationException("[World Map] Resolve light anchors before creating interactive portals.");
             GameObject instance;
             float z = template != null ? template.position.z : parent.position.z;
             if (template != null)
@@ -97,8 +114,8 @@ public sealed class StoryWorldMap
             instance.name = name;
             marker = instance.transform;
             float x = direction < 0 ? Bounds.x + 1f : direction > 0 ? Bounds.y - 1f : (Bounds.x + Bounds.y) * .5f;
-            marker.position = new Vector3(x, FloorTop + (direction == 0 ? 1.5f : 4.3f), z);
-            instance.SetActive(true);
+            marker.position = new Vector3(x, FloorTop + height, z);
+            instance.SetActive(false);
         }
         // This one-way arrival anchor is not a usable return portal or a visible portal light.
         if (marker != null && name == "Network Arrival From Forest")
@@ -114,8 +131,30 @@ public sealed class StoryWorldMap
                 || component.GetType().Name.IndexOf("Portal", StringComparison.OrdinalIgnoreCase) >= 0));
     }
 
+    public static bool IsPortalMarker(Transform candidate)
+    {
+        if (candidate == null || candidate.GetComponent<ScenePortal2D>() != null) return false;
+        string name = candidate.name.TrimStart('/');
+        return name == "Portal" || name.StartsWith("Portal (", StringComparison.Ordinal)
+            || name.StartsWith("Network Portal ", StringComparison.Ordinal)
+            || name == "Network Arrival From Forest";
+    }
+
+    public Transform[] GetPortalMarkers()
+    {
+        var markers = Root != null
+            ? Root.GetComponentsInChildren<Transform>(true).Where(IsPortalMarker)
+            : Enumerable.Empty<Transform>();
+        if (Lights != null && Lights != Root)
+            markers = markers.Concat(Lights.GetComponentsInChildren<Transform>(true).Where(IsPortalMarker));
+        return markers.Distinct().ToArray();
+    }
+
     public void SetActive(bool active)
     {
+        // Map visibility never grants a portal. Story progress or the unlocked route list
+        // explicitly enables its markers after the map has been selected.
+        foreach (var marker in GetPortalMarkers()) marker.gameObject.SetActive(false);
         if (Root != null) Root.gameObject.SetActive(active);
         if (Lights != null && Lights != Root) Lights.gameObject.SetActive(active);
         if (generatedFloor != null) generatedFloor.SetActive(active);

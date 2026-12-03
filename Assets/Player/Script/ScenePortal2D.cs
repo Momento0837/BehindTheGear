@@ -15,7 +15,28 @@ public sealed class ScenePortal2D : MonoBehaviour
     private ControlTutorialUI portalHint;
     private bool presentationReady, hintUsed;
     private bool scopedNetworkPortal;
-    public void ConfigureNetworkPortal(int direction) { scopedNetworkPortal = true; glowFacesRight = direction <= 0; }
+    private bool hasAuthoredLightBinding;
+    private Transform authoredMapRoot;
+    public bool IsNetworkPortal => scopedNetworkPortal;
+
+    public void BindAuthoredLight(Transform marker, Transform mapRoot)
+    {
+        foreach (var light in authoredLights) if (light != null) light.SetActive(false);
+        authoredLights.Clear();
+        hasAuthoredLightBinding = true;
+        authoredMapRoot = mapRoot;
+        if (marker != null) authoredLights.Add(marker.gameObject);
+        if (presentationReady) SyncLights();
+    }
+
+    public void ConfigureNetworkPortal(int direction, Transform mapRoot)
+    {
+        scopedNetworkPortal = true;
+        authoredMapRoot = mapRoot;
+        glowFacesRight = direction <= 0;
+    }
+    private bool IsOnVisibleMap => !scopedNetworkPortal
+        || authoredMapRoot != null && authoredMapRoot.gameObject.activeInHierarchy;
     private Vector3 hintArea;
 
     public bool ContainsPlayer(GameObject actor)
@@ -23,7 +44,7 @@ public sealed class ScenePortal2D : MonoBehaviour
         var area = GetComponent<Collider2D>();
         var body = actor != null ? actor.GetComponent<Collider2D>() : null;
         var interaction = GetComponent<Interactable2D>();
-        if (!isActiveAndEnabled || area == null || !area.enabled || body == null
+        if (!isActiveAndEnabled || !IsOnVisibleMap || area == null || !area.enabled || body == null
             || !body.enabled || !body.gameObject.activeInHierarchy
             || interaction == null || !interaction.isActiveAndEnabled) return false;
         // Lights can be authored at any depth. 2D interaction must ignore inherited Z (including
@@ -47,7 +68,7 @@ public sealed class ScenePortal2D : MonoBehaviour
     private void Awake()
     {
         GetComponent<Interactable2D>().AllowFromEitherSide = true;
-        if (scopedNetworkPortal) return;
+        if (scopedNetworkPortal || hasAuthoredLightBinding) return;
         // Include inactive authored lights, but never create or alter their lighting settings.
         foreach (var root in gameObject.scene.GetRootGameObjects())
             foreach (var candidate in root.GetComponentsInChildren<Transform>(true))
@@ -64,6 +85,7 @@ public sealed class ScenePortal2D : MonoBehaviour
     {
         // Story startup first chooses the map and whether its portal has been unlocked.
         yield return null;
+        if (!IsOnVisibleMap) yield break;
         presentationReady = true;
         SyncLights();
         var player = FindFirstObjectByType<PlayerMovement2D>();
@@ -82,8 +104,7 @@ public sealed class ScenePortal2D : MonoBehaviour
         foreach (var light in authoredLights) if (light != null) light.SetActive(false);
         if (portalHint != null)
         {
-            // The UI canvas belongs to this helper and must not survive a map change.
-            if (portalHint.PresentationRoot != null) Destroy(portalHint.PresentationRoot);
+            portalHint.ClearPresentation();
             Destroy(portalHint); portalHint = null;
         }
     }
@@ -94,10 +115,12 @@ public sealed class ScenePortal2D : MonoBehaviour
         foreach (var light in authoredLights)
         {
             if (light == null) continue;
-            // Garbage and Market share a scene; only the light beside the current exit is lit.
+            // Story maps bind one marker explicitly; proximity must not illuminate a different map.
+            // Keep the old distance fallback for standalone demo portals without a story map.
             Vector2 point = light.transform.position;
-            bool nearby = Vector2.Distance(point, bounds.ClosestPoint(light.transform.position)) <= 6f;
-            light.SetActive(presentationReady && isActiveAndEnabled && nearby);
+            bool nearby = hasAuthoredLightBinding || Vector2.Distance(point, bounds.ClosestPoint(light.transform.position)) <= 6f;
+            bool mapVisible = !hasAuthoredLightBinding || authoredMapRoot != null && authoredMapRoot.gameObject.activeInHierarchy;
+            light.SetActive(presentationReady && isActiveAndEnabled && mapVisible && nearby);
         }
     }
     public void CompleteHint()

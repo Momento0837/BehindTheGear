@@ -51,6 +51,18 @@ public sealed class ControlTutorialUI : MonoBehaviour
         image.enabled = false;
         StartCoroutine(portalOnly ? RunPortal() : Run());
     }
+    public void ClearPresentation()
+    {
+        StopAllCoroutines();
+        IsPortalHintVisible = false;
+        if (PresentationRoot == null) return;
+        var root = PresentationRoot;
+        PresentationRoot = null;
+        root.SetActive(false);
+        Destroy(root);
+    }
+    private void OnDestroy() => ClearPresentation();
+
     public void ArmPortal(GameObject target) => portal = target;
     public void CompletePortal() => portalUsed = true;
     private void Update()
@@ -63,6 +75,12 @@ public sealed class ControlTutorialUI : MonoBehaviour
     private void LateUpdate()
     {
         if (backdrop == null || image == null) return;
+        if (portalPresentation && (portal == null || !portal.activeInHierarchy))
+        {
+            image.enabled = backdrop.enabled = false;
+            IsPortalHintVisible = false;
+            return;
+        }
         backdrop.enabled = image.enabled;
         var background = backdrop.rectTransform;
         background.anchorMin = rect.anchorMin; background.anchorMax = rect.anchorMax;
