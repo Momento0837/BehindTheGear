@@ -505,7 +505,7 @@ public sealed class MonsterFollowController : MonoBehaviour
         if (usesGangBAnimationSounds) GameSoundService.PlayGangBAttack();
         if (attackSensor == null || !attackSensor.HasPlayer || playerHealth == null
             || playerHealth.IsDead || PlayerSkills.IsHiddenFromMonsters(playerHealth)
-            || Time.time < skillStaggerUntil || IsSightBlocked()) return;
+            || Time.time < skillStaggerUntil || IsSightBlocked() || !PlayerInFront()) return;
         // The gang hits for a fixed base 2 HP (defense then applies); wildcats and 볼트 keep attack power - player defense.
         bool gang = soundSet == MonsterSoundSet.Gang && rifle == null;
         if (gang) playerHealth.TakeBaseDamage(GangBaseDamage);
@@ -675,6 +675,15 @@ public sealed class MonsterFollowController : MonoBehaviour
         if (!restart && animationState == state) return;
         animator.Play("Base Layer." + state, 0, 0f);
         animationState = state;
+    }
+
+    // The attack box spans both sides of the monster; the swing only lands on the side it faces. A player who slipped
+    // past during the wind-up (now behind its back) is not hit.
+    private bool PlayerInFront()
+    {
+        if (player == null || spriteRenderer == null) return true;
+        float facing = spriteRenderer.flipX ? 1f : -1f;
+        return (player.position.x - body.position.x) * facing > -.25f;
     }
 
     private void Face(float direction)
