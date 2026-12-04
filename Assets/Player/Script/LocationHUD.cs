@@ -68,6 +68,13 @@ public sealed class LocationHUD : MonoBehaviour
             background = Instantiate(template, canvas.transform, false).GetComponent<Image>();
             background.name = "Info";
         }
+        // A continued game's player rig brings its own HUD on top of the field scene's: the notice panel of the HUD
+        // that is not used here would stay on screen, empty. Hidden through a CanvasGroup (not SetActive), so another
+        // LocationHUD that picks it later simply takes that group over.
+        foreach (var other in images)
+            if (other != background && other.name == "Info" && other.GetComponent<CanvasGroup>() == null
+                && other.canvas != null && other.canvas.rootCanvas.name.TrimStart('/') == "InGame_Canvas")
+                other.gameObject.AddComponent<CanvasGroup>().alpha = 0f;
         panel = background.rectTransform;
         panel.gameObject.SetActive(true);
         panel.anchorMin = panel.anchorMax = panel.pivot = new Vector2(.5f, 1f);

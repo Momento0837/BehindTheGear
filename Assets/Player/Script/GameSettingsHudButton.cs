@@ -17,7 +17,6 @@ public sealed class GameSettingsHudButton : MonoBehaviour
 {
     private static readonly Color RestColor = new(.90f, .90f, .90f, 1f);
     private static readonly Color HoverColor = Color.white;
-    private static readonly Color BlockedColor = new(.60f, .58f, .56f, .55f);
     // 14x14 cog in the palette and outline of the HUD's inventory icon (Inventory_Icon.png), so the two read as a pair.
     private static readonly string[] GearPixels =
     {
@@ -32,13 +31,24 @@ public sealed class GameSettingsHudButton : MonoBehaviour
     private GameObject root;
     private Canvas canvas;
     private const int RestOrder = 6;          // above the HUD (0) and EXP gauge (5); below item notices (20) and the inventory (50)
-    private const int StagedOrder = 32100;    // over cutscene video (32000), letterbox bars and dialogue (32050); under fades
+    private const int StagedOrder = 32100;    // over cutscene video (32000) and letterbox bars; under fades
+    private const int BehindDialogueOrder = 32040; // while a line is shown: still drawn, but under the dialogue box (32050)
     private RectTransform hitArea;
     private Image gear;
     private readonly TMP_Text[] slotLabels = new TMP_Text[3];
     private float nextLabelSearch;
-    private RectTransform inventoryIcon;
+    private readonly System.Collections.Generic.HashSet<int> shiftedIcons = new();
     private float nextIconSearch;
+    // Cutscenes: the gear and the HUD inventory icon fade out together and fade back in together (never pop).
+    public const float CutsceneFadeSeconds = .45f;
+    private CanvasGroup gearGroup;
+    private readonly System.Collections.Generic.List<CanvasGroup> iconGroups = new();
+    private float cutsceneFade = 1f; // 1 = shown, 0 = hidden for a cutscene
+    private float appliedIconAlpha = -1f;
+    /// <summary>The gear / bag icon visibility through cutscenes (0..1, eased).</summary>
+    public static float HudCutsceneAlpha => instance != null ? Mathf.SmoothStep(0f, 1f, instance.cutsceneFade) : 1f;
+    /// <summary>A cutscene is on screen: the opening video or 볼트's letterboxed entrance.</summary>
+    public static bool InCutscene => CutsceneVideoSequence.IsAnyVisible || ForestVoltEncounter.Cinematic;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics()
@@ -70,6 +80,7 @@ public sealed class GameSettingsHudButton : MonoBehaviour
         canvas = root.GetComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = RestOrder;
+        gearGroup = root.AddComponent<CanvasGroup>();
         var scaler = root.GetComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920, 1080); // same as InGame_Canvas, so both icons line up
@@ -80,8 +91,8 @@ public sealed class GameSettingsHudButton : MonoBehaviour
         area.transform.SetParent(root.transform, false);
         hitArea = (RectTransform)area.transform;
         // Bottom-right corner, at the right edge the prefab's inventory icon used (70x75, pivot 1,0 at -40,80); the
-        // icon is moved in just left of the gear (MoveInventoryIcon). The gear sits lower than the icon, a little
-        // above the bottom of the screen: its lower edge (40) lines up with the skill slots on the left.
+        // icon is moved in just left of the gear (MoveInventoryIcon). Both sit a little above the bottom of the
+        // screen: their lower edges (40) line up with the skill slots on the left.
         hitArea.anchorMin = hitArea.anchorMax = new Vector2(1, 0);
         hitArea.pivot = new Vector2(1, .5f);
         hitArea.anchoredPosition = new Vector2(-40, 68f);
@@ -124,12 +135,20 @@ public sealed class GameSettingsHudButton : MonoBehaviour
 
     private void Update()
     {
-        // Also shown during cutscenes and dialogue (drawn above them); it is only pressable when the pause menu could open.
-        bool show = GamePauseMenu.InGameplay && !SceneFadeTransition.IsRunning
+        // Shown during dialogue (drawn under the dialogue box, not hidden) but not in cutscenes (the opening video, 볼트's letterboxed entrance);
+        // it is only pressable when the pause menu could open. Stays up through portal travel and scene fades, like the
+        // HUD's inventory icon: the fade is drawn above it.
+        // Cutscenes fade the gear and the bag icon out together and back in together, never popping.
+        bool cutscene = InCutscene;
+        cutsceneFade = Mathf.MoveTowards(cutsceneFade, cutscene ? 0f : 1f, Time.unscaledDeltaTime / CutsceneFadeSeconds);
+        float alpha = HudCutsceneAlpha;
+        bool show = GamePauseMenu.InGameplay && alpha > 0f
             && !BedRoomScene.IsActive && !TreatmentRoomScene.IsActive && !ScareCrowTrainingScene.IsActive;
         if (root.activeSelf != show) root.SetActive(show);
+        if (!Mathf.Approximately(gearGroup.alpha, alpha)) gearGroup.alpha = alpha;
+        FadeInventoryIcons(alpha);
         bool staged = CutsceneVideoSequence.IsAnyVisible || DialoguePresentation.IsActive || ForestVoltEncounter.Running;
-        int order = staged ? StagedOrder : RestOrder;
+        int order = DialoguePresentation.IsActive ? BehindDialogueOrder : staged ? StagedOrder : RestOrder;
         if (canvas.sortingOrder != order) canvas.sortingOrder = order;
         MoveInventoryIcon();
         SyncSlotLabels();
@@ -138,9 +157,10 @@ public sealed class GameSettingsHudButton : MonoBehaviour
         var mouse = Mouse.current;
         bool hover = Application.isFocused && mouse != null
             && RectTransformUtility.RectangleContainsScreenPoint(hitArea, mouse.position.ReadValue(), null);
-        bool usable = GamePauseMenu.CanOpenNow;
-        // Shown at full colour while the start guide points at it, though it cannot be pressed then.
-        gear.color = !usable && !GameStartGuide.IsShowing ? BlockedColor : hover && usable ? HoverColor : RestColor;
+        bool usable = GamePauseMenu.CanOpenNow && !cutscene && alpha >= 1f;
+        // Never dimmed while it cannot be pressed (portal walk-out, story locks): the dip in and out read as the icon
+        // flickering. Only the hover highlight tells that a click will work.
+        gear.color = hover && usable ? HoverColor : RestColor;
         gear.rectTransform.localScale = Vector3.one * (usable && hover ? 1.1f : 1f);
         if (!hover || !usable || !mouse.leftButton.wasPressedThisFrame) return;
         PlayerInputReader.SuppressPointerForCurrentFrame();
@@ -150,19 +170,53 @@ public sealed class GameSettingsHudButton : MonoBehaviour
 
     /// <summary>Shifts the HUD inventory icon (InGame_Canvas/Inventory_Icon, prefab: bottom-right corner, pivot 1,0 at
     /// -40,80) left so the gear can take the corner: gear width 56 plus a 32 gap. Height and anchors stay as in the
-    /// prefab. Done at runtime so the prefab is not edited; its "I" caption moves with it. Each HUD instance once.</summary>
+    /// prefab. Done at runtime so the prefab is not edited; its "I" caption moves with it. Every HUD instance, once:
+    /// a continued game's player rig brings its own InGame_Canvas and the field scene has one too (named "InGame_Canvas"
+    /// or "//InGame_Canvas"); shifting only one of them split the two exactly overlapping icons apart.</summary>
     private void MoveInventoryIcon()
     {
-        if (inventoryIcon != null || Time.unscaledTime < nextIconSearch) return;
-        nextIconSearch = Time.unscaledTime + .1f;
-        var hud = GameObject.Find("InGame_Canvas");
-        // transform.Find also reaches the icon while it is hidden (before the inventory is unlocked).
-        var found = hud != null ? hud.transform.Find("Inventory_Icon") : null;
-        if (found == null || !(found is RectTransform rect)) return;
+        if (Time.unscaledTime < nextIconSearch) return;
+        nextIconSearch = Time.unscaledTime + .25f;
+        foreach (var hud in FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (!hud.isRootCanvas || hud.name.TrimStart('/') != InGameHudLookup.Name || !shiftedIcons.Add(hud.GetInstanceID())) continue;
+            // transform.Find also reaches the icon while it is hidden (before the inventory is unlocked).
+            if (hud.transform.Find("Inventory_Icon") is RectTransform rect)
+            {
+                ShiftIcon(rect);
+                var group = rect.GetComponent<CanvasGroup>();
+                if (group == null) group = rect.gameObject.AddComponent<CanvasGroup>();
+                iconGroups.Add(group);
+                appliedIconAlpha = -1f; // a new icon: apply the current alpha to it now
+            }
+        }
+    }
+
+    // The bag icon follows the gear through cutscenes. Its own show/hide (inventory not yet unlocked, the opening
+    // video switching the HUD off) is untouched: only the alpha is set, and clicks are refused while it is fading.
+    private void FadeInventoryIcons(float alpha)
+    {
+        if (Mathf.Approximately(appliedIconAlpha, alpha)) return;
+        appliedIconAlpha = alpha;
+        for (int i = iconGroups.Count - 1; i >= 0; i--)
+        {
+            var group = iconGroups[i];
+            if (group == null) { iconGroups.RemoveAt(i); continue; }
+            group.alpha = alpha;
+            group.interactable = group.blocksRaycasts = alpha >= 1f;
+        }
+    }
+
+    private static void ShiftIcon(RectTransform rect)
+    {
         rect.anchorMin = rect.anchorMax = new Vector2(1, 0);
         rect.pivot = new Vector2(1, 0);
-        rect.anchoredPosition = new Vector2(-128, 80); // gear spans -96..-40 from the right edge; 32 between the two
-        inventoryIcon = rect;
+        rect.anchoredPosition = new Vector2(-128, 48); // gear spans -96..-40 from the right edge; 32 between the two.
+        // Lowered with the gear (prefab: 80) and shrunk to the gear's size (70x75 -> about 52x56). It stands 8 above
+        // the gear's lower edge (40) and its "I" caption is pulled 4 closer, so the caption clears the EXP gauge at
+        // the bottom of the screen; at full size and 40 the caption was cut off.
+        rect.localScale = new Vector3(.75f, .75f, 1f);
+        if (rect.Find("Icon_Text") is RectTransform caption) caption.anchoredPosition = new Vector2(0, -66); // prefab: -70
     }
 
     /// <summary>HUD quick-slot captions (prefab text "1" "2" "3") follow the assigned keys. Nothing is written while
