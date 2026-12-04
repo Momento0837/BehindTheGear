@@ -20,6 +20,7 @@ public sealed class ManualSaveMenu : MonoBehaviour
     private SaveConfirmButtonStyle confirmStyle, cancelStyle;
     private TMP_Text status, question, guidance;
     private Button newGameButton, continueButton, deleteButton, confirmButton, cancelButton;
+    private CloudAccountPanel cloudPanel;
     private GameObject selectionBeforeConfirmation;
     private Action confirmed;
     private bool visible = true;
@@ -49,7 +50,7 @@ public sealed class ManualSaveMenu : MonoBehaviour
         newGameButton = Button(panel.transform, "새 게임", 350, NewGame, true);
         deleteButton = Button(panel.transform, "삭제", 542, Delete, true, true);
         deleteButton.GetComponentInChildren<TMP_Text>().text = "저장 삭제";
-        guidance = Label(panel.transform, "", 670, 22);
+        guidance = Label(panel.transform, "", 718, 22); // Space below the account button; retain the authored slot positions.
         confirmation = new GameObject("Confirmation", typeof(RectTransform), typeof(Image)); confirmation.transform.SetParent(panel.transform, false);
         rect = (RectTransform)confirmation.transform; rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one; rect.offsetMin = rect.offsetMax = Vector2.zero;
         // Dim (not hide) the slot menu so the dialog reads as a notice laid over it.
@@ -61,6 +62,8 @@ public sealed class ManualSaveMenu : MonoBehaviour
         question.color = new Color(.90f, .84f, .74f);
         confirmButton = ConfirmationButton(dialog, "확인", -140, Confirm, true, out confirmStyle);
         cancelButton = ConfirmationButton(dialog, "취소", 140, Cancel, false, out cancelStyle);
+        cloudPanel = gameObject.AddComponent<CloudAccountPanel>();
+        cloudPanel.Build(this, panel.transform, buttonPlateSprite, buttonGear != null ? buttonGear.Icon : null);
         confirmation.SetActive(false); Refresh();
         panel.SetActive(visible);
         if (visible) SelectPreferredButton();
@@ -114,7 +117,7 @@ public sealed class ManualSaveMenu : MonoBehaviour
     }
     public void Continue()
     {
-        if (departing || SceneFadeTransition.IsRunning) return;
+        if (departing || SceneFadeTransition.IsRunning || CloudBusy()) return;
         try
         {
             var save = ManualSaveStore.ReadSlot();
@@ -126,13 +129,13 @@ public sealed class ManualSaveMenu : MonoBehaviour
     }
     public void NewGame()
     {
-        if (departing || SceneFadeTransition.IsRunning) return;
+        if (departing || SceneFadeTransition.IsRunning || CloudBusy()) return;
         if (ManualSaveStore.Exists) Ask("새 게임을 시작할까요?\n침대에서 처음 저장하면 기존 진행 기록을 덮어씁니다.", Begin, "시작하기");
         else Begin();
     }
     private void Begin()
     {
-        if (departing) return;
+        if (departing || CloudBusy()) return;
         StartCoroutine(Depart(() =>
         {
             SaveGameSession.BeginNewGame();
@@ -162,18 +165,47 @@ public sealed class ManualSaveMenu : MonoBehaviour
         startup?.ResumeMenuMusic();
         SelectPreferredButton();
     }
-    public void Delete() => Ask("저장 데이터를 삭제할까요?\n삭제한 진행 상황은 복구할 수 없습니다.", () =>
+    public void Delete()
     {
-        try { ManualSaveStore.DeleteSlot(); Refresh(); }
-        catch (Exception error) { status.text = "삭제 실패: " + error.Message; }
-    }, "삭제", true);
+        if (departing || SceneFadeTransition.IsRunning || CloudBusy()) return;
+        bool includeCloud = CloudAccountService.SignedIn && CloudSaveSync.ProductionSlotActive;
+        string accountId = includeCloud ? CloudAccountService.UserId : null;
+        Ask(includeCloud ? "이 PC와 계정에 보관된 저장 데이터를 모두 삭제할까요?\n삭제한 진행 상황은 복구할 수 없습니다."
+            : "저장 데이터를 삭제할까요?\n삭제한 진행 상황은 복구할 수 없습니다.", () =>
+        {
+            if (CloudBusy()) return;
+            // The confirmation applies only to the account shown when the player opened it.
+            if (includeCloud && (!CloudAccountService.SignedIn || accountId != CloudAccountService.UserId))
+            {
+                if (status != null) status.text = "연결된 계정이 변경되었습니다. 삭제를 다시 선택해 주세요.";
+                return;
+            }
+            try { ManualSaveStore.DeleteSlot(); Refresh(); }
+            catch (Exception error) { if (status != null) status.text = "삭제 실패: " + error.Message; return; }
+            if (includeCloud) CloudSaveSync.DeleteCloudSave((ok, message) =>
+            {
+                if (this == null) return;
+                Refresh();
+                if (!ok && status != null) status.text = "이 PC 저장은 삭제했지만 계정 저장 삭제에 실패했습니다: " + message;
+            });
+        }, "삭제", true);
+    }
+    private bool CloudBusy()
+    {
+        // Validation slots never connect to accounts or production saves.
+        if (!CloudSaveSync.ProductionSlotActive || !CloudSaveSync.Busy && !CloudAccountService.Busy) return false;
+        if (status != null) status.text = "계정과 동기화하는 중입니다. 잠시 후 다시 시도하세요.";
+        return true;
+    }
     private void Ask(string text, Action action, string confirmText = "확인", bool destructive = false)
     {
         if (departing) return;
         selectionBeforeConfirmation = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
         var tone = destructive ? SaveConfirmGraphic.Tone.Danger : SaveConfirmGraphic.Tone.Caution;
         confirmationPanel?.SetTone(tone); confirmStyle?.SetTone(tone); cancelStyle?.SetTone(tone);
-        confirmed = action; question.text = text; confirmation.SetActive(true);
+        confirmed = action; question.text = text;
+        confirmation.transform.SetAsLastSibling(); // Prevent clicks on the account UI behind a confirmation.
+        confirmation.SetActive(true);
         confirmationPanel?.PlayIntro();
         confirmButton.GetComponentInChildren<TMP_Text>().text = confirmText;
         SelectButton(cancelButton);
@@ -202,9 +234,12 @@ public sealed class ManualSaveMenu : MonoBehaviour
     private void ConfigureNavigation(bool exists)
     {
         if (newGameButton == null || continueButton == null || deleteButton == null) return;
-        NavigationFor(newGameButton, exists ? deleteButton : newGameButton, exists ? continueButton : newGameButton);
+        var account = cloudPanel != null ? cloudPanel.CornerButton : null;
+        var last = exists ? deleteButton : newGameButton;
+        NavigationFor(newGameButton, account ?? last, exists ? continueButton : account ?? newGameButton);
         NavigationFor(continueButton, newGameButton, deleteButton);
-        NavigationFor(deleteButton, continueButton, newGameButton);
+        NavigationFor(deleteButton, continueButton, account ?? newGameButton);
+        if (account != null) NavigationFor(account, last, newGameButton);
         NavigationFor(confirmButton, cancelButton, cancelButton);
         NavigationFor(cancelButton, confirmButton, confirmButton);
     }

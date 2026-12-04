@@ -13,12 +13,31 @@ public sealed class SaveSlotButtonStyle : MonoBehaviour, IPointerEnterHandler, I
     private SaveSlotPlateGraphic plate;
     private Image grain;
     private Image gear;
-    private bool hovered, selected, pointerDown, destructive;
+    private bool hovered, selected, pointerDown, destructive, account, attention;
     private int previousState = -1;
     private bool previousPrimary;
     private float submitUntil;
     public bool IsPrimary { get; private set; }
     public string VisualState { get; private set; }
+
+    /// <summary>Account-only palette and cloud icon; ordinary slot buttons retain their existing layout.</summary>
+    public void ConfigureAccount(TMP_Text text, Sprite icon)
+    {
+        account = true;
+        Configure(text, null, icon, false);
+        if (gear != null)
+        {
+            gear.gameObject.name = "Account Icon";
+            gear.rectTransform.sizeDelta = new Vector2(36, 22);
+        }
+        Apply(true);
+    }
+
+    public void SetAttention(bool value)
+    {
+        if (attention == value) return;
+        attention = value; Apply(true);
+    }
 
     public void Configure(TMP_Text text, Sprite existingButtonSprite, Sprite existingGearSprite, bool isDestructive)
     {
@@ -57,7 +76,7 @@ public sealed class SaveSlotButtonStyle : MonoBehaviour, IPointerEnterHandler, I
         Apply(true);
     }
 
-    public void SetPrimary(bool value) { IsPrimary = value && !destructive; Apply(true); }
+    public void SetPrimary(bool value) { IsPrimary = value && !destructive && !account; Apply(true); }
     private void LateUpdate() => Apply(false);
 
     private void Apply(bool force)
@@ -77,12 +96,21 @@ public sealed class SaveSlotButtonStyle : MonoBehaviour, IPointerEnterHandler, I
         Color edge = destructive ? new Color(.43f, .285f, .23f) : new Color(.49f, .385f, .27f);
         Color pin = new(.52f, .40f, .27f);
         label.color = new Color(.87f, .80f, .68f);
+        if (account)
+        {
+            top = attention ? new Color(.30f, .21f, .10f) : new Color(.15f, .29f, .27f);
+            bottom = attention ? new Color(.17f, .11f, .06f) : new Color(.08f, .16f, .15f);
+            rim = attention ? new Color(.72f, .52f, .24f) : new Color(.30f, .56f, .49f);
+            edge = attention ? new Color(.86f, .66f, .34f) : new Color(.45f, .74f, .65f);
+            label.color = attention ? new Color(1f, .87f, .64f) : new Color(.80f, .94f, .88f);
+        }
         if (IsPrimary) { top *= 1.18f; label.color = new Color(.97f, .88f, .69f); }
         if (focus)
         {
-            rim = destructive ? new Color(.62f, .38f, .29f) : new Color(.91f, .72f, .43f);
+            rim = account ? (attention ? new Color(1f, .78f, .45f) : new Color(.62f, .95f, .82f))
+                : destructive ? new Color(.62f, .38f, .29f) : new Color(.91f, .72f, .43f);
             top *= 1.28f; bottom *= 1.15f; edge = rim;
-            label.color = destructive ? new Color(.94f, .78f, .68f) : new Color(1, .94f, .79f);
+            label.color = account ? new Color(.94f, 1f, .97f) : destructive ? new Color(.94f, .78f, .68f) : new Color(1, .94f, .79f);
         }
         if (down) { (top, bottom) = (bottom * .75f, top * .85f); rim *= .85f; }
         if (!enabled)
@@ -98,6 +126,8 @@ public sealed class SaveSlotButtonStyle : MonoBehaviour, IPointerEnterHandler, I
         {
             gear.color = !enabled ? new Color(.42f, .39f, .34f) : destructive ? new Color(.55f, .36f, .29f)
                 : focus || IsPrimary ? new Color(1f, .86f, .61f) : new Color(.62f, .51f, .37f);
+            if (account && enabled) gear.color = attention ? new Color(1f, .78f, .42f)
+                : focus ? new Color(.86f, 1f, .94f) : new Color(.62f, .90f, .80f);
             gear.rectTransform.anchoredPosition = new Vector2(30, down ? -2 : 2);
         }
         label.rectTransform.offsetMin = new Vector2(36, down ? 0 : 4);

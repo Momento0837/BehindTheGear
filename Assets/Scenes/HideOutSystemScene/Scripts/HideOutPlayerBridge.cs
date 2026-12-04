@@ -256,7 +256,9 @@ namespace BehindTheGear.HideOut
                 // Failed writes leave the live tutorial pending, so its save highlight remains available.
                 State.baseFirstPotionReceived = snapshot.baseFirstPotionReceived;
                 State.baseBedTutorialComplete = snapshot.baseBedTutorialComplete;
-                SetMessage("저장 완료"); return true;
+                SetMessage("저장 완료");
+                CloudSaveSync.UploadAfterBedSave(this); // Only the successful, complete bed snapshot is uploaded.
+                return true;
             }
             catch (Exception e) { SetMessage("저장 실패 · 직전 저장을 유지합니다: " + e.Message); return false; }
             finally { busy = false; }
