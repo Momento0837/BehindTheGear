@@ -143,6 +143,22 @@
         "description": "최대 HP의 30% 회복. 사용 후 90초 동안 이동속도 80%. 효과 중 재사용 불가."
       },
       "rarity": "Normal"
+    },
+    {
+      "id": "wildcat_fur",
+      "display": {
+        "name": "살쾡이 털뭉치",
+        "description": "살쾡이에게서 뜯겨 나온 털뭉치입니다. 푹신해서 속을 채우는 데 쓰입니다."
+      },
+      "rarity": "Normal"
+    },
+    {
+      "id": "wildcat_hide",
+      "display": {
+        "name": "살쾡이 가죽",
+        "description": "살쾡이의 질긴 가죽입니다. 덧대거나 감싸는 데 쓰입니다."
+      },
+      "rarity": "Normal"
     }
   ]
 }

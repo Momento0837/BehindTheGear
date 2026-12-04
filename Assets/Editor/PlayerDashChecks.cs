@@ -308,7 +308,7 @@ public static class PlayerDashChecks
         Keys(); yield return new WaitForSeconds(.04f); Set(movement, "dashReadyAt", 0f);
         Keys(Key.LeftShift); yield return new WaitUntil(() => movement.IsDashing);
         int hp = health.CurrentHealth; health.TakeDamage(15);
-        Check(health.CurrentHealth == hp - 4, "Dash adds no invulnerability and preserves existing damage/defense rules.");
+        Check(health.CurrentHealth == hp - 4 * PlayerHealth.HealthScale, "Dash adds no invulnerability and preserves existing damage/defense rules.");
         health.TakeDamage(1000); // Clear normal damage invulnerability before testing death.
         Set(health, "invincibilityEndTime", 0f); health.TakeDamage(1000);
         Check(health.IsDead && !movement.IsDashing && !movement.TryStartDash(), "Death cancels the dash and prevents further dashes.");

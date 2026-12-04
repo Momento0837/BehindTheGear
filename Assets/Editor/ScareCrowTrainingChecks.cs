@@ -195,7 +195,7 @@ public static class ScareCrowTrainingChecks
         view.SuspendPlayer(); // Repeated suspension must preserve the original visible/physics state.
         Check(player.EquippedWeapon == null && player.State.coins == 0, "entry does not grant equipment or test resources");
         player.Change(s => { s.equipment[0] = view.settings.testWeaponId; s.coins = 500; s.actionPoints = 100;
-            HideOutModel.Add(s.inventory, "hideout_scrap", 50, view.settings); s.mana = 67; return "isolated fixture"; });
+            HideOutModel.Add(s.inventory, "hideout_scrap", 50, view.settings); HideOutModel.Add(s.inventory, "wildcat_hide", 50, view.settings); s.mana = 67; return "isolated fixture"; });
         yield return null;
         player.UpgradeDummy(); yield return null;
         player.Health.TakeDamage(12); yield return null;

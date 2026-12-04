@@ -37,6 +37,7 @@ public sealed class GameStartGuide : MonoBehaviour
     private const float SkipDelay = 1f, SkipFadeSeconds = 1.2f, SkipRestAlpha = .6f;
     private static readonly Vector2 ArrowSize = new(65f, 65f);    // over the monster: 13 x 13 pixel shape, 5x
     private static readonly Vector2 HudArrowSize = new(26f, 26f); // beside a HUD bar: 2x, fits the 35-high bars
+    private static readonly Vector2 ButtonArrowSize = new(39f, 39f); // over an inventory button (AP guide): 3x
 
     private sealed class Step
     {
@@ -44,7 +45,23 @@ public sealed class GameStartGuide : MonoBehaviour
         public string[] Targets = Array.Empty<string>();
         public bool Monster; // highlight the picked monster (world object) instead of HUD targets
         public bool Arrows;  // also point a small arrow at the right end of each target (HP / MP bars)
+        // Stat point guide (inside the inventory window): the lit area is these rects, a small arrow points down at
+        // Point, and the card keeps one place.
+        public Func<RectTransform[]> Rects;
+        public Func<RectTransform> Point;
+        public bool Fixed;
+        public float Grow;       // extra margin around Rects, left and right (the stat rows' marks sit outside them)
+        public bool PointSide;   // the arrow comes in from the left of the lit area at Point's height (rows are too
+                                 // close together for an arrow from above: it would cover the row above)
+        // A page the player finishes by clicking Press themselves (the real inventory button): until Done() is true a
+        // click elsewhere, Space or Enter does not turn the page and the footer shows Prompt instead.
+        public Button Press;
+        public Func<bool> Done;
+        public string Prompt;
     }
+
+    /// <summary>Sorting order of the guide's canvas; something meant to show above its dimmer uses a higher one.</summary>
+    public const int CanvasOrder = 31000;
 
     // Monster the last Forest page points at; null when none is on screen (the page then shows text only).
     private MonsterFollowController target;
@@ -55,7 +72,7 @@ public sealed class GameStartGuide : MonoBehaviour
     private Sprite arrowSprite;
     private Texture2D arrowTexture;
     private CanvasGroup rootGroup;
-    private bool showing, pointing;
+    private bool showing, pointing, sidePointing;
     private string lastFooter = "클릭하여 시작 ▶";
     private Vector2 laidOutSize; // canvas size the current page was laid out for
     private int builtFrame;
@@ -78,12 +95,23 @@ public sealed class GameStartGuide : MonoBehaviour
     private PlayerInputReader reader;
     private readonly Vector3[] corners = new Vector3[4];
 
+    private bool monsterPointing, blockPointer;
+    private float fixedCardHeight;
+    private Func<bool> stayWhile;      // the AP guide ends by itself when its inventory window closes
+    private Transform pressTarget;      // the Press button of the current page while it waits (SetPressTarget)
+    private Vector3 pressScale;
+    private bool pressHover;
+    private static bool statPointsShown; // once per session
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetStatics() { IsShowing = false; advanceRequested = false; }
+    private static void ResetStatics() { IsShowing = false; advanceRequested = false; statPointsShown = false; }
 
     // Turns one page without input, like ConversationDialogue.RequestAdvance; used by the editor sequence checks.
     private static bool advanceRequested;
     public static void RequestAdvance() { if (IsShowing) advanceRequested = true; }
+
+    /// <summary>Development scene shortcuts: a jump to a story checkpoint with AP shows the AP guide again.</summary>
+    public static void ResetStatPointsGuide() => statPointsShown = false;
 
     /// <summary>Runs the guide on <paramref name="host"/> and returns when the player has clicked through or skipped it.</summary>
     /// <param name="monsters">Encounter monsters; the nearest one on screen is lit up on the last page. The caller
@@ -107,6 +135,74 @@ public sealed class GameStartGuide : MonoBehaviour
         if (guide != null) Destroy(guide);
     }
 
+    /// <summary>The AP guide is due: AP to spend, none spent yet (every stat still at 0), not shown this session, and
+    /// no other guide open. Once the player has put a point anywhere it never comes back.</summary>
+    public static bool ShouldShowStatPoints(PlayerStats stats)
+    {
+        if (statPointsShown || IsShowing || stats == null || stats.AvailablePoints <= 0) return false;
+        foreach (PersonalStatType type in Enum.GetValues(typeof(PersonalStatType)))
+            if (stats.GetBaseValue(type) > 0) return false;
+        return true;
+    }
+
+    /// <summary>
+    /// AP 안내, shown over the open inventory the first time it is opened with AP to spend (InventoryUI), 4 pages:
+    /// what AP is (the shard cell), "+" (the player clicks 공격's + themselves), "-" (the player clicks 공격's - and
+    /// gets the point back), and that the rest is up to the player. Only the AP cell or the stat list is lit, an arrow
+    /// points at the button, and the card keeps one place so 건너뛰기 ESC never moves. Skipping between the two
+    /// clicks hands the point back. Clicks never reach the inventory underneath; the guide presses the button itself
+    /// when the click lands on it.
+    /// </summary>
+    public static IEnumerator PlayStatPoints(GameObject host, PlayerMovement2D player, InventoryUI inventory, PlayerStats stats)
+    {
+        if (!ShouldShowStatPoints(stats) || inventory == null) yield break;
+        statPointsShown = true;
+        while (inventory != null && inventory.IsOpening) yield return null; // let the window finish opening
+        yield return new WaitForSecondsRealtime(.15f);
+        // Closed again meanwhile (its closing animation counts as IsOpening): no guide over a window that is going away.
+        if (inventory == null || !inventory.IsOpen || inventory.IsOpening || IsShowing) { statPointsShown = false; yield break; }
+        var vitals = UnityEngine.Object.FindFirstObjectByType<InventoryVitalsRow>();
+        if (vitals == null || !vitals.TryGetPointsCell(out var apIcon, out var apValue)
+            || !inventory.TryGetStatButtons(PersonalStatType.Attack, out var plus, out var minus)) yield break;
+        // The lit area for the stat pages: every row's own parts (name, +, -, value), nothing around the list.
+        var statParts = new List<RectTransform>();
+        if (plus.transform.parent != null && plus.transform.parent.parent is RectTransform list)
+            foreach (Transform statRow in list)
+                if (statRow.gameObject.activeInHierarchy)
+                    foreach (Transform part in statRow) if (part is RectTransform partRect) statParts.Add(partRect);
+        // Each row's "?" sits beside it on the inventory canvas, not inside the row.
+        foreach (var image in UnityEngine.Object.FindObjectsByType<Image>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+            if (image.name == "Question_Interraction" && image.canvas != null && image.canvas.rootCanvas == plus.GetComponentInParent<Canvas>().rootCanvas)
+                statParts.Add(image.rectTransform);
+        var statArea = statParts.Count > 0 ? statParts.ToArray() : new[] { (RectTransform)plus.transform.parent };
+        bool raised = false, returned = false;
+
+        var guide = host.AddComponent<GameStartGuide>();
+        guide.blockPointer = true;
+        guide.stayWhile = () => inventory != null && inventory.IsOpen && !inventory.IsOpening;
+        guide.lastFooter = "클릭하여 닫기 ▶";
+        guide.steps.Add(new Step { Title = "AP", Fixed = true,
+            Body = "레벨이 오를 때마다 <b>AP</b> 를 1개 얻습니다.\nAP 1개로 스탯 하나를 1단계 강화할 수 있습니다.\n남은 AP는 이 보라색 파편 옆에 표시됩니다.",
+            Rects = () => new[] { apIcon, apValue }, Point = () => apIcon });
+        guide.steps.Add(new Step { Title = "스탯 강화", Fixed = true,
+            Body = "스탯 옆의 <b>+</b> 를 누르면 AP 1개를 써서 그 스탯이 오릅니다.\n화살표가 가리키는 공격의 <b>+</b> 를 직접 눌러 보세요.",
+            Rects = () => statArea, Grow = 16f, Point = () => (RectTransform)plus.transform, PointSide = true,
+            Press = plus, Prompt = "<b>+</b> 를 눌러 보세요",
+            Done = () => raised || (raised = stats.GetBaseValue(PersonalStatType.Attack) > 0) });
+        guide.steps.Add(new Step { Title = "강화 취소", Fixed = true,
+            Body = "<b>-</b> 를 누르면 올린 스탯을 되돌리고 AP를 돌려받습니다.\n이번에는 공격의 <b>-</b> 를 눌러 방금 올린 공격을 되돌려 보세요.",
+            Rects = () => statArea, Grow = 16f, Point = () => (RectTransform)minus.transform, PointSide = true,
+            Press = minus, Prompt = "<b>-</b> 를 눌러 보세요",
+            Done = () => returned || (returned = raised && stats.GetBaseValue(PersonalStatType.Attack) == 0) });
+        guide.steps.Add(new Step { Title = "남은 AP", Fixed = true,
+            Body = "연습은 끝났습니다.\n남은 AP는 원하는 스탯에 자유롭게 쓰세요.\n잘못 올렸어도 <b>-</b> 로 언제든 되돌릴 수 있습니다.",
+            Rects = () => statArea, Grow = 16f });
+        yield return guide.Run(player);
+        // Skipped between the + and the - page: the practice point spent on 공격 goes back.
+        if (raised && !returned && minus != null && stats != null && stats.GetBaseValue(PersonalStatType.Attack) > 0) minus.onClick.Invoke();
+        if (guide != null) Destroy(guide);
+    }
+
     private IEnumerator Run(PlayerMovement2D player)
     {
         IsShowing = showing = true;
@@ -126,6 +222,7 @@ public sealed class GameStartGuide : MonoBehaviour
 
         while (index < steps.Count && root != null) // root is gone if the guide component was removed from outside
         {
+            if (stayWhile != null && !stayWhile()) break;
             Suppress();
             // The CanvasScaler only applies its scale on the frame after the canvas is created (and again when the
             // window is resized). A page laid out before that is measured in the wrong units and ends up cut off
@@ -155,11 +252,32 @@ public sealed class GameStartGuide : MonoBehaviour
             bool next = ready && ((click && !overBack)
                 || (keyboard != null && (keyboard.spaceKey.wasPressedThisFrame || keyboard.enterKey.wasPressedThisFrame
                     || keyboard.numpadEnterKey.wasPressedThisFrame)));
+            // A page that waits for the player's own click on the real button: only that click counts (the guide
+            // presses the button for it, since the blocker keeps the pointer off the inventory); the page then
+            // stays so the flourish can be watched, and turns on the next click as usual.
+            var current = steps[index];
+            bool waiting = current.Press != null && current.Done != null && !current.Done();
+            bool overPress = waiting && mouse != null && current.Press.isActiveAndEnabled
+                && RectTransformUtility.RectangleContainsScreenPoint((RectTransform)current.Press.transform, mouse.position.ReadValue(), null);
+            SetPressTarget(waiting ? current.Press.transform : null, overPress);
+            if (waiting)
+            {
+                next = false;
+                if (ready && ((click && overPress) || advanceRequested))
+                {
+                    advanceRequested = false;
+                    current.Press.onClick.Invoke();
+                    stepStarted = Time.unscaledTime; // the click that pressed it must not also turn the page
+                }
+                SetFooter(current.Done() ? FooterFor(index) : current.Prompt);
+            }
+            else SetFooter(FooterFor(index));
             if (advanceRequested && ready) { advanceRequested = false; next = true; }
             bool back = ready && index > 0 && ((click && overBack)
                 || (keyboard != null && keyboard.backspaceKey.wasPressedThisFrame));
             if (next || back)
             {
+                SetPressTarget(null, false);
                 GameSoundService.PlayMenuButton();
                 index += next ? 1 : -1;
                 if (index < steps.Count && !TryShow(index)) break;
@@ -202,8 +320,32 @@ public sealed class GameStartGuide : MonoBehaviour
         PlayerInputReader.SuppressPointerForCurrentFrame();
     }
 
+    private string FooterFor(int stepIndex) => stepIndex == steps.Count - 1 ? lastFooter : "클릭하여 계속 ▶";
+
+    private void SetFooter(string text)
+    {
+        if (footer != null && footer.text != text) footer.text = text;
+    }
+
+    /// <summary>The button the page waits for (null: none). It breathes in size, and grows under the pointer with the
+    /// hover tick (its own hover tint never shows under the blocker); its scale is put back when the page moves on.</summary>
+    private void SetPressTarget(Transform button, bool pointerOver)
+    {
+        if (pressTarget != button)
+        {
+            if (pressTarget != null) pressTarget.localScale = pressScale;
+            pressTarget = button;
+            if (pressTarget != null) pressScale = pressTarget.localScale;
+            pressHover = false;
+        }
+        if (pressTarget == null) return;
+        if (pointerOver && !pressHover) DarkSoundCues.PlaySlotHover();
+        pressHover = pointerOver;
+    }
+
     private void End()
     {
+        SetPressTarget(null, false);
         if (showing) { showing = false; IsShowing = false; }
         pauseLease?.Dispose(); pauseLease = null;
         heldLock?.Release(); heldLock = null;
@@ -284,6 +426,16 @@ public sealed class GameStartGuide : MonoBehaviour
     private void Build()
     {
         root = MakeCanvas("Game Start Guide");
+        if (blockPointer)
+        {
+            // Over an open window (the inventory): an invisible full-screen catcher so page clicks never press, drag
+            // or hover anything underneath. The guide reads the mouse itself, as on every page.
+            root.gameObject.AddComponent<GraphicRaycaster>();
+            var blocker = MakeImage("Pointer Blocker", root);
+            blocker.color = Color.clear; blocker.raycastTarget = true;
+            Stretch(blocker.rectTransform, 0, 0, 0, 0);
+            rootGroup.blocksRaycasts = true;
+        }
 
         for (int i = 0; i < dims.Length; i++) { dims[i] = MakeImage("Dim " + i, root); dims[i].color = Dim; }
         for (int i = 0; i < frame.Length; i++) { frame[i] = MakeImage("Frame " + i, root); frame[i].color = Gold; }
@@ -328,7 +480,7 @@ public sealed class GameStartGuide : MonoBehaviour
         canvasObject.transform.SetParent(transform, false);
         var canvas = canvasObject.GetComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = 31000; // over the HUD (0~50) and item notices; under the control hints (32000) and fades
+        canvas.sortingOrder = CanvasOrder; // over the HUD (0~50) and item notices; under the control hints (32000) and fades
         var scaler = canvasObject.GetComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920, 1080); // same as InGame_Canvas
@@ -450,6 +602,14 @@ public sealed class GameStartGuide : MonoBehaviour
         float bodyHeight = body.GetPreferredValues(step.Body, textWidth, 0).y;
         // The panel draws a divider 96 above its bottom edge (its button row); the hints sit in that strip, the text above it.
         float height = Mathf.Max(clip != null ? clipRect.sizeDelta.y + 210 + BodyTop - 92 : 0, BodyTop + bodyHeight + 124);
+        if (step.Fixed)
+        {
+            // One card size for every page (the tallest), so the card and 건너뛰기 ESC under it never move.
+            if (fixedCardHeight <= 0f)
+                foreach (var page in steps)
+                    fixedCardHeight = Mathf.Max(fixedCardHeight, BodyTop + body.GetPreferredValues(page.Body, textWidth, 0).y + 124);
+            height = Mathf.Max(height, fixedCardHeight);
+        }
         card.sizeDelta = new Vector2(CardWidth, height);
         Stretch(body.rectTransform, textLeft, 50, BodyTop, 116);
         clipRect.anchoredPosition = new Vector2(34, 6 + (116 - BodyTop) * .5f); // centred in the area above the divider
@@ -472,15 +632,38 @@ public sealed class GameStartGuide : MonoBehaviour
     private void Relayout()
     {
         var step = steps[index];
-        hasHole = step.Monster ? TryMonsterRect(out hole) : TryTargetRect(step.Targets, out hole);
-        pointing = step.Monster && hasHole;
+        hasHole = step.Monster ? TryMonsterRect(out hole) : step.Rects != null ? TryRects(step.Rects(), out hole, step.Grow) : TryTargetRect(step.Targets, out hole);
+        monsterPointing = step.Monster && hasHole;
+        pointing = monsterPointing;
+        sidePointing = false;
         arrowCount = 0;
         if (pointing) arrowRects[arrowCount++] = hole;
+        else if (step.Point != null && TryRects(new[] { step.Point() }, out var button))
+        {
+            pointing = true;
+            sidePointing = step.PointSide && hasHole;
+            // From the side: just outside the lit area's left edge, level with the button.
+            arrowRects[arrowCount++] = sidePointing ? new Rect(hole.xMin, button.y, 0f, button.height) : button;
+        }
         else if (step.Arrows)
             foreach (var path in step.Targets)
                 if (arrowCount < arrows.Length && TryTargetRect(new[] { path }, out var bar)) arrowRects[arrowCount++] = bar;
         PlaceCard();
         laidOutSize = root.rect.size;
+    }
+
+    /// <summary>Union of the given rects (in this canvas's units), padded, plus `grow` more to the left and right.</summary>
+    private bool TryRects(RectTransform[] targets, out Rect rect, float grow = 0f)
+    {
+        rect = default;
+        bool any = false;
+        Vector2 min = Vector2.positiveInfinity, max = Vector2.negativeInfinity;
+        if (targets != null)
+            foreach (var target in targets)
+                if (target != null && target.gameObject.activeInHierarchy) Include(target, ref min, ref max, ref any);
+        if (!any) return false;
+        rect = Rect.MinMaxRect(min.x - Padding - 4f - grow, min.y - Padding - 4f, max.x + Padding + 4f + grow, max.y + Padding + 4f);
+        return true;
     }
 
     /// <summary>Union of the targets' rects and their visible text/graphics, in this canvas's units.</summary>
@@ -523,7 +706,8 @@ public sealed class GameStartGuide : MonoBehaviour
     private static Transform Find(string path)
     {
         int slash = path.IndexOf('/');
-        var top = GameObject.Find(slash < 0 ? path : path.Substring(0, slash));
+        string topName = slash < 0 ? path : path.Substring(0, slash);
+        var top = topName == InGameHudLookup.Name ? InGameHudLookup.Find() : GameObject.Find(topName);
         if (top == null) return null;
         return slash < 0 ? top.transform : top.transform.Find(path.Substring(slash + 1));
     }
@@ -549,7 +733,12 @@ public sealed class GameStartGuide : MonoBehaviour
         var area = root.rect;
         var size = card.sizeDelta;
         Vector2 position = new(0, 40);
-        if (hasHole)
+        if (steps[index].Fixed)
+        {
+            // Over the right half (the item grid), top-aligned at one place for every page of this guide.
+            position = new Vector2(area.xMax - size.x * .5f - 90f, area.yMax - 150f - size.y * .5f);
+        }
+        else if (hasHole)
         {
             float x = hole.center.x;
             // Above the highlight: room for the skip text under the card, plus the bobbing arrow over a monster.
@@ -588,40 +777,73 @@ public sealed class GameStartGuide : MonoBehaviour
 
         footer.alpha = Mathf.Lerp(.55f, 1f, breath);
         if (clip != null) clipImage.sprite = clip.Frame(Time.unscaledTime - clipStarted);
-        if (pointing && arrowCount > 0) arrowRects[0] = hole;
+        if (monsterPointing && arrowCount > 0) arrowRects[0] = hole; // the monster moves: follow it
         for (int i = 0; i < arrows.Length; i++)
         {
             if (arrows[i] == null) continue;
             arrows[i].enabled = i < arrowCount;
-            if (i < arrowCount) PlaceArrow(arrows[i].rectTransform, arrowRects[i], pointing);
+            if (i >= arrowCount) continue;
+            if (sidePointing) PlaceSideArrow(arrows[i].rectTransform, arrowRects[i]);
+            else PlaceArrow(arrows[i].rectTransform, arrowRects[i], pointing, monsterPointing ? ArrowSize : ButtonArrowSize);
         }
+        // The button the player has to press breathes a little (its own hover tint never shows under the blocker).
+        if (pressTarget != null)
+            pressTarget.localScale = pressScale * (pressHover ? 1.12f : 1f + .07f * breath);
+    }
+
+    /// <summary>Arrow pointing right, bobbing just left of `at` (its xMin) at its height.</summary>
+    private static void PlaceSideArrow(RectTransform arrow, Rect at)
+    {
+        float bob = Mathf.Abs(Mathf.Sin(Time.unscaledTime * 4f));
+        arrow.sizeDelta = ButtonArrowSize;
+        arrow.localRotation = Quaternion.Euler(0f, 0f, 90f); // the sprite points down; turn it to point right
+        arrow.anchoredPosition = new Vector2(at.xMin - 6f - ButtonArrowSize.x * .5f - bob * 10f, at.center.y);
     }
 
     // ---------- Monster pointer ----------
-    /// <summary>The picked monster's sprite bounds in this canvas's units.</summary>
+    /// <summary>The picked monster's drawn figure in this canvas's units: the sprite's mesh outline, not its whole
+    /// frame (animation frames carry wide empty margins for weapon swings, which lit up half the screen).</summary>
     private bool TryMonsterRect(out Rect rect)
     {
         rect = default;
         var camera = Camera.main;
         if (target == null || targetRenderer == null || camera == null || root == null) return false;
-        var bounds = targetRenderer.bounds;
+        var bounds = FigureBounds(targetRenderer);
         if (camera.WorldToViewportPoint(bounds.center).z <= 0f) return false;
         Vector2 min = Vector2.positiveInfinity, max = Vector2.negativeInfinity;
         IncludeScreen(camera.WorldToScreenPoint(bounds.min), ref min, ref max);
         IncludeScreen(camera.WorldToScreenPoint(bounds.max), ref min, ref max);
-        rect = Rect.MinMaxRect(min.x - 10, min.y - 10, max.x + 10, max.y + 10);
+        rect = Rect.MinMaxRect(min.x - 8, min.y - 8, max.x + 8, max.y + 8);
         return true;
     }
 
+    private static Bounds FigureBounds(SpriteRenderer renderer)
+    {
+        var sprite = renderer.sprite;
+        var vertices = sprite != null ? sprite.vertices : null;
+        if (vertices == null || vertices.Length < 3) return renderer.bounds;
+        var matrix = renderer.transform.localToWorldMatrix;
+        Vector3 first = Vector3.zero;
+        Bounds bounds = default;
+        for (int i = 0; i < vertices.Length; i++)
+        {
+            var local = new Vector3(renderer.flipX ? -vertices[i].x : vertices[i].x, renderer.flipY ? -vertices[i].y : vertices[i].y, 0f);
+            var world = matrix.MultiplyPoint3x4(local);
+            if (i == 0) { first = world; bounds = new Bounds(first, Vector3.zero); }
+            else bounds.Encapsulate(world);
+        }
+        return bounds;
+    }
+
     /// <summary>Bobbing arrow: pointing down from above a monster, or pointing left at the right end of a HUD bar.</summary>
-    private static void PlaceArrow(RectTransform arrow, Rect at, bool fromAbove)
+    private static void PlaceArrow(RectTransform arrow, Rect at, bool fromAbove, Vector2 size)
     {
         float bob = Mathf.Abs(Mathf.Sin(Time.unscaledTime * 4f));
         if (fromAbove)
         {
-            arrow.sizeDelta = ArrowSize;
+            arrow.sizeDelta = size;
             arrow.localRotation = Quaternion.identity;
-            arrow.anchoredPosition = new Vector2(at.center.x, at.yMax + 8f + ArrowSize.y * .5f + bob * 16f);
+            arrow.anchoredPosition = new Vector2(at.center.x, at.yMax + 8f + size.y * .5f + bob * size.y * .25f);
         }
         else
         {

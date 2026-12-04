@@ -30,7 +30,7 @@ public sealed class InventoryUI : MonoBehaviour
             || GetComponent<PersistentPlayer2D>() == null || (persistentOwner != null && persistentOwner != this)) return;
         persistentOwner = this;
         // Field scenes own fresh EventSystems; additive base/room scenes create their own UI.
-        if (scene.name == "Forest" || scene.name == "Market") EnsureEventSystem();
+        if (StoryWorldNetwork.IsFieldScene(scene.name)) EnsureEventSystem();
         DontDestroyOnLoad(canvas.transform.root.gameObject);
         foreach (var candidate in Object.FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None))
         {
@@ -105,7 +105,15 @@ public sealed class InventoryUI : MonoBehaviour
         statMinusButtons[index] = button;
         button.onClick.AddListener(() =>
         {
-            if (stats != null && stats.TryDowngrade(GetUiStatType(index), out string message)) SetStatMessage(message);
+            if (stats == null) return;
+            var type = GetUiStatType(index);
+            string before = StatUpgradePreview.Describe(stats, type);
+            if (!stats.TryDowngrade(type, out string message)) return;
+            DarkSoundCues.PlayStatDown();
+            SetStatMessage(message);
+            Refresh();
+            // Same flourish as "+", in red, rolling down (12 -> 11) with falling notes (StatUpgradePreview).
+            StatUpgradePreview.Show(button, type, before, StatUpgradePreview.Describe(stats, type));
         });
     }
     private readonly System.Collections.Generic.Dictionary<TMP_Text, string> authoredText = new();
@@ -543,8 +551,9 @@ public sealed class InventoryUI : MonoBehaviour
         }
         UpdateEquipmentHint();
         SetInventoryModal(window != null && window.activeInHierarchy);
-        if (Keyboard.current?.iKey.wasPressedThisFrame == true) ToggleInventory();
-        if (Keyboard.current?.escapeKey.wasPressedThisFrame == true && IsAnyWindowOpen())
+        bool guide = GameStartGuide.IsShowing; // a guide card is open over the window: its keys (ESC, Space) are its own
+        if (!guide && Keyboard.current?.iKey.wasPressedThisFrame == true) ToggleInventory();
+        if (!guide && Keyboard.current?.escapeKey.wasPressedThisFrame == true && IsAnyWindowOpen())
         {
             escapeHandledFrame = Time.frameCount;
             RequestCloseInventory();
@@ -555,7 +564,7 @@ public sealed class InventoryUI : MonoBehaviour
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         sceneShortcut = DevelopmentSceneShortcuts.IsShortcutChord(keyboard);
 #endif
-        if (keyboard != null && !sceneShortcut)
+        if (keyboard != null && !sceneShortcut && !guide)
         {
             if (GameSettings.QuickSlotPressed(keyboard, 0)) HandleQuickSlotKey(0);
             if (GameSettings.QuickSlotPressed(keyboard, 1)) HandleQuickSlotKey(1);
@@ -609,6 +618,24 @@ public sealed class InventoryUI : MonoBehaviour
             var entrance = window.GetComponent<InventoryEntranceAnimation>() ?? window.AddComponent<InventoryEntranceAnimation>();
             entrance.Play();
         }
+        // First opening with AP to spend (none spent yet): the AP guide over the window (GameStartGuide).
+        if (GameStartGuide.ShouldShowStatPoints(stats))
+            StartCoroutine(GameStartGuide.PlayStatPoints(gameObject, GetComponent<PlayerMovement2D>(), this, stats));
+    }
+
+    /// <summary>The "+" / "-" buttons of a stat row (for the AP guide).</summary>
+    public bool TryGetStatButtons(PersonalStatType type, out Button plus, out Button minus)
+    {
+        plus = minus = null;
+        if (statUpgradeButtons == null) return false;
+        for (int i = 0; i < statUpgradeButtons.Length; i++)
+            if (statUpgradeButtons[i] != null && GetUiStatType(i) == type)
+            {
+                plus = statUpgradeButtons[i];
+                minus = i < statMinusButtons.Length ? statMinusButtons[i] : null;
+                break;
+            }
+        return plus != null && minus != null;
     }
 
     private void ToggleEquipmentStats()
@@ -953,6 +980,7 @@ public sealed class InventoryUI : MonoBehaviour
             || draggedItem.Slot != GetEquipmentSlotForIndex(index)) return;
         var item = draggedItem;
         if (!inventory.EquipFromSlot(dragInventorySource)) return;
+        DarkSoundCues.PlayEquipFor(item, true);
         CancelDrag();
         ResetEquipmentHint();
         successfulEquipmentSlot = (int)item.Slot;
@@ -1011,6 +1039,7 @@ public sealed class InventoryUI : MonoBehaviour
         int equipmentSlotIndex = GetInventorySlotIndexForDisplay(index);
         if (item.IsEquipment && equipmentSlotIndex >= 0 && inventory.EquipFromSlot(equipmentSlotIndex))
         {
+            DarkSoundCues.PlayEquipFor(item, true);
             ResetEquipmentHint();
             successfulEquipmentSlot = (int)item.Slot;
             HighlightEquipment(item);
@@ -1492,15 +1521,24 @@ public sealed class InventoryUI : MonoBehaviour
             return;
         }
 
-        stats.TryUpgrade(type, out string message);
+        string before = StatUpgradePreview.Describe(stats, type);
+        bool upgraded = stats.TryUpgrade(type, out string message);
+        if (upgraded) DarkSoundCues.PlayStatUp();
         SetStatMessage(message);
         Refresh();
+        // The changed value flies above Ethan, counts up with ticks and a chime, and returns (StatUpgradePreview).
+        if (upgraded && statUpgradeButtons != null)
+            for (int i = 0; i < statUpgradeButtons.Length; i++)
+                if (statUpgradeButtons[i] != null && GetUiStatType(i) == type)
+                    StatUpgradePreview.Show(statUpgradeButtons[i], type, before, StatUpgradePreview.Describe(stats, type));
     }
 
     private void Unequip(InventoryItemDefinition.EquipmentSlot slot)
     {
+        var wearing = inventory.GetEquipped(slot);
         if (inventory.Unequip(slot))
         {
+            DarkSoundCues.PlayEquipFor(wearing, false);
             Notify($"{GetEquipmentSlotLabel(slot)} 해제 완료");
             Refresh();
             return;

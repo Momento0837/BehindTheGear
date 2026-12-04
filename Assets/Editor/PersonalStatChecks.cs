@@ -201,32 +201,25 @@ public static class PersonalStatChecks
         yield return null;
 
         // ---------------- Defense ----------------
+        // HP is kept in tenths (PlayerHealth.HealthScale). From base damage 2 up, each defense point takes 0.5 HP off,
+        // never below 0; a base-1 hit stays 1. Hit() returns tenths lost.
         report.AppendLine("== Defense");
-        foreach (int level in new[] { 0, 1 })
-        {
-            SetStats(stats, defense: level); Write(health, "defenseCarry", 0d);
-            bool same = true;
-            foreach (int power in new[] { 1, armor, armor + 1, armor + 7, armor + 120 })
-                same &= Hit(health, power) == Mathf.Max(1, power - armor);
-            Check(stats.DamageReduction == 0f && same, $"Defense {level}: every hit is the same as before (max(1, power - {armor}))");
-        }
-        foreach (int level in new[] { 2, 10, 40 })
-            foreach (int baseDamage in new[] { 3, 37, 200 })
+        foreach (int level in new[] { 0, 1, 2, 3, 10 })
+            foreach (int baseDamage in new[] { 1, 2, 3, 7 })
             {
-                SetStats(stats, defense: level); Write(health, "defenseCarry", 0d);
-                const int hits = 2000;
-                long total = 0; int lowest = int.MaxValue;
-                for (int i = 0; i < hits; i++) { int lost = Hit(health, armor + baseDamage); total += lost; lowest = Mathf.Min(lowest, lost); }
-                double expected = hits * baseDamage * (1 - level * .005);
-                Check(Math.Abs(total - expected) < 1.0 && lowest >= 1,
-                    $"Defense {level} ({level * .5f:0.#}%), base damage {baseDamage}: average {total / (double)hits:0.####} = {(double)baseDamage * (1 - level * .005):0.####} expected (total {total} vs {expected:0.##}), minimum hit {lowest}");
+                SetStats(stats, defense: level);
+                int lost = Hit(health, armor + baseDamage);
+                float expectedHp = baseDamage < PlayerStats.DefenseMinimumHit ? baseDamage : Mathf.Max(0f, baseDamage - level * PlayerStats.DefensePerPoint);
+                int expected = (int)Math.Round(expectedHp * PlayerHealth.HealthScale, MidpointRounding.AwayFromZero);
+                Check(lost == expected, $"Defense {level}, base damage {baseDamage}: lost {lost} tenths (expected {expected})");
             }
-        SetStats(stats, defense: 40); Write(health, "defenseCarry", 0d);
-        bool minimum = true;
-        for (int i = 0; i < 200; i++) minimum &= Hit(health, armor + 1) == 1;
-        Check(minimum, "Defense never lowers a 1-damage hit below 1");
+        SetStats(stats, defense: 1);
+        Write(health, "invincibilityEndTime", 0f);
+        health.RestoreSavedHealth(health.MaxHealth);
+        int beforeGang = health.CurrentHealth;
+        health.TakeBaseDamage(MonsterFollowController.GangBaseDamage);
+        Check(beforeGang - health.CurrentHealth == 15, $"Gang base 2 against defense 1 takes 1.5 HP (15 tenths): {beforeGang - health.CurrentHealth}");
         SetStats(stats);
-        Write(health, "defenseCarry", 0d);
         yield return null;
 
         // ---------------- Attack ----------------
@@ -274,10 +267,10 @@ public static class PersonalStatChecks
         Check(stats.GetEffectSummary(PersonalStatType.Stealth).Contains("추후 구현") && stats.GetEffectSummary(PersonalStatType.Persuasion).Contains("추후 구현"),
             "Stealth and persuasion descriptions say they come later");
         SetStats(stats, evasion: 10, defense: 1);
-        Check(stats.GetEffectSummary(PersonalStatType.Evasion) == "몬스터 공격 무시 +5%" && stats.GetEffectSummary(PersonalStatType.Defense) == "2부터 피해 경감 적용",
+        Check(stats.GetEffectSummary(PersonalStatType.Evasion) == "몬스터 공격 무시 +5%" && stats.GetEffectSummary(PersonalStatType.Defense) == "받는 피해 -0.5 (공격력 2 이상)",
             $"Evasion 10 / defense 1 descriptions: {stats.GetEffectSummary(PersonalStatType.Evasion)} · {stats.GetEffectSummary(PersonalStatType.Defense)}");
         SetStats(stats, defense: 4);
-        Check(stats.GetEffectSummary(PersonalStatType.Defense) == "받는 피해 -2%", "Defense 4 description: " + stats.GetEffectSummary(PersonalStatType.Defense));
+        Check(stats.GetEffectSummary(PersonalStatType.Defense) == "받는 피해 -2.0 (공격력 2 이상)", "Defense 4 description: " + stats.GetEffectSummary(PersonalStatType.Defense));
         SetStats(stats);
 
         var ui = owner.GetComponent<InventoryUI>();

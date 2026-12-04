@@ -200,10 +200,10 @@ public static class GrenadeBodyImpactChecks
         var control = player.AddComponent<PlayerControlLock>(); JsonUtility.FromJsonOverwrite("{\"controlsToDisable\":[]}", control);
         var health = player.AddComponent<PlayerHealth>(); Set(health, "maxHealth", 100);
         player.SetActive(true);
-        int damaged = 0; health.Damaged += () => damaged++;
+        int damaged = 0; health.Damaged += () => damaged++; int startHealth = health.CurrentHealth;
         grenade = Throw(new Vector2(-3, 0), Vector2.right * 100);
         for (int i = 0; i < 10 && !Exploded(grenade); i++) yield return null;
-        Check(Exploded(grenade) && health.CurrentHealth == 96 && damaged == 1,
+        Check(Exploded(grenade) && health.CurrentHealth == startHealth - 4 * PlayerHealth.HealthScale && damaged == 1,
             "Player sprite impact detonates once and preserves existing self/friendly damage (15 power minus 11 defense).");
         Clear(); yield return null; yield return null;
 
@@ -236,7 +236,7 @@ public static class GrenadeBodyImpactChecks
         Check(!grenade.GetComponent<Collider2D>().Distance(player.GetComponent<Collider2D>()).isOverlapped && !Exploded(grenade),
             "Clearing a narrow movement box while still inside the thrower's wider sprite does not cause self-detonation.");
         for (int i = 0; i < 9 && !Exploded(grenade); i++) yield return null;
-        Check(!Exploded(grenade) && health.CurrentHealth == 100,
+        Check(!Exploded(grenade) && health.CurrentHealth == health.StartingHealth,
             "Normal throw speed exits the wider thrower sprite without an early explosion or self damage.");
         grenade.GetComponent<Rigidbody2D>().linearVelocity = Vector2.left * 30;
         for (int i = 0; i < 20 && !Exploded(grenade); i++) yield return null;
@@ -260,7 +260,7 @@ public static class GrenadeBodyImpactChecks
             grenade = Throw(Vector2.up * .35f, new Vector2(Mathf.Cos(radians) * facing, Mathf.Sin(radians)) * 10.5f, 1.6f, player);
             grenade.GetComponent<Rigidbody2D>().gravityScale = 1.6f;
             for (int i = 0; i < 10 && !Exploded(grenade); i++) yield return null;
-            Check(!Exploded(grenade) && health.CurrentHealth == 100,
+            Check(!Exploded(grenade) && health.CurrentHealth == health.StartingHealth,
                 $"Real player sprite and original throw origin/speed/gravity: facing {facing}, angle {angle} exits without self-detonation.");
             Clear(); yield return null; yield return null;
         }

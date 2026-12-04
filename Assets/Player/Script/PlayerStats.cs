@@ -18,7 +18,7 @@ public sealed class PlayerStats : MonoBehaviour, IMeleeDamageModifier
     public static bool IsActiveInPrototype(PersonalStatType type) =>
         type != PersonalStatType.Stealth && type != PersonalStatType.Persuasion;
 
-    [SerializeField, Min(0)] private int availablePoints = 5;
+    [SerializeField, Min(0)] private int availablePoints; // none at the start: each level-up gives 1 (PlayerFieldWallet)
     [SerializeField, Min(0)] private int evasion;
     [SerializeField, Min(0)] private int stealth;
     [SerializeField, Min(0)] private int attack;
@@ -38,7 +38,11 @@ public sealed class PlayerStats : MonoBehaviour, IMeleeDamageModifier
     public float MonsterAttackIgnoreChance => Mathf.Clamp01(Evasion * .005f);
     public float DetectionGainMultiplier => Mathf.Max(0f, 1f - Stealth * .015f);
     public int AttackPowerBonus => Attack;
-    public float DamageReduction => Defense < 2 ? 0f : Mathf.Clamp01(Defense * .005f);
+    /// <summary>HP taken off a hit per defense point (fixed, not a percentage); only hits of DefenseMinimumHit or more.</summary>
+    public const float DefensePerPoint = .5f;
+    public const int DefenseMinimumHit = 2;
+    /// <summary>HP taken off each hit of 2 or more (PlayerHealth.TakeBaseDamage).</summary>
+    public float DamageReduction => Defense * DefensePerPoint;
     public int ShopPriceDiscount => Persuasion;
     // Melee only: PlayerMeleeAttack.ResolvedDamage sums every IMeleeDamageModifier on the player, so the attack stat
     // counts once in every scene (HideOutPlayerBridge no longer adds it). Skills use PlayerMeleeAttack.SkillBaseDamage.
@@ -122,7 +126,7 @@ public sealed class PlayerStats : MonoBehaviour, IMeleeDamageModifier
             PersonalStatType.Evasion => $"몬스터 공격 무시 +{GetValue(type) * .5f:0.#}%",
             PersonalStatType.Stealth => $"발각 증가 속도 -{GetValue(type) * 1.5f:0.#}%",
             PersonalStatType.Attack => $"공격력 +{AttackPowerBonus}, 인벤토리 +{Attack * 2}칸",
-            PersonalStatType.Defense => Defense < 2 ? "2부터 피해 경감 적용" : $"받는 피해 -{Defense * .5f:0.#}%",
+            PersonalStatType.Defense => $"받는 피해 -{DamageReduction:0.0} (공격력 2 이상)",
             PersonalStatType.Persuasion => $"상점 가격 -{ShopPriceDiscount}원",
             _ => string.Empty
         };

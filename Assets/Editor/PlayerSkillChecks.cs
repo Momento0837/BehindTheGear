@@ -165,15 +165,16 @@ public static class PlayerSkillChecks
         yield return null;
         var sensor = near.GetComponentInChildren<MonsterRangeTrigger2D>();
         Check(skills.CanUseSkills && sensor.HasPlayer, "Runtime auto-wiring and visible player recognition");
+        int hpBeforeHit = health.CurrentHealth;
         ArmAttack(near); near.ApplyAttackHit();
-        Check(health.CurrentHealth == 9, "Visible player can be hit by an armed monster attack");
+        Check(health.CurrentHealth == hpBeforeHit - MonsterFollowController.GangBaseDamage * PlayerHealth.HealthScale, "Visible player can be hit by an armed monster attack");
         Check(skills.TryUseStealth(), "Q can activate");
         Check(mana.CurrentMana == 85 && skills.IsStealthed && Mathf.Abs(renderer.color.a - .28f) < .01f,
             "Q costs 15 MP and makes player translucent");
         Check(skills.StealthCooldownRemaining > 11.8f && skills.StealthRemaining > 2.3f && skills.StealthRemaining <= 2.5f, "Q starts 12-second cooldown and 2.5-second duration");
         Check(!sensor.HasPlayer, "Attack sensor excludes invisible player");
         ArmAttack(near); near.ApplyAttackHit();
-        Check(health.CurrentHealth == 9 && !(bool)Read(near, "attackPending"), "Wind-up attack cannot hit after Q and consumes pending hit");
+        Check(health.CurrentHealth == hpBeforeHit - MonsterFollowController.GangBaseDamage * PlayerHealth.HealthScale && !(bool)Read(near, "attackPending"), "Wind-up attack cannot hit after Q and consumes pending hit");
         yield return new WaitForFixedUpdate();
         Check(!(bool)Read(near, "wasChasing"), "Already chasing monster returns to patrol during stealth");
         Check(!skills.TryUseStealth() && mana.CurrentMana == 85, "Repeated Q is rejected without spending MP");
@@ -309,10 +310,10 @@ public static class PlayerSkillChecks
         health.RestoreHealth(100); Set(health, "invincibilityEndTime", 0f);
         PlayerGrenadeProjectile.Launch(actor.transform.position, Vector2.zero, 0, .08f, 24, 2.4f, 15, 1.6f, actor);
         yield return new WaitForSeconds(.15f);
-        Check(health.CurrentHealth == 6, "Close explosion uses existing PlayerHealth and default defense for 4 self damage");
+        Check(health.CurrentHealth == health.MaxHealth - 4 * PlayerHealth.HealthScale, "Close explosion uses existing PlayerHealth and default defense for 4 self damage");
         PlayerGrenadeProjectile.Launch((Vector2)actor.transform.position + Vector2.right * 4, Vector2.zero, 0, .08f, 24, 2.4f, 15, 1.6f, actor);
         yield return new WaitForSeconds(.15f);
-        Check(health.CurrentHealth == 6, "Player outside the danger radius takes no self damage");
+        Check(health.CurrentHealth == health.MaxHealth - 4 * PlayerHealth.HealthScale, "Player outside the danger radius takes no self damage");
         while (grenades.Remaining > 0)
         {
             Set(grenades, "readyAt", 0f);

@@ -120,6 +120,10 @@ public static class InventoryCanvasAdapter
             equipmentSources.Add(frame.transform);
         }
 
+        // HP / attack / defense / unspent AP under the equipment slots (runtime row; the prefab is untouched).
+        InventoryVitalsRow.Ensure(root.Find("BG/Player/Equipments"));
+        InventoryVitalsRow.StyleGradePanel(capacity); // before the UI keeps this text as its number template
+
         BindEquipmentHovers(equipmentSources, equipmentIcons, infoEquip != null ? infoEquip.gameObject : null, ui);
         BindStatSquareHovers(root, infoStat != null ? infoStat.gameObject : null, ui);
         if (infoStat != null) infoStat.gameObject.SetActive(false);

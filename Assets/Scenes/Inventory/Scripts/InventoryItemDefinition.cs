@@ -21,9 +21,13 @@ public sealed class InventoryItemDefinition : ScriptableObject, IItemStatModifie
     [SerializeField] private ItemStatModifier[] statModifiers = new ItemStatModifier[0];
     [SerializeField] private ConsumableEffect consumableEffect;
     [SerializeField, Min(0)] private int consumablePower = 25;
+    [Tooltip("Dropped in the world at a fifth of the icon's size (small monster materials with a 32 px icon).")]
+    [SerializeField] private bool smallWorldDrop;
     private Sprite generatedIcon;
-    // HP/MP use integers, so round fractional recovery up to the next point.
-    private const float PotionRecoveryFraction = .25f;
+    // HP/MP use integers, so round fractional recovery up to the next point. Worked out in whole-number percent:
+    // float maths gave one point too many (100 * .30f = 30.0000012, rounded up to 31).
+    private const int PotionRecoveryPercent = 25, TutorialPotionPercent = 30;
+    private static int PercentUp(int max, int percent) => (max * percent + 99) / 100;
 
     public string ItemId => itemId;
     public string DisplayName => InventoryItemCatalog.Find(itemId)?.display?.name is string name && !string.IsNullOrEmpty(name) ? name : displayName;
@@ -50,6 +54,8 @@ public sealed class InventoryItemDefinition : ScriptableObject, IItemStatModifie
     }
     public ConsumableEffect Effect => consumableEffect;
     public int ConsumablePower => consumablePower;
+    /// <summary>Small monster material: its world pickup is drawn at a fifth of the icon size (붉은 천조각 always was).</summary>
+    public bool SmallWorldDrop => smallWorldDrop || itemId == "red_cloth";
     public bool IsQuestItem => category == ItemCategory.Quest;
     public bool IsEquipment => category == ItemCategory.Equipment;
     public bool IsConsumable => category == ItemCategory.Consumable;
@@ -67,25 +73,25 @@ public sealed class InventoryItemDefinition : ScriptableObject, IItemStatModifie
             if (health == null || health.IsDead) return false;
             var penalty = user.GetComponent<RecoveryPotionPenalty>() ?? user.AddComponent<RecoveryPotionPenalty>();
             if (penalty.Active) return false;
-            health.RestoreHealth(Mathf.CeilToInt(health.MaxHealth * .30f)); penalty.Apply(); return true;
+            health.RestoreHealth(health.PercentOfMax(TutorialPotionPercent)); penalty.Apply(); return true;
         }
         switch (consumableEffect)
         {
             case ConsumableEffect.RestoreHealth:
                 if (health == null || health.IsDead) return false;
-                health.RestoreHealth(Mathf.CeilToInt(health.MaxHealth * PotionRecoveryFraction));
+                health.RestoreHealth(health.PercentOfMax(PotionRecoveryPercent));
                 Debug.Log($"[Inventory] {targetName} restored {consumablePower} health with {DisplayName}.", this);
                 return true;
             case ConsumableEffect.RestoreMana:
                 if (mana == null) mana = user.AddComponent<PlayerMana>();
-                mana.RestoreMana(Mathf.CeilToInt(mana.MaxMana * PotionRecoveryFraction));
+                mana.RestoreMana(PercentUp(mana.MaxMana, PotionRecoveryPercent));
                 Debug.Log($"[Inventory] {targetName} restored {consumablePower} mana with {DisplayName}.", this);
                 return true;
             case ConsumableEffect.RestoreHealthAndMana:
                 if (health == null || health.IsDead) return false;
                 if (mana == null) mana = user.AddComponent<PlayerMana>();
-                health.RestoreHealth(Mathf.CeilToInt(health.MaxHealth * PotionRecoveryFraction));
-                mana.RestoreMana(Mathf.CeilToInt(mana.MaxMana * PotionRecoveryFraction));
+                health.RestoreHealth(health.PercentOfMax(PotionRecoveryPercent));
+                mana.RestoreMana(PercentUp(mana.MaxMana, PotionRecoveryPercent));
                 Debug.Log($"[Inventory] {targetName} restored {consumablePower} health and mana with {DisplayName}.", this);
                 return true;
             default:

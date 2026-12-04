@@ -5207,7 +5207,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7e130d8d2f154f84bb02a4f71d7f90aa, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerStats
-  availablePoints: 5
+  availablePoints: 0
   evasion: 0
   stealth: 0
   attack: 0
