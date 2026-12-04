@@ -58,6 +58,9 @@ public sealed class WildcatFieldSpawner : MonoBehaviour
         var anchors = StoryMonsters(false);
         Transform player = FindPlayer();
         if (anchors.Count == 0 || player == null) yield break; // later chapters: story monsters are hidden
+        // #6 숲 (reached through the world map) brings its own pack with its own wildcats (StorySceneFlow.ForestSix);
+        // field wildcats would only pile onto it, so they are for the Forest's opening monsters alone.
+        if (anchors.All(m => m.name.StartsWith("#6 "))) yield break;
         Spawn(profile, anchors, player);
 
         // Switch the wildcats on when the story switches its monsters on (end of the opening / tutorial hold).
