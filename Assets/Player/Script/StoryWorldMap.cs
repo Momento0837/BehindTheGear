@@ -78,7 +78,12 @@ public sealed class StoryWorldMap
     {
         if (Root == null) return null;
         Transform parent = Lights != null ? Lights : Root;
-        var marker = parent.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == name);
+        var candidates = parent.GetComponentsInChildren<Transform>(true);
+        // Garbage's authored exit was moved to the full map's left edge and renamed.
+        // Keep the stable route/save key while using the artist's new light in both directions.
+        var marker = Id == 2 && name == "Portal"
+            ? candidates.FirstOrDefault(t => t.name == "Portal (1)") : null;
+        if (marker == null) marker = candidates.FirstOrDefault(t => t.name == name);
         if (marker == null && create)
         {
             // Only the deliberately missing anchors may be synthesized. Never turn an

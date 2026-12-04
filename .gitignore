@@ -26,3 +26,6 @@
 *.VC.db
 .DS_Store
 Thumbs.db
+
+# Local Selena model (bundled into Windows builds by SelenaLocalModelBuild)
+/[Ss]elena[Mm]odel/

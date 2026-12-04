@@ -20,6 +20,7 @@ namespace BehindTheGear.HideOut
             public TMP_Text levelLabel;
             public Button shortcut;
             public TMP_Text shortcutLabel;
+            public TMP_Text shortcutLevelLabel; // Optional separate level in the authored WorldIcon shortcut.
             [NonSerialized] public Vector2 normalRingSize;
             [NonSerialized] public Color normalRingColor, normalShortcutColor, normalOutlineColor;
         }
@@ -34,7 +35,7 @@ namespace BehindTheGear.HideOut
 
         public enum Action
         {
-            Exit, MainMenu, Overview, CloseStorage, InventoryPrevious, InventoryNext, StoragePrevious, StorageNext, Deposit, Withdraw, SortStorage, DepositExisting, UpgradeStorage, TestDummy, UpgradeDummy, CloseDummy, CloseUpgrade, UseFacility, Upgrade, UnlockTestFacilities, ResetTest, GrantTestResources, RecruitTest
+            Exit, MainMenu, Overview, CloseStorage, InventoryPrevious, InventoryNext, StoragePrevious, StorageNext, Deposit, Withdraw, SortStorage, DepositExisting, UpgradeStorage, TestDummy, UpgradeDummy, CloseDummy, CloseUpgrade, UseFacility, Upgrade, UnlockTestFacilities, ResetTest, GrantTestResources, RecruitTest, GrantBaseResources
         }
         [Serializable] public sealed class ButtonAction { public Button button; public Action action; }
 
@@ -96,8 +97,6 @@ namespace BehindTheGear.HideOut
         public SlotView[] inventorySlots = Array.Empty<SlotView>();
         public SlotView[] storageSlots = Array.Empty<SlotView>();
         public ButtonAction[] actions = Array.Empty<ButtonAction>();
-        public ScrollRect shortcutScroll;
-        public Button previousFacilities, nextFacilities;
 
         [Header("Entrance: slide from the top / bottom screen edges")]
         public RectTransform[] entranceTop = Array.Empty<RectTransform>();

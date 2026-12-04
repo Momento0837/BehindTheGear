@@ -2,7 +2,7 @@ using System;
 
 namespace BehindTheGear.HideOut
 {
-    // Treatment screen line source backed by the reviewed Selena line pool (no runtime model).
+    // Runtime-generated treatment lines with the reviewed Selena pool as a timeout/offline fallback.
     //   Enter          -> clinic visit priority (returned > badly hurt/critical > tired > new gear > clinic ready/cooldown)
     //   HealDone       -> after_heal
     //   HealOnCooldown -> clinic_cooldown
@@ -13,14 +13,20 @@ namespace BehindTheGear.HideOut
     {
         private readonly HideOutPlayerBridge bridge;
         private readonly ITreatmentDialogueSource fallback;
+        private int serial;
 
         public SelenaPoolTreatmentLines(HideOutPlayerBridge bridge, ITreatmentDialogueSource fallback)
         {
             this.bridge = bridge; this.fallback = fallback;
         }
 
-        public void RequestLine(TreatmentTalkContext context, Action<string> deliver)
+        public void RequestLine(TreatmentTalkContext context, Action<string> deliver) => RequestLine(context, deliver, null);
+
+        // The room's ticket/lifecycle guard also prevents bookkeeping for a response it will never display.
+        public void RequestLine(TreatmentTalkContext context, Action<string> deliver, Func<bool> canDeliver)
         {
+            int ticket = ++serial;
+            if (deliver == null || canDeliver != null && !canDeliver()) return;
             SelenaLineState? state = context.talkEvent switch
             {
                 TreatmentTalkEvent.Enter => SelenaGameState.ChooseClinicVisit(bridge),
@@ -29,12 +35,19 @@ namespace BehindTheGear.HideOut
                 TreatmentTalkEvent.CooldownReady => SelenaGameState.Collect(bridge, SelenaEvent.ClinicReady),
                 _ => null,
             };
-            string line = null, slotId = null;
-            if (state.HasValue) line = SelenaLinePool.Shared.Pick(state.Value, out slotId);
-            if (string.IsNullOrEmpty(line)) { fallback?.RequestLine(context, deliver); return; }
-            SelenaGameState.OnSpoken(bridge, state.Value.eventId);
-            UnityEngine.Debug.Log($"[Selena] {state.Value.eventId} -> {slotId}: {line}");
-            deliver?.Invoke(line);
+            if (!state.HasValue) { fallback?.RequestLine(context, deliver); return; }
+            SelenaLineState situation = state.Value;
+            SelenaRealtime.Request(bridge, situation, generated =>
+            {
+                if (ticket != serial || bridge == null || canDeliver != null && !canDeliver()) return;
+                string line = generated, slotId = "realtime";
+                if (string.IsNullOrEmpty(line)) line = SelenaLinePool.Shared.Pick(situation, out slotId);
+                if (string.IsNullOrEmpty(line)) { fallback?.RequestLine(context, deliver); return; }
+                deliver(line);
+                SelenaGameState.OnSpoken(bridge, situation.eventId);
+                SelenaRealtime.NoteSpoken(line);
+                UnityEngine.Debug.Log($"[Selena] {situation.eventId} -> {slotId}: {line}");
+            });
         }
     }
 }

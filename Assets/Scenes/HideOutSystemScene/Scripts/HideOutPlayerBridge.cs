@@ -119,6 +119,37 @@ namespace BehindTheGear.HideOut
             catch (Exception e) { SetMessage(e.Message); return false; }
             finally { busy = false; }
         }
+        /// <summary>Prototype base supply: resources only, never grants AP, heals, equips, unlocks or saves.</summary>
+        public bool GrantBaseResources()
+        {
+            if (!Initialized) { SetMessage("기지 재화 정보를 준비 중입니다."); return false; }
+            return Change(s =>
+            {
+                const int coins = 1000, perMaterial = 50;
+                var materialIds = new SortedSet<string>(StringComparer.Ordinal);
+                void Collect(UpgradeCost[] costs)
+                {
+                    foreach (var cost in costs ?? Array.Empty<UpgradeCost>())
+                        foreach (var material in cost?.materials ?? Array.Empty<MaterialCost>())
+                        {
+                            if (material == null || material.amount <= 0) continue;
+                            if (string.IsNullOrEmpty(material.itemId) || Settings.Find(material.itemId) == null)
+                                throw new InvalidOperationException("강화 재료 설정을 확인해 주세요. 재화는 지급되지 않았습니다.");
+                            materialIds.Add(material.itemId);
+                        }
+                }
+                foreach (var facility in Settings.rules.facilities ?? Array.Empty<FacilityDefinition>())
+                    if (facility != null) Collect(facility.upgrades);
+                Collect(Settings.rules.clinicSpeedUpgrades);
+                // Work on Change's private candidate: failure discards every partial addition, including coins.
+                foreach (string id in materialIds)
+                    if (HideOutModel.Add(s.inventory, id, perMaterial, Settings) != perMaterial)
+                        throw new InvalidOperationException("가방 공간이 부족합니다. 코인과 재료는 모두 지급되지 않았습니다.");
+                s.coins = checked(s.coins + coins);
+                return $"코인 {coins:N0} · 강화 재료 {materialIds.Count}종 각 {perMaterial}개 지급 완료";
+            });
+        }
+
         public void Upgrade(Facility f)
         {
             if (HideOutModel.IsExhibition(f)) { SetMessage("추후 구현 시설입니다. 현재 이용·강화할 수 없습니다."); return; }
@@ -197,12 +228,12 @@ namespace BehindTheGear.HideOut
             if (!HideOutModel.Heal(s, Settings.rules, Health.MaxHealth, Now, out string message)) throw new InvalidOperationException(message);
             return message;
         });
-        public void ReceivePotions() => Change(s =>
+        public bool ReceivePotions() => Change(s =>
         {
             if (!HideOutModel.ReceivePotions(s, Settings.rules, Settings, Now, out string message)) throw new InvalidOperationException(message);
             return message;
         });
-        public bool Save()
+        public bool Save(bool completeBedTutorial = false)
         {
             if (busy || lastCommandFrame == Time.frameCount) return false;
             busy = true; lastCommandFrame = Time.frameCount;
@@ -210,6 +241,11 @@ namespace BehindTheGear.HideOut
             {
                 var snapshot = CopyState();
                 Capture(snapshot);
+                HideOutModel.NormalizeBaseTutorialProgress(snapshot);
+                // Put completion in the same atomic bed save, never in a follow-up write.
+                if (completeBedTutorial && snapshot.baseTreatmentDialogueComplete
+                    && snapshot.baseFirstPotionReceived && snapshot.baseBedDialogueComplete)
+                    snapshot.baseBedTutorialComplete = true;
                 snapshot.version = 2;
                 snapshot.facilities.Clear();
                 foreach (Facility f in Enum.GetValues(typeof(Facility)))
@@ -217,6 +253,9 @@ namespace BehindTheGear.HideOut
                         level = snapshot.levels[(int)f], unlocked = !HideOutModel.Locked(snapshot, f) });
                 Validate(snapshot);
                 ManualSaveStore.Write(SavePath, snapshot);
+                // Failed writes leave the live tutorial pending, so its save highlight remains available.
+                State.baseFirstPotionReceived = snapshot.baseFirstPotionReceived;
+                State.baseBedTutorialComplete = snapshot.baseBedTutorialComplete;
                 SetMessage("저장 완료"); return true;
             }
             catch (Exception e) { SetMessage("저장 실패 · 직전 저장을 유지합니다: " + e.Message); return false; }
@@ -264,6 +303,7 @@ namespace BehindTheGear.HideOut
         public void RestoreSnapshot(HideOutSave snapshot)
         {
             Validate(snapshot);
+            HideOutModel.NormalizeBaseTutorialProgress(snapshot);
             var previous = CopyState();
             Capture(previous);
             try
@@ -387,6 +427,9 @@ namespace BehindTheGear.HideOut
                 s.baseTutorialComplete = false;
                 s.baseFirstTreatmentComplete = false;
                 s.baseTreatmentDialogueComplete = false;
+                s.baseFirstPotionReceived = false;
+                s.baseBedDialogueComplete = false;
+                s.baseBedTutorialComplete = false;
                 s.clinicSpeedLevel = 0;
                 s.clinicReadyAt = 0;
                 s.potionsReadyAt = 0;

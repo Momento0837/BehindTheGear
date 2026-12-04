@@ -20,7 +20,7 @@ public sealed partial class StorySceneFlow
     }
     private static WorldTravel pendingWorldTravel;
     private static bool replayOpeningStory;
-    public static void ResetWorldNetworkSession() { pendingWorldTravel = null; replayOpeningStory = false; }
+    public static void ResetWorldNetworkSession() { pendingWorldTravel = null; replayOpeningStory = false; networkRetryMap = 0; }
     public int CurrentWorldMapId => worldMapId;
 
     // Also called after returning from the additive base: there is no scene-loaded event then.
@@ -41,6 +41,8 @@ public sealed partial class StorySceneFlow
             id = saved.story.chapter == 2 ? 5 : saved.story.chapter == 1 ? 4
                 : gameObject.scene.name == "Market" ? (saved.story.marketMap ? 3 : 2) : 1;
         if (id == 0) id = gameObject.scene.name == "Forest" ? 4 : 5;
+        bool retrying = networkRetryMap != 0 && StoryWorldNetwork.SceneName(networkRetryMap) == gameObject.scene.name;
+        if (retrying) id = networkRetryMap;
         if (!worldMaps.Any(m => m.Id == id)) throw new InvalidOperationException("[World Network] Map is not in this scene: " + id);
 
         if (locationHud == null)
@@ -64,7 +66,17 @@ public sealed partial class StorySceneFlow
             controlTutorial.ClearPresentation();
             Destroy(controlTutorial); controlTutorial = null;
         }
-        SelectWorldMap(id, arriving ? request.Link.ArrivalMarker : null, arriving ? null : saved);
+        if (retrying)
+        {
+            player.GetComponent<PlayerHealth>()?.ReviveAfterSceneRestart();
+            string marker = StoryWorldNetwork.Links.Where(link => link.From == id)
+                .OrderBy(link => link.Direction == -1 ? 0 : 1).First().Marker;
+            SelectWorldMap(id, marker, null);
+            PortalDeparture.ResumeCameraForArrival(player);
+            player.SetCinematicWalking(false);
+            networkRetryMap = 0;
+        }
+        else SelectWorldMap(id, arriving ? request.Link.ArrivalMarker : null, arriving ? null : saved);
         if (arriving)
         {
             PortalDeparture.ResumeCameraForArrival(player);
@@ -88,7 +100,7 @@ public sealed partial class StorySceneFlow
         var selected = worldMaps.FirstOrDefault(map => map.Id == id);
         var storyExit = portal != null ? portal.GetComponent<ScenePortal2D>() : exits.FirstOrDefault();
         if (storyExit != null)
-            storyExit.BindAuthoredLight(selected?.GetMarker("Portal", 0, false), selected?.Root);
+            storyExit.BindAuthoredLight(ResolveOpeningStoryPortalMarker(selected), selected?.Root);
     }
 
     private void CreateWorldPortals()
@@ -103,14 +115,7 @@ public sealed partial class StorySceneFlow
             map?.GetMarker(link.Marker, link.Direction, true);
         }
         worldMaps.FirstOrDefault(m => m.Id == 2)?.GetMarker("Network Arrival From Forest", 1, true);
-        foreach (var actor in InScene<MonsterFollowController>())
-        {
-            var owner = NearestWorldMap(actor.transform.position);
-            if (owner != null) networkActors[actor.gameObject] = owner.Id;
-            actor.BindPlayer(player.transform);
-            actor.SetTutorialProtection(false);
-            actor.ConfigureLoot(sceneLoot);
-        }
+        PrepareNetworkEncounters();
         foreach (var link in StoryWorldNetwork.Links)
         {
             var map = worldMaps.FirstOrDefault(m => m.Id == link.From);
@@ -121,7 +126,7 @@ public sealed partial class StorySceneFlow
             var route = link;
             action.Activated = actor =>
             {
-                if (actor != player.gameObject || busy || SceneFadeTransition.IsRunning || worldMapId != route.From) return;
+                if (actor != player.gameObject || busy || SceneFadeTransition.IsRunning || worldMapId != route.From || IsNetworkExitLocked(route.From)) return;
                 busy = true;
                 exit.CompleteHint();
                 player.StartCoroutine(TravelWorldMap(player, this, route, exit));
@@ -159,15 +164,16 @@ public sealed partial class StorySceneFlow
     private void SelectWorldMap(int id, string arrivalMarker, FieldReturnState saved)
     {
         var map = worldMaps.Single(m => m.Id == id);
+        HidePostClinicGarbageTutorial();
         worldMapId = id;
         currentChapter = id == 4 ? StoryArrival.ForestFour : id == 5 ? StoryArrival.NeighborhoodFive : StoryArrival.None;
         marketMap = id == 3;
         foreach (var candidate in worldMaps) candidate.SetActive(candidate.Id == id);
         foreach (var candidate in worldMaps)
             foreach (var link in StoryWorldNetwork.Links.Where(l => l.From == candidate.Id))
-                candidate.GetMarker(link.Marker, link.Direction, false)?.gameObject.SetActive(candidate.Id == id);
+                candidate.GetMarker(link.Marker, link.Direction, false)?.gameObject.SetActive(candidate.Id == id && !IsNetworkExitLocked(id));
         foreach (var pair in networkActors)
-            if (pair.Key != null) pair.Key.SetActive(pair.Value == id && id != 1);
+            if (pair.Key != null) pair.Key.SetActive(pair.Value == id && (id == 4 || id == 6 || id == 7));
         foreach (var npc in InScene<BlackMarkerNpc>())
         {
             npc.SetMapVisible(id == 3);
@@ -226,6 +232,7 @@ public sealed partial class StorySceneFlow
         }
         RoomDropCache.SetCurrent(WorldRoom(id));
         locationHud?.SetLocation(id == 2 ? "쓰레기장" : id == 3 ? "마켓" : id == 5 ? "거주구역" : "포레스트");
+        BeginNetworkEncounter(map);
     }
 
     private static string WorldRoom(int id) => "Assets/Scenes/Main/" + StoryWorldNetwork.SceneName(id) + ".unity#world" + id;

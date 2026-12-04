@@ -119,7 +119,7 @@ public sealed class PlayerMeleeAttack : MonoBehaviour
             if (monster != null && monster.CurrentHealth > 0 && hitMonsters.Add(monster))
             {
                 int healthBefore = monster.CurrentHealth;
-                monster.TakeMeleeDamage(damage, direction);
+                monster.TakeMeleeDamage(damage, direction, true);
                 damagedMonster |= monster.CurrentHealth < healthBefore;
                 movement?.ApplyHitStop(.05f);
             }

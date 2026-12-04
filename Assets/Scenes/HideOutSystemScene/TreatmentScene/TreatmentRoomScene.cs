@@ -37,7 +37,7 @@ namespace BehindTheGear.HideOut
         [Tooltip("Optional UI portrait prefab in the 1600x900 screen. Empty = UI/Treatment/SelenaLive2D.")]
         public GameObject portraitPrefab;
         public string speakerName = "Selena";
-        [Tooltip("MonoBehaviour implementing ITreatmentDialogueSource (SLM bridge). Empty = Selena line pool (+ rule-based fallback).")]
+        [Tooltip("MonoBehaviour implementing ITreatmentDialogueSource. Empty = local Selena SLM with reviewed/rule-based fallback.")]
         public MonoBehaviour dialogueSource;
 
         [Header("Room art (TreatmentScene/Art, assigned by Rebuild Treatment room set)")]
@@ -116,7 +116,7 @@ namespace BehindTheGear.HideOut
         private TMP_Text bodyLabel;
         private Button tutorialHealButton, tutorialBackButton, tutorialAdvanceButton;
         private TutorialButtonHighlight treatmentTutorialHint;
-        // Same HP / MP / coin / AP cards as the base's top-right HUD (HideOutScene.BuildResourceHud).
+        // Same HP / MP / coin cards as the base's top-right HUD (HideOutScene.BuildResourceHud).
         private readonly TMP_Text[] resourceValues = new TMP_Text[4];
         private readonly RectTransform[] resourceBars = new RectTransform[2];
         private StatCard healCard, speedCard;
@@ -203,7 +203,7 @@ namespace BehindTheGear.HideOut
             lines = dialogueSource as ITreatmentDialogueSource;
             if (dialogueSource != null && lines == null)
                 Debug.LogWarning("[Treatment] dialogueSource does not implement ITreatmentDialogueSource; using rule-based lines.", this);
-            // Default: reviewed Selena line pool; events it does not cover fall back to the rule-based lines.
+            // Default: runtime Selena lines; offline/late responses use the reviewed pool and unsupported events use rules.
             lines ??= new SelenaPoolTreatmentLines(Player, fallbackLines);
 
             BuildScreen();
@@ -383,6 +383,7 @@ namespace BehindTheGear.HideOut
         // Called by HideOutTravel while the screen is black. The base re-applies SuspendPlayer itself.
         public void PrepareToLeave()
         {
+            ++talkTicket;
             StopAllCoroutines();
             lineRoutine = enterRoutine = null;
             typing = holding = false;
@@ -414,8 +415,13 @@ namespace BehindTheGear.HideOut
                 ClinicLevel, healAmount, Remaining(), systemMessage);
             int ticket = ++talkTicket;
             // deliver must run on the main thread; a newer event drops older (late) replies.
-            void Deliver(string line) { if (ticket == talkTicket && bound && !leaving) ShowLine(line); }
-            try { lines.RequestLine(context, Deliver); }
+            bool CanDeliver() => this != null && isActiveAndEnabled && ticket == talkTicket && bound && !leaving && !BaseArrivalTutorial.IsShowing;
+            void Deliver(string line) { if (CanDeliver()) ShowLine(line); }
+            try
+            {
+                if (lines is SelenaPoolTreatmentLines selena) selena.RequestLine(context, Deliver, CanDeliver);
+                else lines.RequestLine(context, Deliver);
+            }
             catch (Exception e)
             {
                 Debug.LogException(e, this);
@@ -497,7 +503,6 @@ namespace BehindTheGear.HideOut
             resourceValues[0].text = $"{health}/{Player.Health.MaxHealth}";
             resourceValues[1].text = $"{state.mana}/{Player.MaxMana}";
             resourceValues[2].text = state.coins.ToString("N0");
-            resourceValues[3].text = state.actionPoints.ToString("N0");
             resourceBars[0].sizeDelta = new Vector2(ResourceGaugeWidth * Mathf.Clamp01((float)health / maxHealth), 3f);
             resourceBars[1].sizeDelta = new Vector2(ResourceGaugeWidth * Mathf.Clamp01((float)state.mana / maxMana), 3f);
         }
@@ -654,7 +659,6 @@ namespace BehindTheGear.HideOut
             if (cost != null)
             {
                 x = SetChip(card.chips[used++], x, coinIcon, new Color(.82f, .67f, .38f), state.coins, cost.coins);
-                x = SetChip(card.chips[used++], x, apIcon, new Color(.83f, .79f, .66f), state.actionPoints, cost.actionPoints, "AP ");
                 foreach (var material in cost.materials ?? Array.Empty<MaterialCost>())
                 {
                     if (material == null || string.IsNullOrEmpty(material.itemId) || used >= card.chips.Length) continue;
@@ -758,7 +762,7 @@ namespace BehindTheGear.HideOut
         }
 
         // ---------- Layout (1600x900 reference, top-left coordinates; see treatment_design_mock.png) ----------
-        //   [back]                                              [HP][MP][코인][AP]
+        //   [back]                                                  [HP][MP][코인]
         //   +-- portrait (brass) --+   +-- clinic chart (clipped) ---------------------+
         //   |                      |   | + 치료 부스                                    |
         //   |                      |   | 남은시간 00:09:43  [gauge ......]  회복 준비 % |
@@ -975,18 +979,18 @@ namespace BehindTheGear.HideOut
             return card;
         }
 
-        // Same cards, position and colors as HideOutScene.BuildResourceHud (x 1095..1572, y 14..62), so the
-        // HP / MP / coin / AP readout stays in the top-right corner while the player is in the treatment room.
+        // Same cards, position and colors as HideOutScene.BuildResourceHud (x 1216..1572, y 14..62), so the
+        // HP / MP / coin readout stays in the top-right corner while the player is in the treatment room.
         private void BuildResourceHud(Transform t)
         {
-            string[] labels = { "HP", "MP", "코인", "AP" };
+            string[] labels = { "HP", "MP", "코인" };
             Color[] colors = { new(.81f, .43f, .39f), new(.35f, .64f, .71f), new(.82f, .67f, .38f), new(.83f, .79f, .66f) };
             var muted = new Color(.63f, .67f, .68f);
             var root = new GameObject("Resource HUD (same as base)", typeof(RectTransform)).GetComponent<RectTransform>();
             root.SetParent(t, false); Stretch(root);
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < labels.Length; i++)
             {
-                var card = Box(root, "Resource " + labels[i], 1095 + i * 121, 14, 114, 48, new Color(.045f, .055f, .06f, .97f));
+                var card = Box(root, "Resource " + labels[i], 1216 + i * 121, 14, 114, 48, new Color(.045f, .055f, .06f, .97f));
                 Box(card.transform, "Top Edge", 0, 0, 114, 1, WithAlpha(colors[i], .6f));
                 var badge = Box(card.transform, "Icon Socket", 6, 10, 27, 27, new Color(.10f, .12f, .12f)); badge.sprite = circle;
                 var icon = Box(card.transform, labels[i] + " Symbol", 10, 14, 19, 19, colors[i]);
@@ -1284,8 +1288,12 @@ namespace BehindTheGear.HideOut
             return texture;
         }
 
+        private void OnDisable() => ++talkTicket;
+
         private void OnDestroy()
         {
+            ++talkTicket;
+            leaving = true;
             if (bound)
             {
                 ReleaseControlLock();

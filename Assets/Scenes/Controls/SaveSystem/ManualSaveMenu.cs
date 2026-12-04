@@ -33,7 +33,7 @@ public sealed class ManualSaveMenu : MonoBehaviour
     public bool ChoosingControls { get; private set; }
     private void Start()
     {
-        SaveGameSession.Configure(settings);
+        SaveGameSession.Configure(settings, continuePlayerPrefab);
         var root = new GameObject("Manual Save Menu", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
         root.transform.SetParent(transform, false);
         root.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;

@@ -100,9 +100,9 @@ public static class Base2DFacilityChecks
                 "all Canvas sprites use persistent assets");
             Check(canvas.actions.Length == 25 && canvas.inventorySlots.Length == 10 && canvas.storageSlots.Length == 10,
                 "all Canvas button roles and both storage columns connected");
-            canvas.nextFacilities.onClick.Invoke();
-            Check(canvas.shortcutScroll.horizontalNormalizedPosition > 0f, "prefab shortcut next button scrolls");
-            canvas.previousFacilities.onClick.Invoke();
+            Check(canvas.facilities.Length == 8 && canvas.facilities.All(f => f.shortcut != null),
+                "all eight facility shortcuts are connected");
+            Check(!canvas.GetComponentsInChildren<ScrollRect>(true).Any(), "facility shortcuts have no scrolling component");
         }
         Check(Object.FindObjectsByType<ConversationDialogue>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length > 0,
             "existing dialogue presentation retained");

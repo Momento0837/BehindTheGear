@@ -10,6 +10,8 @@ public sealed class BaseArrivalTutorial : MonoBehaviour
     public static bool IsShowing => active != null;
     public const string TreatmentDialoguePath = "Dialogue/Hideout/base_treatment_tutorial";
     public const string PotionDialoguePath = "Dialogue/Hideout/base_potion_tutorial";
+    public const string BedDialoguePath = "Dialogue/Hideout/base_bed_tutorial";
+    private enum Stage { Arrival, AfterTreatment, AfterPotion }
 
     // All arrival lines use the fully revealed screen as their clock, not the decorative UI animation.
     public static IEnumerator WaitForArrivalDialogue()
@@ -47,22 +49,33 @@ public sealed class BaseArrivalTutorial : MonoBehaviour
             || UnityEngine.SceneManagement.SceneManager.GetActiveScene() != gameObject.scene) yield break;
         if (bridge.State.baseTutorialComplete)
         {
-            TryShowAfterTreatment(this, bridge, transform);
+            if (!TryShowAfterPotion(this, bridge, transform))
+                TryShowAfterTreatment(this, bridge, transform);
             yield break;
         }
         var progress = actor.GetComponent<PrototypeTutorialState>();
         if (progress == null || !progress.SelenaArrived) yield break;
-        TryShow(this, bridge, transform, "Dialogue/Hideout/base_upgrade_tutorial", false);
+        TryShow(this, bridge, transform, "Dialogue/Hideout/base_upgrade_tutorial", Stage.Arrival);
     }
 
     public static bool TryShowAfterTreatment(MonoBehaviour host, HideOutPlayerBridge bridge, Transform inputRoot)
     {
         if (bridge == null || !bridge.Initialized || !bridge.State.baseTutorialComplete
             || !bridge.State.baseFirstTreatmentComplete || bridge.State.baseTreatmentDialogueComplete) return false;
-        return TryShow(host, bridge, inputRoot, TreatmentDialoguePath, true);
+        return TryShow(host, bridge, inputRoot, TreatmentDialoguePath, Stage.AfterTreatment);
     }
 
-    private static bool TryShow(MonoBehaviour host, HideOutPlayerBridge bridge, Transform inputRoot, string path, bool afterTreatment)
+    public static bool NeedsBedDialogue(HideOutSave state) => state != null
+        && state.baseTutorialComplete && state.baseTreatmentDialogueComplete
+        && state.baseFirstPotionReceived && !state.baseBedDialogueComplete;
+
+    public static bool TryShowAfterPotion(MonoBehaviour host, HideOutPlayerBridge bridge, Transform inputRoot)
+    {
+        if (bridge == null || !bridge.Initialized || !NeedsBedDialogue(bridge.State)) return false;
+        return TryShow(host, bridge, inputRoot, BedDialoguePath, Stage.AfterPotion);
+    }
+
+    private static bool TryShow(MonoBehaviour host, HideOutPlayerBridge bridge, Transform inputRoot, string path, Stage stage)
     {
         if (host == null || !host.isActiveAndEnabled || IsShowing || SelenaBaseDialogue.IsShowing) return false;
         var content = Resources.Load<TextAsset>(path);
@@ -73,18 +86,19 @@ public sealed class BaseArrivalTutorial : MonoBehaviour
             Debug.LogError($"[Base tutorial] Missing dialogue JSON or presentation: {path}");
             return false;
         }
+        bool afterTreatment = stage == Stage.AfterTreatment;
         var potionContent = afterTreatment ? Resources.Load<TextAsset>(PotionDialoguePath) : null;
         if (afterTreatment && potionContent == null)
         {
             Debug.LogError($"[Base tutorial] Missing dialogue JSON: {PotionDialoguePath}");
             return false;
         }
-        host.StartCoroutine(Play(host.transform, bridge, inputRoot, template, content, potionContent, afterTreatment));
+        host.StartCoroutine(Play(host.transform, bridge, inputRoot, template, content, potionContent, stage));
         return true;
     }
 
     private static IEnumerator Play(Transform parent, HideOutPlayerBridge bridge, Transform inputRoot,
-        ConversationDialogue template, TextAsset content, TextAsset potionContent, bool afterTreatment)
+        ConversationDialogue template, TextAsset content, TextAsset potionContent, Stage stage)
     {
         var inputLock = BasePresentationInputLock.Acquire(inputRoot);
         ConversationDialogue presentation = null;
@@ -96,7 +110,7 @@ public sealed class BaseArrivalTutorial : MonoBehaviour
             if (!presentation.IsPlaying) yield break;
             while (presentation != null && presentation.IsPlaying) yield return null;
             if (presentation == null || bridge == null) yield break;
-            if (afterTreatment)
+            if (stage == Stage.AfterTreatment)
             {
                 // Keep base input locked until the separate potion introduction also finishes.
                 presentation.Play(potionContent);
@@ -108,11 +122,16 @@ public sealed class BaseArrivalTutorial : MonoBehaviour
             yield return null;
             bool completed = bridge.Change(state =>
             {
-                if (afterTreatment) state.baseTreatmentDialogueComplete = true;
+                if (stage == Stage.AfterPotion)
+                {
+                    state.baseBedDialogueComplete = true;
+                    return "침대에서 진행 상황을 저장해 보세요.";
+                }
+                if (stage == Stage.AfterTreatment) state.baseTreatmentDialogueComplete = true;
                 else { state.baseTutorialComplete = true; state.selenaRecruited = true; }
-                return afterTreatment ? "물약 보관대가 열렸습니다." : "치료구역이 열렸습니다.";
+                return stage == Stage.AfterTreatment ? "물약 보관대가 열렸습니다." : "치료구역이 열렸습니다.";
             });
-            if (completed && !afterTreatment)
+            if (completed && stage == Stage.Arrival)
             {
                 var reward = Resources.Load<InventoryItemDefinition>("Story/TutorialRecoveryPotion");
                 if (reward != null && bridge.Inventory.Add(reward, 1) != 1)

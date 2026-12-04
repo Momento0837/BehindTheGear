@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
@@ -19,11 +20,32 @@ public sealed class MonsterFollowController : MonoBehaviour
 
     [Header("Drops")]
     [SerializeField] private GameObject[] dropPrefabs;
+    [Tooltip("Reward tier for coins / base parts / AP (Resources/Monsters/RewardTable).")]
+    [SerializeField] private MonsterRank rank = MonsterRank.Common;
 
     [Header("Patrol")]
     [SerializeField, Min(0f)] private float patrolRadius = 2f;
     [SerializeField, Min(.01f)] private float patrolMoveDuration = 4.5f;
     [SerializeField] private Vector2 patrolWaitRange = new Vector2(1f, 4f);
+
+    [Header("Lunge (off by default; enabled by fast monsters such as the wildcat)")]
+    [SerializeField] private bool lungeEnabled;
+    [SerializeField, Min(0f)] private float lungeTriggerDistance = 4.5f;
+    [SerializeField, Min(0f)] private float lungeSpeed = 12f;
+    [SerializeField, Min(0f)] private float lungeDuration = .22f;
+    [SerializeField, Min(0f)] private float lungeCooldown = 2.5f;
+    private float lungeUntil;
+    private float nextLungeTime;
+    private float lungeDirection;
+
+    [Header("Crowding (off by default; small pack monsters such as the wildcat)")]
+    [SerializeField] private bool keepSpacing;
+    [SerializeField, Min(0f)] private float spacing = 1.6f;
+    // Every enabled monster, so spacing monsters can see who is ahead of them on the way to the player.
+    private static readonly List<MonsterFollowController> activeMonsters = new();
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetActiveMonsters() => activeMonsters.Clear();
 
     private MonsterRangeTrigger2D attackSensor;
     private MonsterRangeTrigger2D recognitionSensor;
@@ -61,13 +83,115 @@ public sealed class MonsterFollowController : MonoBehaviour
     private float normalAnimatorSpeed;
     private Coroutine hitFeedback;
     private bool deathLandingPlayed;
+    private bool usesGangBAnimationSounds = true;
     private AudioSource movementSoundSource;
     private int lastWalkDirection;
     private int lastFootContactFrame = -1;
 
     public int CurrentHealth { get; private set; }
+    public event System.Action Died;
+    public int MaxHealth => maxHealth;
+
+    // ---- Ranged tactics hook (gang lieutenant: MonsterRifleTactics). Monsters without it behave exactly as before.
+    private MonsterRifleTactics rifle;
+    public void UseRifleTactics(MonsterRifleTactics tactics) => rifle = tactics;
+    public Transform Target => player;
+    public PlayerHealth TargetHealth => playerHealth;
+    public Vector2 BodyPosition => body != null ? body.position : (Vector2)transform.position;
+    public float LastAttackEndTime { get; private set; } = float.NegativeInfinity;
+    public bool CanSeeTarget() => player != null && !IsSightBlocked();
+    public void TacticPlay(string state, bool restart = false) => PlayAnimation(state, restart);
+    public void TacticFace(float direction) => Face(direction);
+    public void TacticStop() => Stop();
+    public float TacticClipLength(string state) => ClipLength(state);
+    public bool TacticBusy => Time.time < actionUntil;                       // attack / flinch animation running
+    // Counter-attack right after a guard: the normal knife attack, without waiting for its cooldown.
+    public void TacticAttackNow()
+    {
+        nextAttackTime = 0f;
+        actionUntil = 0f;
+        Attack();
+    }
+    // He braces against button mashing: a flinch or knife wind-up in progress is dropped.
+    public void TacticInterruptAction()
+    {
+        actionUntil = 0f;
+        attackPending = false;
+    }
+    public void TacticMove(float velocityX)
+    {
+        body.linearVelocity = new Vector2(velocityX, body.linearVelocity.y);
+        RecordWalkDirection(velocityX);
+    }
+    public bool IsDevelopmentSpawn { get; private set; }
+    // Extra field mobs placed at runtime (e.g. Forest wildcats): not part of story clear checks and not saved in field state.
+    public bool IsAmbientSpawn { get; private set; }
+    public void MarkAmbientSpawn() => IsAmbientSpawn = true;
+    // Development test spawns never advance quests, drop loot or enter field saves.
+    public void MarkDevelopmentSpawn()
+    {
+        IsDevelopmentSpawn = true;
+        loot = System.Array.Empty<InventoryItemDefinition>();
+    }
+
+    // Applies a MonsterProfile (stats, lunge, animation, body/attack box). Call it before Awake, e.g. on a clone
+    // built under an inactive parent, so the range sensors and patrol state are created from the profile values.
+    public void ApplyProfile(MonsterProfile profile, float speedMultiplier = 1f)
+    {
+        if (profile == null) return;
+        // Wildcat shares the attack callback, but must not inherit GangB's swing or movement sounds.
+        var wildcatProfile = Resources.Load<MonsterProfile>(WildcatFieldSpawner.ProfilePath);
+        usesGangBAnimationSounds = profile != wildcatProfile
+            && (wildcatProfile == null || wildcatProfile.animatorController == null
+                || profile.animatorController != wildcatProfile.animatorController);
+        tutorialProtected = false;
+        rank = profile.rank;
+        miscLoot = profile.miscLoot;
+        soundSet = profile.soundSet;
+        maxHealth = Mathf.Max(1, profile.maxHealth);
+        attackPower = Mathf.Max(1, profile.attackPower);
+        moveSpeed = Mathf.Max(0f, profile.moveSpeed * Mathf.Max(0f, speedMultiplier));
+        attackRecovery = Mathf.Max(.01f, profile.attackRecovery);
+        lungeEnabled = profile.lunge;
+        lungeTriggerDistance = profile.lungeTriggerDistance;
+        lungeSpeed = profile.lungeSpeed * Mathf.Max(0f, speedMultiplier);
+        lungeDuration = profile.lungeDuration;
+        lungeCooldown = profile.lungeCooldown;
+        keepSpacing = profile.keepSpacing;
+        spacing = profile.spacing;
+        CurrentHealth = maxHealth;
+        var profileRenderer = GetComponent<SpriteRenderer>();
+        if (profileRenderer != null) profileRenderer.sortingOrder = profile.sortingOrder;
+        var profileAnimator = GetComponent<Animator>();
+        if (profileAnimator != null && profile.animatorController != null)
+            profileAnimator.runtimeAnimatorController = profile.animatorController;
+        if (!Mathf.Approximately(profile.visualScale, 1f))
+            transform.localScale = Vector3.Scale(transform.localScale, new Vector3(profile.visualScale, profile.visualScale, 1f));
+        if (profile.showHealthBar)
+        {
+            var healthBar = GetComponent<MonsterHealthBar>();
+            if (healthBar == null) healthBar = gameObject.AddComponent<MonsterHealthBar>();
+            healthBar.Configure(profile.healthBarWidthPixels, profile.healthBarHeightPixels, profile.healthBarRankMark);
+        }
+        if (attackRange != null)
+        {
+            attackRange.size = profile.attackRangeSize;
+            attackRange.offset = profile.attackRangeOffset;
+        }
+        foreach (var box in GetComponents<BoxCollider2D>())
+        {
+            if (box.isTrigger || box == recognitionRange || box == attackRange) continue;
+            box.size = profile.bodySize;
+            box.offset = profile.bodyOffset;
+        }
+    }
     private bool tutorialProtected;
+    private bool impactHitInProgress; // set by TakeMeleeDamage so TakeDamage can tell direct hits from poison ticks
+    private MonsterSoundSet soundSet; // from the profile; scene monsters without one are gang
+    /// <summary>Base damage (HP) of a gang melee hit, before the player's defense; PlayerHealth.TakeBaseDamage.</summary>
+    public const int GangBaseDamage = 2;
     private InventoryItemDefinition[] loot = System.Array.Empty<InventoryItemDefinition>();
+    private MonsterLootEntry[] miscLoot; // 잡화 this kind drops (from the profile); none = 붉은 천조각
     public void ConfigureLoot(InventoryItemDefinition[] items) => loot = items ?? System.Array.Empty<InventoryItemDefinition>();
     public void SetTutorialProtection(bool value)
     {
@@ -75,10 +199,13 @@ public sealed class MonsterFollowController : MonoBehaviour
         if (CurrentHealth > 0) CurrentHealth = value ? 999 : 1;
     }
 
-    public void ConfigureOpeningHealth(int playerDamage)
+    public void ConfigureOpeningHealth(int playerDamage) => ConfigureOpeningHealth(playerDamage, 2);
+
+    // hits = how many plain player hits the monster takes (gang 2, lieutenant MonsterProfile.playerHitsToKill).
+    public void ConfigureOpeningHealth(int playerDamage, int hits)
     {
         tutorialProtected = false;
-        maxHealth = Mathf.Max(1, playerDamage) * 2;
+        maxHealth = Mathf.Max(1, playerDamage) * Mathf.Max(1, hits);
         CurrentHealth = maxHealth;
     }
 
@@ -129,14 +256,57 @@ public sealed class MonsterFollowController : MonoBehaviour
         PlayAnimation("Idle");
     }
 
-    private void OnEnable() => IgnorePlayerBodyCollision();
+    private void OnEnable()
+    {
+        IgnorePlayerBodyCollision();
+        if (!activeMonsters.Contains(this)) activeMonsters.Add(this);
+        IgnoreMonsterBodyCollisions();
+    }
+
+    // Spacing monsters keep their distance by AI instead of shoving: body colliders between them and other monsters
+    // are ignored so packs never jitter or tangle (Monster collides with Monster in the project's physics matrix).
+    private void IgnoreMonsterBodyCollisions()
+    {
+        foreach (var other in activeMonsters)
+        {
+            if (other == null || other == this || !(keepSpacing || other.keepSpacing)) continue;
+            foreach (var mine in GetComponentsInChildren<Collider2D>(true))
+            {
+                if (mine.isTrigger) continue;
+                foreach (var theirs in other.GetComponentsInChildren<Collider2D>(true))
+                    if (!theirs.isTrigger) Physics2D.IgnoreCollision(mine, theirs, true);
+            }
+        }
+    }
+
+    // True when another living pack member (keepSpacing) stands between this one and the player, closer than `spacing`.
+    // Other monsters (e.g. GangB) never block: their bodies are ignored, so a small monster slips past them to the player.
+    // Equal positions are broken by instance id so two stacked spawns separate instead of moving as one.
+    private bool IsBlockedByMonsterAhead()
+    {
+        if (!keepSpacing || player == null) return false;
+        float x = body.position.x;
+        float direction = player.position.x < x ? -1f : 1f;
+        foreach (var other in activeMonsters)
+        {
+            if (other == null || other == this || !other.keepSpacing || other.CurrentHealth <= 0 || !other.isActiveAndEnabled) continue;
+            float dx = (other.body != null ? other.body.position.x : other.transform.position.x) - x;
+            if (Mathf.Abs(dx) >= spacing) continue;
+            if (Mathf.Abs(dx) < .01f) { if (other.GetInstanceID() < GetInstanceID()) return true; continue; }
+            if (dx * direction > 0f) return true;
+        }
+        return false;
+    }
 
     private void OnDisable()
     {
+        activeMonsters.Remove(this);
+        if (rifle != null) rifle.Cancel();
         lastWalkDirection = 0;
         lastFootContactFrame = -1;
         if (movementSoundSource != null) movementSoundSource.Stop();
         attackPending = false;
+        lungeUntil = 0f;
         if (hitFeedback != null) StopCoroutine(hitFeedback);
         hitFeedback = null;
         if (animator != null) animator.speed = normalAnimatorSpeed;
@@ -166,6 +336,7 @@ public sealed class MonsterFollowController : MonoBehaviour
         if (CurrentHealth > 0 && targetHidden)
         {
             attackPending = false;
+            if (rifle != null) rifle.Cancel();
             if (IsAttacking)
             {
                 actionUntil = 0f;
@@ -202,6 +373,8 @@ public sealed class MonsterFollowController : MonoBehaviour
             return;
         }
 
+        if (rifle != null && rifle.Tick()) { wasChasing = true; return; }
+
         bool playerInRange = player != null && Mathf.Abs(player.position.x - body.position.x) <= 8f;
         bool canChase = playerInRange && player != null && playerHealth != null && !playerHealth.IsDead
             && !PlayerSkills.IsHiddenFromMonsters(playerHealth) && !IsSightBlocked();
@@ -213,6 +386,7 @@ public sealed class MonsterFollowController : MonoBehaviour
                 BeginPatrolWait();
             }
             wasChasing = false;
+            lungeUntil = 0f;
             Patrol();
             return;
         }
@@ -220,6 +394,7 @@ public sealed class MonsterFollowController : MonoBehaviour
 
         if (attackSensor != null && attackSensor.HasPlayer)
         {
+            lungeUntil = 0f;
             Stop();
             Face(player.position.x - body.position.x);
             PlayAnimation("Idle");
@@ -227,7 +402,37 @@ public sealed class MonsterFollowController : MonoBehaviour
             return;
         }
 
+        if (IsBlockedByMonsterAhead())
+        {
+            // Queue behind the pack member in front instead of pushing through it.
+            lungeUntil = 0f;
+            Stop();
+            Face(player.position.x - body.position.x);
+            if (Time.time >= actionUntil) PlayAnimation("Idle");
+            return;
+        }
+        if (TryLunge()) return;
         MoveTowardsCurrentPlayerPosition();
+    }
+
+    // Wildcat-style dash: no wind-up, horizontal burst toward the player, then the normal attack takes over in range.
+    private bool TryLunge()
+    {
+        if (!lungeEnabled || player == null) return false;
+        if (Time.time < lungeUntil)
+        {
+            body.linearVelocity = new Vector2(lungeDirection * lungeSpeed, body.linearVelocity.y);
+            return true;
+        }
+        float offset = player.position.x - body.position.x;
+        if (Time.time < nextLungeTime || Mathf.Abs(offset) > lungeTriggerDistance) return false;
+        lungeDirection = offset < 0f ? -1f : 1f;
+        lungeUntil = Time.time + lungeDuration;
+        nextLungeTime = lungeUntil + lungeCooldown;
+        Face(lungeDirection);
+        PlayAnimation("Walk");
+        body.linearVelocity = new Vector2(lungeDirection * lungeSpeed, body.linearVelocity.y);
+        return true;
     }
 
     public void RecognizePlayer(PlayerHealth health)
@@ -290,6 +495,7 @@ public sealed class MonsterFollowController : MonoBehaviour
         attackPending = true;
         actionUntil = Time.time + ClipLength("Attack");
         nextAttackTime = actionUntil + attackRecovery;
+        LastAttackEndTime = actionUntil;
     }
 
     // Called by Attack.anim on the first impact sprite, not when the wind-up begins.
@@ -298,7 +504,7 @@ public sealed class MonsterFollowController : MonoBehaviour
         if (!isActiveAndEnabled || !attackPending || CurrentHealth <= 0 || animationState != "Attack") return;
         attackPending = false;
         // The frame-34 swing is audible even if the player has moved out of the hit range.
-        GameSoundService.PlayGangBAttack();
+        if (usesGangBAnimationSounds) GameSoundService.PlayGangBAttack();
         if (attackSensor == null || !attackSensor.HasPlayer || playerHealth == null
             || playerHealth.IsDead || PlayerSkills.IsHiddenFromMonsters(playerHealth)
             || Time.time < skillStaggerUntil || IsSightBlocked()) return;
@@ -310,11 +516,15 @@ public sealed class MonsterFollowController : MonoBehaviour
     public void TakeDamage(int damage)
     {
         if (damage <= 0 || CurrentHealth <= 0) return;
+        lungeUntil = 0f; // any hit cancels a lunge in progress
 
         CurrentHealth = tutorialProtected ? 999 : Mathf.Max(0, CurrentHealth - damage);
+#if UNITY_EDITOR
         Debug.Log($"[Monster] {name} HP: {CurrentHealth} / {maxHealth}", this);
+#endif
+        if (CurrentHealth > 0 && soundSet != MonsterSoundSet.Gang) MonsterProfileAudio.PlayMonsterHit(soundSet, transform.position, this, !impactHitInProgress);
         if (CurrentHealth == 0) Die();
-        else if (!IsAttacking)
+        else if (!IsAttacking && (rifle == null || !rifle.AbsorbHit(CurrentHealth, maxHealth)))
         {
             Stop();
             PlayAnimation("Damaged", true);
@@ -322,16 +532,22 @@ public sealed class MonsterFollowController : MonoBehaviour
         }
     }
 
-    public void TakeMeleeDamage(int damage, float direction)
+    public void TakeMeleeDamage(int damage, float direction) => TakeMeleeDamage(damage, direction, false);
+
+    // guardable: the player's own melee swing (grenades, thrown daggers and the shockwave pass false and are never blocked).
+    public void TakeMeleeDamage(int damage, float direction, bool guardable)
     {
         if (damage <= 0 || CurrentHealth <= 0) return;
+        if (guardable && rifle != null && rifle.TryGuard(direction)) return;   // blocked: no damage, no flinch
         bool attacking = IsAttacking;
         hitStopUntil = attacking ? 0f : Time.unscaledTime + hitStopDuration;
         knockbackUntil = attacking ? 0f : Time.time + hitStopDuration + knockbackDuration;
         knockbackDirection = Mathf.Sign(direction);
         patrolStartX = body.position.x;
         BeginPatrolWait();
-        TakeDamage(damage);
+        impactHitInProgress = true;
+        try { TakeDamage(damage); }
+        finally { impactHitInProgress = false; }
         if (hitFeedback != null) StopCoroutine(hitFeedback);
         hitFeedback = StartCoroutine(HitFeedback());
     }
@@ -341,6 +557,7 @@ public sealed class MonsterFollowController : MonoBehaviour
         if (!isActiveAndEnabled || damage <= 0 || CurrentHealth <= 0) return;
         // Shockwave interrupts wind-up; ordinary melee keeps its existing super-armor rules.
         attackPending = false;
+        if (rifle != null) rifle.Cancel();
         actionUntil = 0f;
         PlayAnimation("Idle", true);
         skillPushVelocity = (direction < 0f ? -1f : 1f) * Mathf.Max(0f, pushSpeed);
@@ -393,20 +610,23 @@ public sealed class MonsterFollowController : MonoBehaviour
 
     private void Die()
     {
+        if (rifle != null) rifle.Cancel();
         deathLandingPlayed = false;
         if (movementSoundSource != null) movementSoundSource.Stop();
-        QuestJournal.Record("kill", "monster", 1);
+        if (soundSet != MonsterSoundSet.Gang) MonsterProfileAudio.PlayMonsterDeath(soundSet, transform.position);
+        if (!IsDevelopmentSpawn) QuestJournal.Record("kill", "monster", 1);
         Stop();
-        CreateDrops();
+        if (!IsDevelopmentSpawn) CreateDrops();
         foreach (var collider in GetComponentsInChildren<Collider2D>()) collider.enabled = false;
         body.simulated = false;
         StartCoroutine(DeathSequence());
+        Died?.Invoke();
     }
 
     // The GangB body Dead clip calls this at frame 32.
     public void OnDeathLanding(float volume)
     {
-        if (CurrentHealth > 0 || deathLandingPlayed) return;
+        if (!usesGangBAnimationSounds || CurrentHealth > 0 || deathLandingPlayed) return;
         deathLandingPlayed = true;
         GameSoundService.PlayDeathLanding(volume);
     }
@@ -459,7 +679,7 @@ public sealed class MonsterFollowController : MonoBehaviour
             spriteRenderer.flipX = direction > 0f;
     }
 
-    private bool CanHearWalking => isActiveAndEnabled && CurrentHealth > 0
+    private bool CanHearWalking => usesGangBAnimationSounds && isActiveAndEnabled && CurrentHealth > 0
         && body != null && body.simulated && Mathf.Abs(body.linearVelocity.y) <= .2f
         && Time.timeScale > 0f && Time.time >= actionUntil && Time.time >= skillStaggerUntil
         && Time.time >= knockbackUntil && Time.unscaledTime >= hitStopUntil

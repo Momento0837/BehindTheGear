@@ -16,6 +16,12 @@ namespace BehindTheGear.HideOut
         {
             if (gameObject.scene.name == "Forest") gameObject.SetActive(false);
         }
+        private void OnEnable()
+        {
+            // Hide only the authored map icon; the trigger and Enter event stay active.
+            if (gameObject.scene.name == "Market" && TryGetComponent<SpriteRenderer>(out var icon))
+                icon.enabled = false;
+        }
         public void Enter()
         {
             if (entering || settings == null) return;
@@ -76,6 +82,13 @@ namespace BehindTheGear.HideOut
             => EnterRoom<TreatmentRoomScene>(view, TreatmentRoomScene.ScenePath, "TreatmentScene",
                 "치료실 컨트롤러가 없습니다. Tools > HideOut > Build Treatment room을 실행하세요.",
                 v => v.OpenFacilityPanelFallback(Facility.Clinic));
+
+        public static IEnumerator EnterPotionRoom(HideOutScene view)
+            => EnterRoom<PotionRoomScene>(view, PotionRoomScene.ScenePath, "PotionScene",
+                "물약 보관대 컨트롤러가 없습니다.",
+                v => v.OpenFacilityPanelFallback(Facility.Potions));
+
+        public static IEnumerator ExitPotionRoom(PotionRoomScene room) => ExitRoom(room);
 
         public static IEnumerator ExitTraining(ScareCrowTrainingScene training) => ExitRoom(training);
         public static IEnumerator ExitTreatment(TreatmentRoomScene room) => ExitRoom(room);

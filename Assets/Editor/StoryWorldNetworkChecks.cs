@@ -267,8 +267,9 @@ public static class StoryWorldNetworkChecks
         var flowPortal = typeof(StorySceneFlow).GetField("portal", instanceFlags);
         var presentation = typeof(ScenePortal2D).GetField("presentationReady", instanceFlags);
         var sync = typeof(ScenePortal2D).GetMethod("SyncLights", instanceFlags);
+        var boundLights = typeof(ScenePortal2D).GetField("authoredLights", instanceFlags);
         Require(attach != null && select != null && flowMaps != null && flowPortal != null
-            && presentation != null && sync != null, "Story portal visibility entry points exist");
+            && presentation != null && sync != null && boundLights != null, "Story portal visibility entry points exist");
 
         foreach (var group in maps.Values.GroupBy(map => map.Root.gameObject.scene))
         {
@@ -281,6 +282,8 @@ public static class StoryWorldNetworkChecks
             var lights = objects.SelectMany(go => go.GetComponents<Light2D>()).ToArray();
             var enabled = lights.ToDictionary(light => light, light => light.enabled);
             var markers = sceneMaps.SelectMany(map => map.GetPortalMarkers()).Distinct().ToArray();
+            var markerPositions = markers.ToDictionary(marker => marker, marker => marker.position);
+            var runtimeStoryMarkers = new HashSet<Transform>();
             var originalPortals = objects.SelectMany(go => go.GetComponents<ScenePortal2D>()).ToArray();
             var environment = lights.Where(light => !markers.Any(marker => light.transform == marker || light.transform.IsChildOf(marker))).ToArray();
             GameObject fixture = null, flowHost = null;
@@ -354,8 +357,28 @@ public static class StoryWorldNetworkChecks
                     CheckLocked(id);
                     if (id != 1 && id != 2 && id != 3) continue; // Selena/delivery chapters stay locked.
                     var map = sceneMaps.Single(candidate => candidate.Id == id);
-                    var marker = map.GetMarker("Portal", 0, false);
-                    Require(marker != null, "Story map has its explicit authored exit: " + id);
+                    var authoredMarker = map.GetMarker("Portal", 0, false);
+                    Require(authoredMarker != null, "Story map has its explicit authored exit: " + id);
+                    var binding = (List<GameObject>)boundLights.GetValue(exit);
+                    Require(binding.Count == 1 && binding[0] != null, "Story selector binds exactly one light: " + id);
+                    var marker = binding[0].transform;
+                    if (id == 2 && authoredMarker.position.x < -8f)
+                    {
+                        Require(marker != authoredMarker && marker.name == "Opening Garbage Portal Light"
+                            && marker.parent == authoredMarker.parent && Mathf.Abs(marker.position.x + 7.57f) < .001f,
+                            "Short Garbage tutorial uses its own original-position runtime light");
+                        Require(Mathf.Abs(marker.position.y - authoredMarker.position.y) < .001f
+                            && Mathf.Abs(marker.position.z - authoredMarker.position.z) < .001f,
+                            "Garbage tutorial copy preserves authored light height and depth");
+                        runtimeStoryMarkers.Add(marker);
+                        var sourceLights = authoredMarker.GetComponentsInChildren<Light2D>(true);
+                        var copyLights = marker.GetComponentsInChildren<Light2D>(true);
+                        Require(sourceLights.Length > 0 && copyLights.Length == sourceLights.Length
+                            && sourceLights.Select(LightConfiguration).SequenceEqual(copyLights.Select(LightConfiguration)),
+                            "Garbage tutorial copy preserves authored lighting settings");
+                    }
+                    else Require(marker == authoredMarker, "Other story maps bind their authored exit directly: " + id);
+                    Require(markerPositions.All(pair => pair.Key.position == pair.Value), "Story light binding never moves authored portal markers");
 
                     // Simulate the end of the presentation delay, without advancing any story,
                     // coroutine or frame. SyncLights must light the selector's binding only.
@@ -367,7 +390,8 @@ public static class StoryWorldNetworkChecks
                     CheckEnvironment();
                     presentation.SetValue(exit, false);
                     sync.Invoke(exit, null);
-                    Require(markers.All(other => !other.gameObject.activeSelf), "Presentation gate hides the bound marker again: " + id);
+                    Require(!marker.gameObject.activeSelf && markers.All(other => !other.gameObject.activeSelf),
+                        "Presentation gate hides the bound marker again: " + id);
 
                     // Exercise the public binding API directly as well: a different map's light
                     // must not be collected merely because the fixture is located beside it.
@@ -390,6 +414,8 @@ public static class StoryWorldNetworkChecks
             finally
             {
                 if (fixture != null) UnityEngine.Object.DestroyImmediate(fixture);
+                foreach (var marker in runtimeStoryMarkers)
+                    if (marker != null) UnityEngine.Object.DestroyImmediate(marker.gameObject);
                 if (flowHost != null) UnityEngine.Object.DestroyImmediate(flowHost);
                 foreach (var pair in active) if (pair.Key != null) pair.Key.SetActive(pair.Value);
                 foreach (var pair in enabled) if (pair.Key != null) pair.Key.enabled = pair.Value;

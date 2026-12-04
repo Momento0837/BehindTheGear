@@ -93,7 +93,7 @@ public sealed class SceneFadeTransition : MonoBehaviour
         yield return null;
     }
 
-    public static void LoadScene(string sceneName, float fadeDuration = .8f, Action<bool> onComplete = null, bool freezeGameplay = true, Action whenBlack = null, Func<bool> readyToReveal = null, bool fadeMusic = true)
+    public static void LoadScene(string sceneName, float fadeDuration = .8f, Action<bool> onComplete = null, bool freezeGameplay = true, Action whenBlack = null, Func<bool> readyToReveal = null, bool fadeMusic = true, Action beforeActivation = null)
     {
         if (instance == null) CreateRuntimeInstance();
 
@@ -103,7 +103,7 @@ public sealed class SceneFadeTransition : MonoBehaviour
             return;
         }
 
-        instance.StartCoroutine(instance.LoadRoutine(sceneName, fadeDuration, onComplete, freezeGameplay, whenBlack, readyToReveal, fadeMusic));
+        instance.StartCoroutine(instance.LoadRoutine(sceneName, fadeDuration, onComplete, freezeGameplay, whenBlack, readyToReveal, fadeMusic, beforeActivation));
     }
 
     public static IEnumerator FadeThrough(Action whileBlack, float duration = .8f, bool fadeMusic = true)
@@ -148,7 +148,7 @@ public sealed class SceneFadeTransition : MonoBehaviour
         }
     }
 
-    private IEnumerator LoadRoutine(string sceneName, float fadeDuration, Action<bool> onComplete, bool freezeGameplay, Action whenBlack, Func<bool> readyToReveal, bool fadeMusic)
+    private IEnumerator LoadRoutine(string sceneName, float fadeDuration, Action<bool> onComplete, bool freezeGameplay, Action whenBlack, Func<bool> readyToReveal, bool fadeMusic, Action beforeActivation)
     {
         running = true;
         PrepareOverlay();
@@ -185,6 +185,12 @@ public sealed class SceneFadeTransition : MonoBehaviour
 
             while (load.progress < .9f) yield return null;
             yield return HoldOpaqueFrame();
+            if (beforeActivation != null)
+            {
+                // Replacement rigs are retired only after the destination has loaded successfully.
+                beforeActivation();
+                yield return null; // Allow deferred Destroy / persistent singleton cleanup before Awake in the next scene.
+            }
             load.allowSceneActivation = true;
             while (!load.isDone) yield return null;
             // Let scene startup finish before replacing authored room drops.

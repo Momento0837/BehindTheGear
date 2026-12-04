@@ -42,6 +42,7 @@ internal sealed class DeathFadeTransition : MonoBehaviour
     private static DeathFadeTransition instance;
     private Image fadeImage;
     private bool running;
+    internal static bool IsRunning => instance != null && instance.running;
     private BackgroundMusicTrack.ScreenFadeLease musicFade;
 
     public static void RevealCheckpoint()
@@ -101,10 +102,71 @@ internal sealed class DeathFadeTransition : MonoBehaviour
         {
             yield return Fade(0f, 1f, fadeDuration, progress => musicFade?.SetProgress(progress));
             RoomDropCache.Clear();
-            StorySceneFlow.RestartAtCombat = true;
-            yield return SceneManager.LoadSceneAsync("Forest");
-            // The opening quest presentation takes over the black screen before revealing combat.
-            while (running) yield return null;
+            if (StorySceneFlow.PrepareNetworkDeathRetry(out string retryScene, out int retryMap))
+            {
+                StorySceneFlow.RestartAtCombat = false;
+                // Only the final boss keeps its arena retry. Other unlocked maps return to the manual bed save.
+                if (retryMap != 7)
+                {
+                    if (SaveGameSession.TryContinueFromBedCheckpoint(() => SetAlpha(0f), out string reason))
+                    {
+                        fadeImage.raycastTarget = true;
+                        try
+                        {
+                            // SceneFade takes over the already-black cover before replacing the dead player rig.
+                            while (SaveGameSession.IsContinuing || SceneFadeTransition.IsRunning) yield return null;
+                        }
+                        finally
+                        {
+                            fadeImage.raycastTarget = false;
+                        }
+                        if (player == null)
+                        {
+                            // A successful load replaces the dead rig. Restore failures use Continue's save-menu fallback.
+                            SetAlpha(0f);
+                            running = false;
+                            yield break;
+                        }
+                        // Loading failed before activation, so the original scene/player were retained.
+                        // Continue cleared network travel state; prepare the existing retry again.
+                        StorySceneFlow.PrepareNetworkDeathRetry(out retryScene, out retryMap);
+                        SetAlpha(1f);
+                        reason = SaveGameSession.MenuMessage ?? "기지로 이동하지 못했습니다.";
+                    }
+                    Debug.LogWarning("[Death Checkpoint] " + reason + " 저장 파일을 유지하고 현재 구역에서 재시도합니다.");
+                }
+                var retryControls = player.GetComponent<PlayerControlLock>();
+                var retryInventory = player.GetComponent<InventoryUI>();
+                bool inventoryEnabled = retryInventory != null && retryInventory.enabled;
+                retryControls?.Acquire();
+                if (retryInventory != null) { retryInventory.CloseForStoryDialogue(); retryInventory.enabled = false; }
+                fadeImage.raycastTarget = true;
+                try
+                {
+                    using (GameplayTimePause.Acquire())
+                    {
+                        yield return SceneManager.LoadSceneAsync(retryScene);
+                        // Map selection and grounding must finish below the opaque cover.
+                        while (!StorySceneFlow.NetworkDeathRetryReady(retryMap)) yield return null;
+                        yield return null;
+                        yield return Fade(1f, 0f, fadeDuration);
+                    }
+                }
+                finally
+                {
+                    retryControls?.Release();
+                    if (retryInventory != null) retryInventory.enabled = inventoryEnabled;
+                    fadeImage.raycastTarget = false;
+                    running = false;
+                }
+            }
+            else
+            {
+                StorySceneFlow.RestartAtCombat = true;
+                yield return SceneManager.LoadSceneAsync("Forest");
+                // The opening quest presentation takes over the black screen before revealing combat.
+                while (running) yield return null;
+            }
         }
         finally
         {

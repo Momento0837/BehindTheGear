@@ -1,0 +1,1705 @@
+[
+ {
+  "event": "returned",
+  "health": "healthy",
+  "stamina": "fresh",
+  "clinic": "any",
+  "potion": "any",
+  "map": "포레스트",
+  "gear": "any",
+  "id": "returned_01",
+  "description": "필드에서 귀환 · 건강 · 기운 있음 · 다녀온 곳: 포레스트",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "returned",
+   "playerVisible": true,
+   "apparentHealth": "healthy",
+   "apparentStamina": "fresh",
+   "lastMap": "포레스트"
+  }
+ },
+ {
+  "event": "returned",
+  "health": "healthy",
+  "stamina": "fresh",
+  "clinic": "any",
+  "potion": "any",
+  "map": "가베지",
+  "gear": "any",
+  "id": "returned_02",
+  "description": "필드에서 귀환 · 건강 · 기운 있음 · 다녀온 곳: 가베지",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "returned",
+   "playerVisible": true,
+   "apparentHealth": "healthy",
+   "apparentStamina": "fresh",
+   "lastMap": "가베지"
+  }
+ },
+ {
+  "event": "returned",
+  "health": "healthy",
+  "stamina": "fresh",
+  "clinic": "any",
+  "potion": "any",
+  "map": "마켓",
+  "gear": "any",
+  "id": "returned_03",
+  "description": "필드에서 귀환 · 건강 · 기운 있음 · 다녀온 곳: 마켓",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "returned",
+   "playerVisible": true,
+   "apparentHealth": "healthy",
+   "apparentStamina": "fresh",
+   "lastMap": "마켓"
+  }
+ },
+ {
+  "event": "returned",
+  "health": "healthy",
+  "stamina": "fresh",
+  "clinic": "any",
+  "potion": "any",
+  "map": "거주구역",
+  "gear": "any",
+  "id": "returned_04",
+  "description": "필드에서 귀환 · 건강 · 기운 있음 · 다녀온 곳: 거주구역",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "returned",
+   "playerVisible": true,
+   "apparentHealth": "healthy",
+   "apparentStamina": "fresh",
+   "lastMap": "거주구역"
+  }
+ },
+ {
+  "event": "returned",
+  "health": "healthy",
+  "stamina": "fresh",
+  "clinic": "any",
+  "potion": "any",
+  "map": "",
+  "gear": "any",
+  "id": "returned_05",
+  "description": "필드에서 귀환 · 건강 · 기운 있음 · 다녀온 곳: 모름",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "returned",
+   "playerVisible": true,
+   "apparentHealth": "healthy",
+   "apparentStamina": "fresh",
+   "lastMap": ""
+  }
+ },
+ {
+  "event": "returned",
+  "health": "healthy",
+  "stamina": "tired",
+  "clinic": "any",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "returned_06",
+  "description": "필드에서 귀환 · 건강 · 조금 지침",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "returned",
+   "playerVisible": true,
+   "apparentHealth": "healthy",
+   "apparentStamina": "tired",
+   "lastMap": ""
+  }
+ },
+ {
+  "event": "returned",
+  "health": "healthy",
+  "stamina": "exhausted",
+  "clinic": "any",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "returned_07",
+  "description": "필드에서 귀환 · 건강 · 많이 지침",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "returned",
+   "playerVisible": true,
+   "apparentHealth": "healthy",
+   "apparentStamina": "exhausted",
+   "lastMap": ""
+  }
+ },
+ {
+  "event": "returned",
+  "health": "slightly_hurt",
+  "stamina": "fresh",
+  "clinic": "any",
+  "potion": "any",
+  "map": "포레스트",
+  "gear": "any",
+  "id": "returned_08",
+  "description": "필드에서 귀환 · 가볍게 다침 · 기운 있음 · 다녀온 곳: 포레스트",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "returned",
+   "playerVisible": true,
+   "apparentHealth": "slightly_hurt",
+   "apparentStamina": "fresh",
+   "lastMap": "포레스트"
+  }
+ },
+ {
+  "event": "returned",
+  "health": "slightly_hurt",
+  "stamina": "fresh",
+  "clinic": "any",
+  "potion": "any",
+  "map": "가베지",
+  "gear": "any",
+  "id": "returned_09",
+  "description": "필드에서 귀환 · 가볍게 다침 · 기운 있음 · 다녀온 곳: 가베지",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "returned",
+   "playerVisible": true,
+   "apparentHealth": "slightly_hurt",
+   "apparentStamina": "fresh",
+   "lastMap": "가베지"
+  }
+ },
+ {
+  "event": "returned",
+  "health": "slightly_hurt",
+  "stamina": "fresh",
+  "clinic": "any",
+  "potion": "any",
+  "map": "마켓",
+  "gear": "any",
+  "id": "returned_10",
+  "description": "필드에서 귀환 · 가볍게 다침 · 기운 있음 · 다녀온 곳: 마켓",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "returned",
+   "playerVisible": true,
+   "apparentHealth": "slightly_hurt",
+   "apparentStamina": "fresh",
+   "lastMap": "마켓"
+  }
+ },
+ {
+  "event": "returned",
+  "health": "slightly_hurt",
+  "stamina": "fresh",
+  "clinic": "any",
+  "potion": "any",
+  "map": "거주구역",
+  "gear": "any",
+  "id": "returned_11",
+  "description": "필드에서 귀환 · 가볍게 다침 · 기운 있음 · 다녀온 곳: 거주구역",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "returned",
+   "playerVisible": true,
+   "apparentHealth": "slightly_hurt",
+   "apparentStamina": "fresh",
+   "lastMap": "거주구역"
+  }
+ },
+ {
+  "event": "returned",
+  "health": "slightly_hurt",
+  "stamina": "fresh",
+  "clinic": "any",
+  "potion": "any",
+  "map": "",
+  "gear": "any",
+  "id": "returned_12",
+  "description": "필드에서 귀환 · 가볍게 다침 · 기운 있음 · 다녀온 곳: 모름",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "returned",
+   "playerVisible": true,
+   "apparentHealth": "slightly_hurt",
+   "apparentStamina": "fresh",
+   "lastMap": ""
+  }
+ },
+ {
+  "event": "returned",
+  "health": "slightly_hurt",
+  "stamina": "tired+",
+  "clinic": "any",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "returned_13",
+  "description": "필드에서 귀환 · 가볍게 다침 · 지침(조금·많이)",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "returned",
+   "playerVisible": true,
+   "apparentHealth": "slightly_hurt",
+   "apparentStamina": "tired",
+   "lastMap": ""
+  }
+ },
+ {
+  "event": "returned",
+  "health": "hurt",
+  "stamina": "any",
+  "clinic": "ready",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "returned_14",
+  "description": "필드에서 귀환 · 다침 · 치료 부스 사용 가능",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "returned",
+   "playerVisible": true,
+   "apparentHealth": "hurt",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "clinicStatus": "ready"
+  }
+ },
+ {
+  "event": "returned",
+  "health": "hurt",
+  "stamina": "any",
+  "clinic": "wait",
+  "potion": "ready",
+  "map": "any",
+  "gear": "any",
+  "id": "returned_15",
+  "description": "필드에서 귀환 · 다침 · 치료 부스 대기 중 · 보관대 물약 있음",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "returned",
+   "playerVisible": true,
+   "apparentHealth": "hurt",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "clinicStatus": "cooldown_wait",
+   "potionDelivery": "ready"
+  }
+ },
+ {
+  "event": "returned",
+  "health": "hurt",
+  "stamina": "any",
+  "clinic": "wait",
+  "potion": "none",
+  "map": "any",
+  "gear": "any",
+  "id": "returned_16",
+  "description": "필드에서 귀환 · 다침 · 치료 부스 대기 중 · 보관대 물약 없음",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "returned",
+   "playerVisible": true,
+   "apparentHealth": "hurt",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "clinicStatus": "cooldown_wait",
+   "potionDelivery": "cooldown_wait"
+  }
+ },
+ {
+  "event": "returned",
+  "health": "badly_hurt",
+  "stamina": "any",
+  "clinic": "ready",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "returned_17",
+  "description": "필드에서 귀환 · 많이 다침 · 치료 부스 사용 가능",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "returned",
+   "playerVisible": true,
+   "apparentHealth": "badly_hurt",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "clinicStatus": "ready"
+  }
+ },
+ {
+  "event": "returned",
+  "health": "badly_hurt",
+  "stamina": "any",
+  "clinic": "wait",
+  "potion": "ready",
+  "map": "any",
+  "gear": "any",
+  "id": "returned_18",
+  "description": "필드에서 귀환 · 많이 다침 · 치료 부스 대기 중 · 보관대 물약 있음",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "returned",
+   "playerVisible": true,
+   "apparentHealth": "badly_hurt",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "clinicStatus": "cooldown_wait",
+   "potionDelivery": "ready"
+  }
+ },
+ {
+  "event": "returned",
+  "health": "badly_hurt",
+  "stamina": "any",
+  "clinic": "wait",
+  "potion": "none",
+  "map": "any",
+  "gear": "any",
+  "id": "returned_19",
+  "description": "필드에서 귀환 · 많이 다침 · 치료 부스 대기 중 · 보관대 물약 없음",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "returned",
+   "playerVisible": true,
+   "apparentHealth": "badly_hurt",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "clinicStatus": "cooldown_wait",
+   "potionDelivery": "cooldown_wait"
+  }
+ },
+ {
+  "event": "returned",
+  "health": "critical",
+  "stamina": "any",
+  "clinic": "ready",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "returned_20",
+  "description": "필드에서 귀환 · 위독 · 치료 부스 사용 가능",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "returned",
+   "playerVisible": true,
+   "apparentHealth": "critical",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "clinicStatus": "ready"
+  }
+ },
+ {
+  "event": "returned",
+  "health": "critical",
+  "stamina": "any",
+  "clinic": "wait",
+  "potion": "ready",
+  "map": "any",
+  "gear": "any",
+  "id": "returned_21",
+  "description": "필드에서 귀환 · 위독 · 치료 부스 대기 중 · 보관대 물약 있음",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "returned",
+   "playerVisible": true,
+   "apparentHealth": "critical",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "clinicStatus": "cooldown_wait",
+   "potionDelivery": "ready"
+  }
+ },
+ {
+  "event": "returned",
+  "health": "critical",
+  "stamina": "any",
+  "clinic": "wait",
+  "potion": "none",
+  "map": "any",
+  "gear": "any",
+  "id": "returned_22",
+  "description": "필드에서 귀환 · 위독 · 치료 부스 대기 중 · 보관대 물약 없음",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "returned",
+   "playerVisible": true,
+   "apparentHealth": "critical",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "clinicStatus": "cooldown_wait",
+   "potionDelivery": "cooldown_wait"
+  }
+ },
+ {
+  "event": "clinic_ready",
+  "health": "healthy",
+  "stamina": "fresh",
+  "clinic": "any",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "clinic_ready_01",
+  "description": "치료 부스 방문(사용 가능) · 건강 · 기운 있음",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "clinic_ready",
+   "playerVisible": true,
+   "apparentHealth": "healthy",
+   "apparentStamina": "fresh",
+   "lastMap": ""
+  }
+ },
+ {
+  "event": "clinic_ready",
+  "health": "healthy",
+  "stamina": "tired",
+  "clinic": "any",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "clinic_ready_02",
+  "description": "치료 부스 방문(사용 가능) · 건강 · 조금 지침",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "clinic_ready",
+   "playerVisible": true,
+   "apparentHealth": "healthy",
+   "apparentStamina": "tired",
+   "lastMap": ""
+  }
+ },
+ {
+  "event": "clinic_ready",
+  "health": "healthy",
+  "stamina": "exhausted",
+  "clinic": "any",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "clinic_ready_03",
+  "description": "치료 부스 방문(사용 가능) · 건강 · 많이 지침",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "clinic_ready",
+   "playerVisible": true,
+   "apparentHealth": "healthy",
+   "apparentStamina": "exhausted",
+   "lastMap": ""
+  }
+ },
+ {
+  "event": "clinic_ready",
+  "health": "slightly_hurt",
+  "stamina": "any",
+  "clinic": "any",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "clinic_ready_04",
+  "description": "치료 부스 방문(사용 가능) · 가볍게 다침",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "clinic_ready",
+   "playerVisible": true,
+   "apparentHealth": "slightly_hurt",
+   "apparentStamina": "fresh",
+   "lastMap": ""
+  }
+ },
+ {
+  "event": "clinic_ready",
+  "health": "hurt",
+  "stamina": "any",
+  "clinic": "any",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "clinic_ready_05",
+  "description": "치료 부스 방문(사용 가능) · 다침",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "clinic_ready",
+   "playerVisible": true,
+   "apparentHealth": "hurt",
+   "apparentStamina": "fresh",
+   "lastMap": ""
+  }
+ },
+ {
+  "event": "clinic_ready",
+  "health": "badly_hurt",
+  "stamina": "any",
+  "clinic": "any",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "clinic_ready_06",
+  "description": "치료 부스 방문(사용 가능) · 많이 다침",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "clinic_ready",
+   "playerVisible": true,
+   "apparentHealth": "badly_hurt",
+   "apparentStamina": "fresh",
+   "lastMap": ""
+  }
+ },
+ {
+  "event": "clinic_ready",
+  "health": "critical",
+  "stamina": "any",
+  "clinic": "any",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "clinic_ready_07",
+  "description": "치료 부스 방문(사용 가능) · 위독",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "clinic_ready",
+   "playerVisible": true,
+   "apparentHealth": "critical",
+   "apparentStamina": "fresh",
+   "lastMap": ""
+  }
+ },
+ {
+  "event": "clinic_cooldown",
+  "health": "healthy",
+  "stamina": "fresh",
+  "clinic": "any",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "clinic_cooldown_01",
+  "description": "치료 부스 방문(대기 중) · 건강 · 기운 있음",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "clinic_cooldown",
+   "playerVisible": true,
+   "apparentHealth": "healthy",
+   "apparentStamina": "fresh",
+   "lastMap": ""
+  }
+ },
+ {
+  "event": "clinic_cooldown",
+  "health": "healthy",
+  "stamina": "tired+",
+  "clinic": "any",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "clinic_cooldown_02",
+  "description": "치료 부스 방문(대기 중) · 건강 · 지침(조금·많이)",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "clinic_cooldown",
+   "playerVisible": true,
+   "apparentHealth": "healthy",
+   "apparentStamina": "tired",
+   "lastMap": ""
+  }
+ },
+ {
+  "event": "clinic_cooldown",
+  "health": "slightly_hurt",
+  "stamina": "any",
+  "clinic": "any",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "clinic_cooldown_03",
+  "description": "치료 부스 방문(대기 중) · 가볍게 다침",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "clinic_cooldown",
+   "playerVisible": true,
+   "apparentHealth": "slightly_hurt",
+   "apparentStamina": "fresh",
+   "lastMap": ""
+  }
+ },
+ {
+  "event": "clinic_cooldown",
+  "health": "hurt",
+  "stamina": "any",
+  "clinic": "wait",
+  "potion": "ready",
+  "map": "any",
+  "gear": "any",
+  "id": "clinic_cooldown_04",
+  "description": "치료 부스 방문(대기 중) · 다침 · 치료 부스 대기 중 · 보관대 물약 있음",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "clinic_cooldown",
+   "playerVisible": true,
+   "apparentHealth": "hurt",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "clinicStatus": "cooldown_wait",
+   "potionDelivery": "ready"
+  }
+ },
+ {
+  "event": "clinic_cooldown",
+  "health": "hurt",
+  "stamina": "any",
+  "clinic": "wait",
+  "potion": "none",
+  "map": "any",
+  "gear": "any",
+  "id": "clinic_cooldown_05",
+  "description": "치료 부스 방문(대기 중) · 다침 · 치료 부스 대기 중 · 보관대 물약 없음",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "clinic_cooldown",
+   "playerVisible": true,
+   "apparentHealth": "hurt",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "clinicStatus": "cooldown_wait",
+   "potionDelivery": "cooldown_wait"
+  }
+ },
+ {
+  "event": "clinic_cooldown",
+  "health": "badly_hurt",
+  "stamina": "any",
+  "clinic": "wait",
+  "potion": "ready",
+  "map": "any",
+  "gear": "any",
+  "id": "clinic_cooldown_06",
+  "description": "치료 부스 방문(대기 중) · 많이 다침 · 치료 부스 대기 중 · 보관대 물약 있음",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "clinic_cooldown",
+   "playerVisible": true,
+   "apparentHealth": "badly_hurt",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "clinicStatus": "cooldown_wait",
+   "potionDelivery": "ready"
+  }
+ },
+ {
+  "event": "clinic_cooldown",
+  "health": "badly_hurt",
+  "stamina": "any",
+  "clinic": "wait",
+  "potion": "none",
+  "map": "any",
+  "gear": "any",
+  "id": "clinic_cooldown_07",
+  "description": "치료 부스 방문(대기 중) · 많이 다침 · 치료 부스 대기 중 · 보관대 물약 없음",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "clinic_cooldown",
+   "playerVisible": true,
+   "apparentHealth": "badly_hurt",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "clinicStatus": "cooldown_wait",
+   "potionDelivery": "cooldown_wait"
+  }
+ },
+ {
+  "event": "clinic_cooldown",
+  "health": "critical",
+  "stamina": "any",
+  "clinic": "wait",
+  "potion": "ready",
+  "map": "any",
+  "gear": "any",
+  "id": "clinic_cooldown_08",
+  "description": "치료 부스 방문(대기 중) · 위독 · 치료 부스 대기 중 · 보관대 물약 있음",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "clinic_cooldown",
+   "playerVisible": true,
+   "apparentHealth": "critical",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "clinicStatus": "cooldown_wait",
+   "potionDelivery": "ready"
+  }
+ },
+ {
+  "event": "clinic_cooldown",
+  "health": "critical",
+  "stamina": "any",
+  "clinic": "wait",
+  "potion": "none",
+  "map": "any",
+  "gear": "any",
+  "id": "clinic_cooldown_09",
+  "description": "치료 부스 방문(대기 중) · 위독 · 치료 부스 대기 중 · 보관대 물약 없음",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "clinic_cooldown",
+   "playerVisible": true,
+   "apparentHealth": "critical",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "clinicStatus": "cooldown_wait",
+   "potionDelivery": "cooldown_wait"
+  }
+ },
+ {
+  "event": "after_heal",
+  "health": "healthy",
+  "stamina": "any",
+  "clinic": "any",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "after_heal_01",
+  "description": "치료 직후 · 건강 · 치료 부스는 방금 써서 대기 중",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "after_heal",
+   "playerVisible": true,
+   "apparentHealth": "healthy",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "clinicStatus": "cooldown_wait"
+  }
+ },
+ {
+  "event": "after_heal",
+  "health": "slightly_hurt",
+  "stamina": "any",
+  "clinic": "any",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "after_heal_02",
+  "description": "치료 직후 · 가볍게 다침 · 치료 부스는 방금 써서 대기 중",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "after_heal",
+   "playerVisible": true,
+   "apparentHealth": "slightly_hurt",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "clinicStatus": "cooldown_wait"
+  }
+ },
+ {
+  "event": "after_heal",
+  "health": "hurt",
+  "stamina": "any",
+  "clinic": "any",
+  "potion": "ready",
+  "map": "any",
+  "gear": "any",
+  "id": "after_heal_03",
+  "description": "치료 직후 · 다침 · 보관대 물약 있음 · 치료 부스는 방금 써서 대기 중",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "after_heal",
+   "playerVisible": true,
+   "apparentHealth": "hurt",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "potionDelivery": "ready",
+   "clinicStatus": "cooldown_wait"
+  }
+ },
+ {
+  "event": "after_heal",
+  "health": "hurt",
+  "stamina": "any",
+  "clinic": "any",
+  "potion": "none",
+  "map": "any",
+  "gear": "any",
+  "id": "after_heal_04",
+  "description": "치료 직후 · 다침 · 보관대 물약 없음 · 치료 부스는 방금 써서 대기 중",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "after_heal",
+   "playerVisible": true,
+   "apparentHealth": "hurt",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "potionDelivery": "cooldown_wait",
+   "clinicStatus": "cooldown_wait"
+  }
+ },
+ {
+  "event": "after_heal",
+  "health": "badly_hurt+",
+  "stamina": "any",
+  "clinic": "any",
+  "potion": "ready",
+  "map": "any",
+  "gear": "any",
+  "id": "after_heal_05",
+  "description": "치료 직후 · 많이 다침·위독 · 보관대 물약 있음 · 치료 부스는 방금 써서 대기 중",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "after_heal",
+   "playerVisible": true,
+   "apparentHealth": "badly_hurt",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "potionDelivery": "ready",
+   "clinicStatus": "cooldown_wait"
+  }
+ },
+ {
+  "event": "after_heal",
+  "health": "badly_hurt+",
+  "stamina": "any",
+  "clinic": "any",
+  "potion": "none",
+  "map": "any",
+  "gear": "any",
+  "id": "after_heal_06",
+  "description": "치료 직후 · 많이 다침·위독 · 보관대 물약 없음 · 치료 부스는 방금 써서 대기 중",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "after_heal",
+   "playerVisible": true,
+   "apparentHealth": "badly_hurt",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "potionDelivery": "cooldown_wait",
+   "clinicStatus": "cooldown_wait"
+  }
+ },
+ {
+  "event": "potion_refilled",
+  "health": "healthy",
+  "stamina": "fresh",
+  "clinic": "any",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "potion_refilled_01",
+  "description": "보관대 물약 채워짐 · 건강 · 기운 있음",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "potion_refilled",
+   "playerVisible": true,
+   "apparentHealth": "healthy",
+   "apparentStamina": "fresh",
+   "lastMap": ""
+  }
+ },
+ {
+  "event": "potion_refilled",
+  "health": "healthy",
+  "stamina": "tired+",
+  "clinic": "any",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "potion_refilled_02",
+  "description": "보관대 물약 채워짐 · 건강 · 지침(조금·많이)",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "potion_refilled",
+   "playerVisible": true,
+   "apparentHealth": "healthy",
+   "apparentStamina": "tired",
+   "lastMap": ""
+  }
+ },
+ {
+  "event": "potion_refilled",
+  "health": "slightly_hurt",
+  "stamina": "any",
+  "clinic": "any",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "potion_refilled_03",
+  "description": "보관대 물약 채워짐 · 가볍게 다침",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "potion_refilled",
+   "playerVisible": true,
+   "apparentHealth": "slightly_hurt",
+   "apparentStamina": "fresh",
+   "lastMap": ""
+  }
+ },
+ {
+  "event": "potion_refilled",
+  "health": "hurt",
+  "stamina": "any",
+  "clinic": "ready",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "potion_refilled_04",
+  "description": "보관대 물약 채워짐 · 다침 · 치료 부스 사용 가능",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "potion_refilled",
+   "playerVisible": true,
+   "apparentHealth": "hurt",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "clinicStatus": "ready"
+  }
+ },
+ {
+  "event": "potion_refilled",
+  "health": "hurt",
+  "stamina": "any",
+  "clinic": "wait",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "potion_refilled_05",
+  "description": "보관대 물약 채워짐 · 다침 · 치료 부스 대기 중",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "potion_refilled",
+   "playerVisible": true,
+   "apparentHealth": "hurt",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "clinicStatus": "cooldown_wait"
+  }
+ },
+ {
+  "event": "potion_refilled",
+  "health": "badly_hurt",
+  "stamina": "any",
+  "clinic": "ready",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "potion_refilled_06",
+  "description": "보관대 물약 채워짐 · 많이 다침 · 치료 부스 사용 가능",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "potion_refilled",
+   "playerVisible": true,
+   "apparentHealth": "badly_hurt",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "clinicStatus": "ready"
+  }
+ },
+ {
+  "event": "potion_refilled",
+  "health": "badly_hurt",
+  "stamina": "any",
+  "clinic": "wait",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "potion_refilled_07",
+  "description": "보관대 물약 채워짐 · 많이 다침 · 치료 부스 대기 중",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "potion_refilled",
+   "playerVisible": true,
+   "apparentHealth": "badly_hurt",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "clinicStatus": "cooldown_wait"
+  }
+ },
+ {
+  "event": "potion_refilled",
+  "health": "critical",
+  "stamina": "any",
+  "clinic": "ready",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "potion_refilled_08",
+  "description": "보관대 물약 채워짐 · 위독 · 치료 부스 사용 가능",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "potion_refilled",
+   "playerVisible": true,
+   "apparentHealth": "critical",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "clinicStatus": "ready"
+  }
+ },
+ {
+  "event": "potion_refilled",
+  "health": "critical",
+  "stamina": "any",
+  "clinic": "wait",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "potion_refilled_09",
+  "description": "보관대 물약 채워짐 · 위독 · 치료 부스 대기 중",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "potion_refilled",
+   "playerVisible": true,
+   "apparentHealth": "critical",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "clinicStatus": "cooldown_wait"
+  }
+ },
+ {
+  "event": "new_equipment",
+  "health": "healthy",
+  "stamina": "fresh",
+  "clinic": "any",
+  "potion": "any",
+  "map": "any",
+  "gear": "cloak",
+  "id": "new_equipment_01",
+  "description": "새 장비 장착 · 건강 · 기운 있음 · 새 장비: 헤진 망토",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "new_equipment",
+   "playerVisible": true,
+   "apparentHealth": "healthy",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "newEquipment": "헤진 망토",
+   "cloakDescription": "헤진 망토",
+   "cloakVisible": true
+  }
+ },
+ {
+  "event": "new_equipment",
+  "health": "healthy",
+  "stamina": "tired+",
+  "clinic": "any",
+  "potion": "any",
+  "map": "any",
+  "gear": "cloak",
+  "id": "new_equipment_02",
+  "description": "새 장비 장착 · 건강 · 지침(조금·많이) · 새 장비: 헤진 망토",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "new_equipment",
+   "playerVisible": true,
+   "apparentHealth": "healthy",
+   "apparentStamina": "tired",
+   "lastMap": "",
+   "newEquipment": "헤진 망토",
+   "cloakDescription": "헤진 망토",
+   "cloakVisible": true
+  }
+ },
+ {
+  "event": "new_equipment",
+  "health": "slightly_hurt",
+  "stamina": "any",
+  "clinic": "any",
+  "potion": "any",
+  "map": "any",
+  "gear": "cloak",
+  "id": "new_equipment_03",
+  "description": "새 장비 장착 · 가볍게 다침 · 새 장비: 헤진 망토",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "new_equipment",
+   "playerVisible": true,
+   "apparentHealth": "slightly_hurt",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "newEquipment": "헤진 망토",
+   "cloakDescription": "헤진 망토",
+   "cloakVisible": true
+  }
+ },
+ {
+  "event": "new_equipment",
+  "health": "hurt",
+  "stamina": "any",
+  "clinic": "any",
+  "potion": "any",
+  "map": "any",
+  "gear": "cloak",
+  "id": "new_equipment_04",
+  "description": "새 장비 장착 · 다침 · 새 장비: 헤진 망토",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "new_equipment",
+   "playerVisible": true,
+   "apparentHealth": "hurt",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "newEquipment": "헤진 망토",
+   "cloakDescription": "헤진 망토",
+   "cloakVisible": true
+  }
+ },
+ {
+  "event": "new_equipment",
+  "health": "healthy",
+  "stamina": "fresh",
+  "clinic": "any",
+  "potion": "any",
+  "map": "any",
+  "gear": "weapon",
+  "id": "new_equipment_05",
+  "description": "새 장비 장착 · 건강 · 기운 있음 · 새 장비: 연습용 무기",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "new_equipment",
+   "playerVisible": true,
+   "apparentHealth": "healthy",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "newEquipment": "연습용 무기",
+   "weaponName": "연습용 무기",
+   "weaponVisible": true
+  }
+ },
+ {
+  "event": "new_equipment",
+  "health": "healthy",
+  "stamina": "tired+",
+  "clinic": "any",
+  "potion": "any",
+  "map": "any",
+  "gear": "weapon",
+  "id": "new_equipment_06",
+  "description": "새 장비 장착 · 건강 · 지침(조금·많이) · 새 장비: 연습용 무기",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "new_equipment",
+   "playerVisible": true,
+   "apparentHealth": "healthy",
+   "apparentStamina": "tired",
+   "lastMap": "",
+   "newEquipment": "연습용 무기",
+   "weaponName": "연습용 무기",
+   "weaponVisible": true
+  }
+ },
+ {
+  "event": "new_equipment",
+  "health": "slightly_hurt",
+  "stamina": "any",
+  "clinic": "any",
+  "potion": "any",
+  "map": "any",
+  "gear": "weapon",
+  "id": "new_equipment_07",
+  "description": "새 장비 장착 · 가볍게 다침 · 새 장비: 연습용 무기",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "new_equipment",
+   "playerVisible": true,
+   "apparentHealth": "slightly_hurt",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "newEquipment": "연습용 무기",
+   "weaponName": "연습용 무기",
+   "weaponVisible": true
+  }
+ },
+ {
+  "event": "new_equipment",
+  "health": "hurt",
+  "stamina": "any",
+  "clinic": "any",
+  "potion": "any",
+  "map": "any",
+  "gear": "weapon",
+  "id": "new_equipment_08",
+  "description": "새 장비 장착 · 다침 · 새 장비: 연습용 무기",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "new_equipment",
+   "playerVisible": true,
+   "apparentHealth": "hurt",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "newEquipment": "연습용 무기",
+   "weaponName": "연습용 무기",
+   "weaponVisible": true
+  }
+ },
+ {
+  "event": "new_equipment",
+  "health": "badly_hurt",
+  "stamina": "any",
+  "clinic": "any",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "new_equipment_09",
+  "description": "새 장비 장착 · 많이 다침",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "new_equipment",
+   "playerVisible": true,
+   "apparentHealth": "badly_hurt",
+   "apparentStamina": "fresh",
+   "lastMap": ""
+  }
+ },
+ {
+  "event": "new_equipment",
+  "health": "critical",
+  "stamina": "any",
+  "clinic": "any",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "new_equipment_10",
+  "description": "새 장비 장착 · 위독",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "new_equipment",
+   "playerVisible": true,
+   "apparentHealth": "critical",
+   "apparentStamina": "fresh",
+   "lastMap": ""
+  }
+ },
+ {
+  "event": "leaving",
+  "health": "healthy",
+  "stamina": "fresh",
+  "clinic": "any",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "leaving_01",
+  "description": "필드로 나감 · 건강 · 기운 있음",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "leaving",
+   "playerVisible": true,
+   "apparentHealth": "healthy",
+   "apparentStamina": "fresh",
+   "lastMap": ""
+  }
+ },
+ {
+  "event": "leaving",
+  "health": "healthy",
+  "stamina": "tired+",
+  "clinic": "any",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "leaving_02",
+  "description": "필드로 나감 · 건강 · 지침(조금·많이)",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "leaving",
+   "playerVisible": true,
+   "apparentHealth": "healthy",
+   "apparentStamina": "tired",
+   "lastMap": ""
+  }
+ },
+ {
+  "event": "leaving",
+  "health": "slightly_hurt",
+  "stamina": "any",
+  "clinic": "any",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "leaving_03",
+  "description": "필드로 나감 · 가볍게 다침",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "leaving",
+   "playerVisible": true,
+   "apparentHealth": "slightly_hurt",
+   "apparentStamina": "fresh",
+   "lastMap": ""
+  }
+ },
+ {
+  "event": "leaving",
+  "health": "hurt",
+  "stamina": "any",
+  "clinic": "ready",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "leaving_04",
+  "description": "필드로 나감 · 다침 · 치료 부스 사용 가능",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "leaving",
+   "playerVisible": true,
+   "apparentHealth": "hurt",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "clinicStatus": "ready"
+  }
+ },
+ {
+  "event": "leaving",
+  "health": "hurt",
+  "stamina": "any",
+  "clinic": "wait",
+  "potion": "ready",
+  "map": "any",
+  "gear": "any",
+  "id": "leaving_05",
+  "description": "필드로 나감 · 다침 · 치료 부스 대기 중 · 보관대 물약 있음",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "leaving",
+   "playerVisible": true,
+   "apparentHealth": "hurt",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "clinicStatus": "cooldown_wait",
+   "potionDelivery": "ready"
+  }
+ },
+ {
+  "event": "leaving",
+  "health": "hurt",
+  "stamina": "any",
+  "clinic": "wait",
+  "potion": "none",
+  "map": "any",
+  "gear": "any",
+  "id": "leaving_06",
+  "description": "필드로 나감 · 다침 · 치료 부스 대기 중 · 보관대 물약 없음",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "leaving",
+   "playerVisible": true,
+   "apparentHealth": "hurt",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "clinicStatus": "cooldown_wait",
+   "potionDelivery": "cooldown_wait"
+  }
+ },
+ {
+  "event": "leaving",
+  "health": "badly_hurt",
+  "stamina": "any",
+  "clinic": "ready",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "leaving_07",
+  "description": "필드로 나감 · 많이 다침 · 치료 부스 사용 가능",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "leaving",
+   "playerVisible": true,
+   "apparentHealth": "badly_hurt",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "clinicStatus": "ready"
+  }
+ },
+ {
+  "event": "leaving",
+  "health": "badly_hurt",
+  "stamina": "any",
+  "clinic": "wait",
+  "potion": "ready",
+  "map": "any",
+  "gear": "any",
+  "id": "leaving_08",
+  "description": "필드로 나감 · 많이 다침 · 치료 부스 대기 중 · 보관대 물약 있음",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "leaving",
+   "playerVisible": true,
+   "apparentHealth": "badly_hurt",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "clinicStatus": "cooldown_wait",
+   "potionDelivery": "ready"
+  }
+ },
+ {
+  "event": "leaving",
+  "health": "badly_hurt",
+  "stamina": "any",
+  "clinic": "wait",
+  "potion": "none",
+  "map": "any",
+  "gear": "any",
+  "id": "leaving_09",
+  "description": "필드로 나감 · 많이 다침 · 치료 부스 대기 중 · 보관대 물약 없음",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "leaving",
+   "playerVisible": true,
+   "apparentHealth": "badly_hurt",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "clinicStatus": "cooldown_wait",
+   "potionDelivery": "cooldown_wait"
+  }
+ },
+ {
+  "event": "leaving",
+  "health": "critical",
+  "stamina": "any",
+  "clinic": "ready",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "leaving_10",
+  "description": "필드로 나감 · 위독 · 치료 부스 사용 가능",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "leaving",
+   "playerVisible": true,
+   "apparentHealth": "critical",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "clinicStatus": "ready"
+  }
+ },
+ {
+  "event": "leaving",
+  "health": "critical",
+  "stamina": "any",
+  "clinic": "wait",
+  "potion": "ready",
+  "map": "any",
+  "gear": "any",
+  "id": "leaving_11",
+  "description": "필드로 나감 · 위독 · 치료 부스 대기 중 · 보관대 물약 있음",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "leaving",
+   "playerVisible": true,
+   "apparentHealth": "critical",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "clinicStatus": "cooldown_wait",
+   "potionDelivery": "ready"
+  }
+ },
+ {
+  "event": "leaving",
+  "health": "critical",
+  "stamina": "any",
+  "clinic": "wait",
+  "potion": "none",
+  "map": "any",
+  "gear": "any",
+  "id": "leaving_12",
+  "description": "필드로 나감 · 위독 · 치료 부스 대기 중 · 보관대 물약 없음",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "leaving",
+   "playerVisible": true,
+   "apparentHealth": "critical",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "clinicStatus": "cooldown_wait",
+   "potionDelivery": "cooldown_wait"
+  }
+ },
+ {
+  "event": "tired",
+  "health": "healthy",
+  "stamina": "tired",
+  "clinic": "any",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "tired_01",
+  "description": "지쳐서 방문 · 건강 · 조금 지침",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "tired",
+   "playerVisible": true,
+   "apparentHealth": "healthy",
+   "apparentStamina": "tired",
+   "lastMap": ""
+  }
+ },
+ {
+  "event": "tired",
+  "health": "healthy",
+  "stamina": "exhausted",
+  "clinic": "any",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "tired_02",
+  "description": "지쳐서 방문 · 건강 · 많이 지침",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "tired",
+   "playerVisible": true,
+   "apparentHealth": "healthy",
+   "apparentStamina": "exhausted",
+   "lastMap": ""
+  }
+ },
+ {
+  "event": "tired",
+  "health": "slightly_hurt",
+  "stamina": "tired",
+  "clinic": "any",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "tired_03",
+  "description": "지쳐서 방문 · 가볍게 다침 · 조금 지침",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "tired",
+   "playerVisible": true,
+   "apparentHealth": "slightly_hurt",
+   "apparentStamina": "tired",
+   "lastMap": ""
+  }
+ },
+ {
+  "event": "tired",
+  "health": "slightly_hurt",
+  "stamina": "exhausted",
+  "clinic": "any",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "tired_04",
+  "description": "지쳐서 방문 · 가볍게 다침 · 많이 지침",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "tired",
+   "playerVisible": true,
+   "apparentHealth": "slightly_hurt",
+   "apparentStamina": "exhausted",
+   "lastMap": ""
+  }
+ },
+ {
+  "event": "tired",
+  "health": "hurt",
+  "stamina": "any",
+  "clinic": "ready",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "tired_05",
+  "description": "지쳐서 방문 · 다침 · 치료 부스 사용 가능",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "tired",
+   "playerVisible": true,
+   "apparentHealth": "hurt",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "clinicStatus": "ready"
+  }
+ },
+ {
+  "event": "tired",
+  "health": "hurt",
+  "stamina": "any",
+  "clinic": "wait",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "tired_06",
+  "description": "지쳐서 방문 · 다침 · 치료 부스 대기 중",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "tired",
+   "playerVisible": true,
+   "apparentHealth": "hurt",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "clinicStatus": "cooldown_wait"
+  }
+ },
+ {
+  "event": "tired",
+  "health": "badly_hurt",
+  "stamina": "any",
+  "clinic": "ready",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "tired_07",
+  "description": "지쳐서 방문 · 많이 다침 · 치료 부스 사용 가능",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "tired",
+   "playerVisible": true,
+   "apparentHealth": "badly_hurt",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "clinicStatus": "ready"
+  }
+ },
+ {
+  "event": "tired",
+  "health": "badly_hurt",
+  "stamina": "any",
+  "clinic": "wait",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "tired_08",
+  "description": "지쳐서 방문 · 많이 다침 · 치료 부스 대기 중",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "tired",
+   "playerVisible": true,
+   "apparentHealth": "badly_hurt",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "clinicStatus": "cooldown_wait"
+  }
+ },
+ {
+  "event": "tired",
+  "health": "critical",
+  "stamina": "any",
+  "clinic": "ready",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "tired_09",
+  "description": "지쳐서 방문 · 위독 · 치료 부스 사용 가능",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "tired",
+   "playerVisible": true,
+   "apparentHealth": "critical",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "clinicStatus": "ready"
+  }
+ },
+ {
+  "event": "tired",
+  "health": "critical",
+  "stamina": "any",
+  "clinic": "wait",
+  "potion": "any",
+  "map": "any",
+  "gear": "any",
+  "id": "tired_10",
+  "description": "지쳐서 방문 · 위독 · 치료 부스 대기 중",
+  "gen_state": {
+   "npcId": "selena",
+   "event": "tired",
+   "playerVisible": true,
+   "apparentHealth": "critical",
+   "apparentStamina": "fresh",
+   "lastMap": "",
+   "clinicStatus": "cooldown_wait"
+  }
+ }
+]

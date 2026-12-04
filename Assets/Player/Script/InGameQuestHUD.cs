@@ -202,7 +202,7 @@ public sealed class InGameQuestHUD : MonoBehaviour
 
     public bool CanPresentOpening => questText != null && questRoot != null;
 
-    public IEnumerator PresentOpeningQuest(Action revealGameplay, bool playQuestSound = false)
+    public IEnumerator PresentOpeningQuest(Action revealGameplay, bool playQuestSound = false, bool startCovered = false)
     {
         if (!CanPresentOpening) { revealGameplay(); yield break; }
         var overlay = new GameObject("Opening Quest Black Screen", typeof(Canvas), typeof(CanvasScaler));
@@ -216,7 +216,7 @@ public sealed class InGameQuestHUD : MonoBehaviour
         blackRect.anchorMax = Vector2.one;
         blackRect.offsetMin = blackRect.offsetMax = Vector2.zero;
         var image = black.GetComponent<Image>();
-        image.color = Color.clear;
+        image.color = startCovered ? Color.black : Color.clear;
         image.raycastTarget = true;
         RectTransform rect = questRoot.GetComponent<RectTransform>();
         Vector3 homePosition = rect.localPosition;
@@ -229,8 +229,11 @@ public sealed class InGameQuestHUD : MonoBehaviour
         openingPresentation = true;
         try
         {
-            // Cover the held final video frame before restoring any gameplay UI.
-            float time = 0f;
+            // A new game inherits the incoming scene's black cover without exposing
+            // a gameplay frame or hiding the first quest glyph behind that scene fade.
+            if (startCovered)
+                while (SceneFadeTransition.IsRunning) yield return null;
+            float time = startCovered ? .45f : 0f;
             while (time < .45f)
             {
                 time += Time.unscaledDeltaTime;

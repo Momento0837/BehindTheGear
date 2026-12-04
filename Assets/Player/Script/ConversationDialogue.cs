@@ -30,6 +30,15 @@ public sealed class ConversationDialogue : MonoBehaviour
     [SerializeField] private CanvasGroup dialogueGroup;
     [SerializeField] private Image portraitImage;
     private DialoguePortraitLibrary portraitLibrary;
+    private readonly System.Collections.Generic.Dictionary<string, Sprite> speakerPortraitOverrides = new();
+
+    public void SetSpeakerPortrait(string speaker, Sprite portrait)
+    {
+        if (portrait != null) speakerPortraitOverrides[speaker.Trim()] = portrait;
+        else speakerPortraitOverrides.Remove(speaker.Trim());
+    }
+
+    public void ClearSpeakerPortraits() => speakerPortraitOverrides.Clear();
     private Image animatedPortrait;
     private SpriteRenderer portraitSource;
     [Tooltip("Separate UI text for the speaker name.")]
@@ -232,6 +241,7 @@ public sealed class ConversationDialogue : MonoBehaviour
     private void SetPortrait(string speaker, Sprite overrideSprite, string expression = null)
     {
         if (portraitImage == null) return;
+        if (overrideSprite == null) speakerPortraitOverrides.TryGetValue(speaker.Trim(), out overrideSprite);
         if (portraitLibrary == null) portraitLibrary = Resources.Load<DialoguePortraitLibrary>("Dialogue/Portraits");
         if (animatedPortrait == null)
         {
@@ -322,6 +332,7 @@ public sealed class ConversationDialogue : MonoBehaviour
         if (playerControlLock == null)
             playerControlLock = FindFirstObjectByType<PlayerControlLock>();
         CreateContinueIndicator();
+        holdSkip = DialogueHoldSkip.Attach(this, bodyText);
         SetVisible(false);
         LoadJson();
     }
@@ -711,9 +722,11 @@ public sealed class ConversationDialogue : MonoBehaviour
             yield return null;
     }
 
+    private DialogueHoldSkip holdSkip;
+
     private bool AdvancePressed()
     {
-        bool pressed = advanceRequested;
+        bool pressed = advanceRequested || (holdSkip != null && holdSkip.ConsumeStep());
         advanceRequested = false;
 
         return pressed;

@@ -217,7 +217,7 @@ public sealed partial class StorySceneFlow : MonoBehaviour
         var questHud = FindObjectsByType<InGameQuestHUD>(FindObjectsInactive.Include, FindObjectsSortMode.None)
             .FirstOrDefault(hud => hud.CanPresentOpening);
         if (cutscene != null && questHud != null)
-            cutscene.EndingTransition = reveal => questHud.PresentOpeningQuest(reveal, playQuestSound: true);
+            cutscene.EndingTransition = reveal => questHud.PresentOpeningQuest(reveal, playQuestSound: true, startCovered: true);
         foreach (var monster in monsters)
         {
             monster.ConfigureLoot(sceneLoot);
@@ -474,15 +474,8 @@ public sealed partial class StorySceneFlow : MonoBehaviour
     {
         ready = false;
         portal.SetActive(false);
-        if (cutscene == null)
-        {
-            TravelToChapter("Forest", StoryArrival.ForestFour);
-            yield break;
-        }
-        // Natural completion and skip both hold the video frame while this transition runs.
-        cutscene.EndingTransition = LeaveFinalCutscene;
-        yield return SceneFadeTransition.FadeThrough(() => cutscene.PlayFromInteraction());
-        while (cutscene.IsPlaying) yield return null;
+        // Keep the existing chapter arrival and failure recovery, without a video detour.
+        yield return LeaveFinalCutscene(null);
     }
 
     private IEnumerator LeaveFinalCutscene(System.Action revealGameplay)
@@ -504,11 +497,30 @@ public sealed partial class StorySceneFlow : MonoBehaviour
 
     private IEnumerator PlayVideo()
     {
-        if (cutscene == null) yield break;
-        cutscene.PlayFromInteraction();
-        // Arm before video reveal: its visible surface disappears before IsPlaying becomes false.
-        if (cutscene.IsPlaying) GameSoundService.PrepareOpeningForestAmbience();
-        while (cutscene.IsPlaying) yield return null;
+        if (cutscene != null)
+        {
+            cutscene.PlayFromInteraction();
+            // The legacy connection now owns only a black cover and the quest reveal.
+            if (cutscene.IsPlaying) GameSoundService.PrepareOpeningForestAmbience();
+            while (cutscene.IsPlaying) yield return null;
+        }
+        else
+        {
+            // Scene authors may remove the retired video object entirely.
+            var questHud = FindObjectsByType<InGameQuestHUD>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                .FirstOrDefault(hud => hud.CanPresentOpening);
+            var controls = player.GetComponent<PlayerControlLock>();
+            controls?.Acquire();
+            System.IDisposable pause = GameplayTimePause.Acquire();
+            try
+            {
+                if (questHud != null)
+                    yield return questHud.PresentOpeningQuest(() => { pause?.Dispose(); pause = null; },
+                        playQuestSound: true, startCovered: true);
+                else yield return SceneFadeTransition.FadeThrough(ControlHintAnimation.PreloadTutorials());
+            }
+            finally { pause?.Dispose(); controls?.Release(); }
+        }
         ShowLocation();
     }
 

@@ -127,7 +127,7 @@ public sealed class GameSoundService : MonoBehaviour
     }
 
     public static bool IsBaseScene(string sceneName) => sceneName == "Base_Test" || sceneName == "HideOutSystemScene"
-        || sceneName == "TreatmentScene" || sceneName == "ScareCrowScene";
+        || sceneName == "TreatmentScene" || sceneName == "ScareCrowScene" || sceneName == "PotionScene";
 
     public static bool IsMarketRoom(string sceneName, string scenePath, string room)
         => sceneName == "Market" && !string.IsNullOrEmpty(scenePath)

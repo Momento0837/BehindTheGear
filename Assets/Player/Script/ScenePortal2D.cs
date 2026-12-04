@@ -12,12 +12,15 @@ public sealed class ScenePortal2D : MonoBehaviour
     [SerializeField] private bool glowFacesRight = true;
     public bool GlowFacesRight => glowFacesRight;
     private readonly List<GameObject> authoredLights = new();
-    private ControlTutorialUI portalHint;
-    private bool presentationReady, hintUsed;
+    private WorldPortalHint portalHint;
+    private bool presentationReady;
     private bool scopedNetworkPortal;
     private bool hasAuthoredLightBinding;
     private Transform authoredMapRoot;
     public bool IsNetworkPortal => scopedNetworkPortal;
+    public WorldPortalHint WorldHint => portalHint;
+    public bool CanShowWorldHint => presentationReady && isActiveAndEnabled && IsOnVisibleMap
+        && GetComponent<Collider2D>()?.enabled == true && GetComponent<Interactable2D>().isActiveAndEnabled;
 
     public void BindAuthoredLight(Transform marker, Transform mapRoot)
     {
@@ -37,7 +40,6 @@ public sealed class ScenePortal2D : MonoBehaviour
     }
     private bool IsOnVisibleMap => !scopedNetworkPortal
         || authoredMapRoot != null && authoredMapRoot.gameObject.activeInHierarchy;
-    private Vector3 hintArea;
 
     public bool ContainsPlayer(GameObject actor)
     {
@@ -90,13 +92,21 @@ public sealed class ScenePortal2D : MonoBehaviour
         SyncLights();
         var player = FindFirstObjectByType<PlayerMovement2D>();
         while (player == null) { yield return null; player = FindFirstObjectByType<PlayerMovement2D>(); }
-        if (hintUsed) yield break;
-        foreach (var tutorial in FindObjectsByType<ControlTutorialUI>(FindObjectsSortMode.None))
-            if (tutorial.HandlesPortal(gameObject)) yield break;
-        portalHint = gameObject.AddComponent<ControlTutorialUI>();
-        portalHint.ArmPortal(gameObject);
-        portalHint.Begin(player, portalOnly: true);
+        EnsureWorldHint(player);
     }
+    public void EnsureWorldHint(PlayerMovement2D player)
+    {
+        if (player == null || !CanShowWorldHint) return;
+        if (portalHint == null)
+        {
+            var prefab = Resources.Load<GameObject>("ControlHints/Portal_W_Tutorial");
+            if (prefab == null) { Debug.LogError("[Portal] Missing Portal_W_Tutorial prefab.", this); return; }
+            var visual = Instantiate(prefab, transform, false);
+            portalHint = visual.GetComponent<WorldPortalHint>();
+        }
+        portalHint?.Bind(this, player);
+    }
+
     private void OnDisable()
     {
         StopAllCoroutines();
@@ -104,8 +114,8 @@ public sealed class ScenePortal2D : MonoBehaviour
         foreach (var light in authoredLights) if (light != null) light.SetActive(false);
         if (portalHint != null)
         {
-            portalHint.ClearPresentation();
-            Destroy(portalHint); portalHint = null;
+            portalHint.gameObject.SetActive(false);
+            Destroy(portalHint.gameObject); portalHint = null;
         }
     }
     private void SyncLights()
@@ -125,15 +135,14 @@ public sealed class ScenePortal2D : MonoBehaviour
     }
     public void CompleteHint()
     {
-        hintUsed = true;
-        portalHint?.CompletePortal();
+        // A used portal is still discoverable on the next visit; only its departure hides the prompt.
+        portalHint?.HideForTravel();
     }
 
     public void SetArea(float left, float right, float bottom = -4.5f, float top = 1.5f, bool lightFacesRight = true)
     {
         glowFacesRight = lightFacesRight;
         transform.position = new Vector3((left + right) * .5f, (bottom + top) * .5f, transform.position.z);
-        if (hintArea != transform.position) { hintUsed = false; hintArea = transform.position; }
         var box = GetComponent<BoxCollider2D>();
         var sprite = GetComponent<SpriteRenderer>();
         if (box == null || sprite == null || sprite.sprite == null) return;

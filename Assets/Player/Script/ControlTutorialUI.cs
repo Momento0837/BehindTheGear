@@ -12,18 +12,21 @@ public sealed class ControlTutorialUI : MonoBehaviour
     private ControlHintAnimation clip;
     private PlayerMovement2D player;
     private GameObject portal;
-    private bool portalUsed;
     private float started;
-    private bool portalPresentation, fromRight;
-    private PortalTutorialVisual portalVisual;
-    public bool IsPortalHintVisible { get; private set; }
+    public bool IsPortalHintVisible => portal != null && portal.GetComponent<ScenePortal2D>()?.WorldHint != null
+        && portal.GetComponent<ScenePortal2D>().WorldHint.Alpha > .001f;
     public GameObject PresentationRoot { get; private set; }
     private readonly Key[] movementKeys = { Key.W, Key.A, Key.S, Key.D, Key.Space };
 
-    public bool HandlesPortal(GameObject target) => portal == target && !portalUsed;
+    public bool HandlesPortal(GameObject target) => portal == target;
     public void Begin(PlayerMovement2D target, bool portalOnly = false)
     {
         player = target;
+        if (portalOnly)
+        {
+            portal?.GetComponent<ScenePortal2D>()?.EnsureWorldHint(player);
+            return;
+        }
         var root = new GameObject("Control Tutorial", typeof(Canvas), typeof(CanvasScaler));
         PresentationRoot = root;
         root.transform.SetParent(transform, false);
@@ -49,12 +52,11 @@ public sealed class ControlTutorialUI : MonoBehaviour
         rect.anchorMin = rect.anchorMax = new Vector2(0f, .5f);
         rect.pivot = new Vector2(0f, .5f);
         image.enabled = false;
-        StartCoroutine(portalOnly ? RunPortal() : Run());
+        StartCoroutine(Run());
     }
     public void ClearPresentation()
     {
         StopAllCoroutines();
-        IsPortalHintVisible = false;
         if (PresentationRoot == null) return;
         var root = PresentationRoot;
         PresentationRoot = null;
@@ -63,24 +65,22 @@ public sealed class ControlTutorialUI : MonoBehaviour
     }
     private void OnDestroy() => ClearPresentation();
 
-    public void ArmPortal(GameObject target) => portal = target;
-    public void CompletePortal() => portalUsed = true;
+    public void ArmPortal(GameObject target)
+    {
+        portal = target;
+        portal?.GetComponent<ScenePortal2D>()?.EnsureWorldHint(player);
+    }
+    public void CompletePortal() => portal?.GetComponent<ScenePortal2D>()?.CompleteHint();
     private void Update()
     {
         if (image != null && image.enabled && clip != null)
-            image.sprite = portalPresentation && portalVisual != null ? portalVisual.Frame(Time.unscaledTime - started) : clip.Frame(Time.unscaledTime - started);
+            image.sprite = clip.Frame(Time.unscaledTime - started);
     }
     private bool CanReadInput => player != null && player.enabled && !SceneFadeTransition.IsRunning
         && !(player.GetComponent<PlayerControlLock>()?.IsLocked ?? false);
     private void LateUpdate()
     {
         if (backdrop == null || image == null) return;
-        if (portalPresentation && (portal == null || !portal.activeInHierarchy))
-        {
-            image.enabled = backdrop.enabled = false;
-            IsPortalHintVisible = false;
-            return;
-        }
         backdrop.enabled = image.enabled;
         var background = backdrop.rectTransform;
         background.anchorMin = rect.anchorMin; background.anchorMax = rect.anchorMax;
@@ -99,8 +99,7 @@ public sealed class ControlTutorialUI : MonoBehaviour
     }
     private IEnumerator Slide(bool entering)
     {
-        float sign = fromRight ? -1f : 1f;
-        float from = rect.anchoredPosition.x, to = sign * (entering ? 24f : -rect.sizeDelta.x - 40f);
+        float from = rect.anchoredPosition.x, to = entering ? 24f : -rect.sizeDelta.x - 40f;
         float duration = entering ? .9f : .45f;
         for (float t = 0; t < duration; t += Time.unscaledDeltaTime)
         {
@@ -112,7 +111,7 @@ public sealed class ControlTutorialUI : MonoBehaviour
         {
             // Restart once fully on screen, so no frames are missed during the entrance.
             started = Time.unscaledTime;
-            image.sprite = portalPresentation && portalVisual != null ? portalVisual.Frame(0) : clip.Frame(0);
+            image.sprite = clip.Frame(0);
         }
         else image.enabled = false;
     }
@@ -149,47 +148,7 @@ public sealed class ControlTutorialUI : MonoBehaviour
         while (!CanReadInput || Mouse.current == null || !Mouse.current.leftButton.wasPressedThisFrame) yield return null;
         yield return FinishVisibleCycle();
         yield return Slide(false);
-        yield return RunPortal();
-    }
-    private bool InPortalRange => portal != null && player != null
-        && portal.GetComponent<ScenePortal2D>() != null && portal.GetComponent<ScenePortal2D>().ContainsPlayer(player.gameObject);
-    private void ShowPortalKey()
-    {
-        portalPresentation = true;
-        fromRight = portal.GetComponent<ScenePortal2D>().ExitDirection > 0;
-        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(fromRight ? 1 : 0, .5f);
-        if (portalVisual == null)
-        {
-            var prefab = Resources.Load<GameObject>("ControlHints/Portal_W_Tutorial");
-            if (prefab == null) throw new System.InvalidOperationException("Missing Portal_W_Tutorial prefab");
-            var visual = Instantiate(prefab, rect.parent);
-            portalVisual = visual.GetComponent<PortalTutorialVisual>();
-            image.enabled = false;
-            image = visual.GetComponent<Image>() ?? visual.AddComponent<Image>();
-            image.raycastTarget = false;
-            var shadow = Resources.Load<Shader>("Effects/TutorialHintShadow");
-            if (shadow != null) visual.AddComponent<MenuImageSoftEffect>().Configure(shadow, 0f, 30f, .5f);
-            rect = image.rectTransform;
-        }
-        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(fromRight ? 1 : 0, .5f);
-        clip = portalVisual.Animation;
-        rect.sizeDelta = portalVisual.Size * (portalVisual.DisplayWidth * DisplaySizeMultiplier / portalVisual.Size.x);
-        started = Time.unscaledTime;
-        image.sprite = portalVisual.Frame(0); image.color = Color.white; image.enabled = true;
-        rect.anchoredPosition = new Vector2((fromRight ? 1 : -1) * (rect.sizeDelta.x + 40), 0);
-    }
-    private IEnumerator RunPortal()
-    {
-        while (!portalUsed)
-        {
-            while (!portalUsed && !InPortalRange) yield return null;
-            if (portalUsed) yield break;
-            IsPortalHintVisible = true; ShowPortalKey();
-            // Complete each entrance/exit before checking range again. No cancelled lerps.
-            yield return Slide(true);
-            while (!portalUsed && InPortalRange) yield return null;
-            yield return Slide(false);
-            IsPortalHintVisible = false;
-        }
+        // Portal W is owned by ScenePortal2D as a world sprite, independent of this UI sequence.
+        ClearPresentation();
     }
 }

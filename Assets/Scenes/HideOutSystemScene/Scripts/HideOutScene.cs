@@ -20,10 +20,10 @@ namespace BehindTheGear.HideOut
         // Player-facing name of the whole-base overview (was "전체 하이드아웃").
         private const string BaseOverviewName = "기지 전체 지도";
         private const int StorageRowsPerPage = 10;
+        private TMP_Text testFacilityToggleLabel; // Legacy prefab binding, now the resource grant label.
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         [NonSerialized] private bool testFacilitiesUnlocked;
         private bool recruitmentBeforeTestUnlock;
-        private TMP_Text testFacilityToggleLabel;
         private int lastTestFacilityToggleFrame = -1;
 #endif
 
@@ -52,6 +52,8 @@ namespace BehindTheGear.HideOut
         public bool TrainingUpgradeVisible => trainingPanelParent != null && dummyPanel.activeSelf;
         [Tooltip("Clinic opens TreatmentScene (fade in, Eden at the booth) instead of the in-base upgrade panel.")]
         public bool useTreatmentRoom = true;
+        [Tooltip("Open the dedicated potion storage screen.")]
+        public bool usePotionRoom = true;
         // The existing upgrade panel can be lent to a facility room (TreatmentScene) and returned unchanged.
         private RectTransform upgradePanel;
         private TMP_Text upgradeBackLabel;
@@ -102,6 +104,7 @@ namespace BehindTheGear.HideOut
         public FacilityUpgradeEvent onFacilityUpgraded = new();
         private readonly Dictionary<Facility, Button> shortcutButtons = new();
         private readonly Dictionary<Facility, TMP_Text> shortcutLabels = new();
+        private readonly Dictionary<Facility, TMP_Text> shortcutLevelLabels = new();
         private bool editorPreview;
         private GameObject dummyPanel;
         private HideOutDummy dummy;
@@ -217,7 +220,7 @@ namespace BehindTheGear.HideOut
                 }
             }
 
-            SaveGameSession.Configure(settings);
+            SaveGameSession.Configure(settings, trainingPlayerPrefab);
             try { player.Initialize(settings, persistent == null && !HideOutTravel.CanReturn); }
             catch (Exception exception)
             {
@@ -259,7 +262,8 @@ namespace BehindTheGear.HideOut
                 || hasSelection || trainingTransitionPending || selenaLeavingLine || !isActiveAndEnabled
                 || UnityEngine.SceneManagement.SceneManager.GetActiveScene() != gameObject.scene) yield break;
             // A required treatment tutorial takes priority over the optional welcome line.
-            if (player.State.baseFirstTreatmentComplete && !player.State.baseTreatmentDialogueComplete) yield break;
+            if (player.State.baseFirstTreatmentComplete && !player.State.baseTreatmentDialogueComplete
+                || BaseArrivalTutorial.NeedsBedDialogue(player.State)) yield break;
             SelenaBaseDialogue.TrySay(this, player, SelenaGameState.Collect(player, SelenaEvent.Continued), transform);
         }
 
@@ -343,10 +347,6 @@ namespace BehindTheGear.HideOut
         {
             UpdateTreatmentTutorialHint();
             if (BaseArrivalTutorial.IsShowing || SelenaBaseDialogue.IsShowing) return;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            if (Keyboard.current != null && Keyboard.current.f8Key.wasPressedThisFrame)
-                ToggleFacilityLocksForTesting();
-#endif
             if (cameraController != null && Keyboard.current != null && Keyboard.current.homeKey.wasPressedThisFrame)
                 ReturnToOverview();
             if (dummyDamagePopup != null && dummyDamagePopup.gameObject.activeSelf
@@ -354,6 +354,7 @@ namespace BehindTheGear.HideOut
             if (!editorPreview && player != null && player.Initialized)
                 selenaPotionWatch.Tick(this, player, hasSelection && selected == Facility.Potions
                     && upgradeOverlay != null && upgradeOverlay.activeSelf, transform);
+            if (!editorPreview) SelenaRealtime.Tick(player); // Prepare current-state lines while the base is visible.
             if (player == null || !player.Initialized || Time.unscaledTime < nextRefresh) return;
             nextRefresh = Time.unscaledTime + .25f;
             Refresh();
@@ -960,67 +961,75 @@ namespace BehindTheGear.HideOut
 
         private void BuildShortcutBar(Transform parent)
         {
-            // The bar is drawn in its own 100-high layout and scaled uniformly, so cards/icons/labels keep their
-            // original proportions. Its on-screen width stays the original 1552 (x 24..1576, no side gaps) and the
-            // unscaled inner width grows instead, so exactly visibleCards cards (store..dining) fit before ">".
-            const float shortcutBarScale = .82f;
-            const int visibleCards = 7;
-            const float barWidth = 1552f / shortcutBarScale;
-            const float viewportWidth = barWidth - 136f;
-            const float cardStride = viewportWidth / visibleCards;
-            var bar = Box(parent, "Facility Shortcuts", 24, 894f - 100f * shortcutBarScale, barWidth, 100, new Color(.035f, .045f, .05f, .98f));
-            bar.raycastTarget = true;
+            // Match the authored Bed shortcut: eight fixed cells, no viewport clipping, arrows or drag scrolling.
+            const float shortcutBarScale = .82f, barWidth = 1892.683f, contentWidth = 1880.683f;
+            const float cardWidth = 165f, cardHeight = 88f, cardStride = contentWidth / 8f;
+            var bar = Box(parent, "Facility Shortcuts", 24, 812, barWidth, 100, new Color(.035f, .045f, .05f, .98f));
+            bar.raycastTarget = false;
             bar.rectTransform.localScale = Vector3.one * shortcutBarScale;
-            var viewport = Box(bar.transform, "Viewport", 68, 4, viewportWidth, 92, Color.clear);
-            viewport.raycastTarget = true;
-            viewport.gameObject.AddComponent<RectMask2D>();
+            var container = new GameObject("Viewport", typeof(RectTransform)).GetComponent<RectTransform>();
+            container.SetParent(bar.transform, false);
+            container.anchorMin = Vector2.zero; container.anchorMax = Vector2.one;
+            container.offsetMin = new Vector2(6, 6); container.offsetMax = new Vector2(-6, -6);
             var content = new GameObject("Content", typeof(RectTransform)).GetComponent<RectTransform>();
-            content.SetParent(viewport.transform, false);
-            Rect(content, 0, 0, Mathf.Max(viewportWidth, settings.topView.shortcutOrder.Length * cardStride), 92);
-            var scroll = bar.gameObject.AddComponent<ScrollRect>();
-            scroll.viewport = viewport.rectTransform; scroll.content = content;
-            scroll.horizontal = true; scroll.vertical = false; scroll.movementType = ScrollRect.MovementType.Clamped;
-            scroll.scrollSensitivity = 35f;
+            content.SetParent(container, false); Rect(content, 0, 0, contentWidth, cardHeight);
 
-            void ScrollShortcuts(int direction)
+            var order = (settings.topView.shortcutOrder ?? Array.Empty<Facility>())
+                .Concat((Facility[])Enum.GetValues(typeof(Facility))).Distinct().Take(8).ToArray();
+            for (int i = 0; i < order.Length; i++)
             {
-                float overflow = content.rect.width - viewport.rectTransform.rect.width;
-                if (overflow <= 0f) return;
-                scroll.StopMovement();
-                scroll.horizontalNormalizedPosition = Mathf.Clamp01(scroll.horizontalNormalizedPosition + direction * cardStride / overflow);
-            }
-
-            var previous = Button(bar.transform, "Previous Facilities", 8, 4, 52, 92,
-                () => ScrollShortcuts(-1), PanelSoft, 32);
-            previous.GetComponentInChildren<TMP_Text>().text = "<";
-            var next = Button(bar.transform, "Next Facilities", barWidth - 60f, 4, 52, 92,
-                () => ScrollShortcuts(1), PanelSoft, 32);
-            next.GetComponentInChildren<TMP_Text>().text = ">";
-
-            void RefreshNavigation()
-            {
-                float overflow = content.rect.width - viewport.rectTransform.rect.width;
-                float offset = scroll.horizontalNormalizedPosition * overflow;
-                previous.interactable = overflow > .5f && offset > .5f;
-                next.interactable = overflow > .5f && offset < overflow - .5f;
-            }
-
-            scroll.onValueChanged.AddListener(_ => RefreshNavigation());
-            RefreshNavigation();
-            for (int i = 0; i < settings.topView.shortcutOrder.Length; i++)
-            {
-                Facility facility = settings.topView.shortcutOrder[i];
-                var button = Button(content, "Shortcut " + facility, i * cardStride, 0, cardStride - 6f, 88,
-                    () => SelectFacility(facility), PanelSoft, 0);
+                Facility facility = order[i];
+                var button = Button(content, "Shortcut " + facility, i * cardStride + (cardStride - cardWidth) * .5f,
+                    0, cardWidth, cardHeight, () => SelectFacility(facility), PanelSoft, 0);
                 shortcutButtons[facility] = button;
                 AddFacilityHover(button, facility);
-                var iconRoot = new GameObject("Icon", typeof(RectTransform)).GetComponent<RectTransform>();
-                iconRoot.SetParent(button.transform, false); Rect(iconRoot, 0, 0, 88, 88);
-                DrawRegisteredIcon(facility, iconRoot);
-                // 18 (was 16) so the scaled-down card label stays readable.
-                var label = Text(button.transform, "", 90, 14, cardStride - 102f, 64, 18, Color.white);
-                shortcutLabels[facility] = label;
+                var icon = Box(button.transform, "WorldIcon", 0, 0, 50, 50, Color.black);
+                icon.sprite = circleSprite; icon.raycastTarget = false;
+                CenterAnchors(icon.rectTransform);
+                icon.rectTransform.anchoredPosition = new Vector2(-30, 0);
+                icon.rectTransform.localScale = Vector3.one * 1.2195122f;
+                var outline = icon.gameObject.AddComponent<Outline>();
+                outline.effectColor = new Color(.76f, .77f, .72f, .7f);
+                outline.effectDistance = new Vector2(2, -2);
+                var sprite = spriteEnvironment != null ? spriteEnvironment.Find(facility)?.icon : null;
+                sprite ??= settings.FindPresentation(facility)?.icon;
+                if (sprite != null)
+                {
+                    var artwork = Box(icon.transform, "Registered Icon", 0, 0, 50, 50, Color.white);
+                    artwork.sprite = sprite; artwork.preserveAspect = true; artwork.raycastTarget = false;
+                    artwork.rectTransform.anchorMin = Vector2.zero; artwork.rectTransform.anchorMax = Vector2.one;
+                    artwork.rectTransform.offsetMin = artwork.rectTransform.offsetMax = Vector2.zero;
+                }
+                else
+                {
+                    var artwork = new GameObject("Artwork", typeof(RectTransform)).GetComponent<RectTransform>();
+                    artwork.SetParent(icon.transform, false); Rect(artwork, 0, 0, 88, 88);
+                    artwork.localScale = Vector3.one * (50f / 88f);
+                    DrawRegisteredIcon(facility, artwork);
+                }
+                var name = Text(icon.transform, DisplayName(facility), 0, 0, facility == Facility.Bed ? 47.4477f : 60f,
+                    23.7f, 20, Color.white);
+                name.name = "NameLabel";
+                SetupShortcutLabel(name, facility == Facility.Bed ? 52.229996f : 60f, 10.87f);
+                name.enableAutoSizing = facility != Facility.Bed;
+                name.fontSizeMin = 10f; name.fontSizeMax = 20f;
+                var level = Text(icon.transform, "", 0, 0, 47.4477f, 23.7f, 15, Accent);
+                level.name = "LVLabel"; SetupShortcutLabel(level, 52.229996f, -9.400024f);
+                shortcutLabels[facility] = name; shortcutLevelLabels[facility] = level;
+                foreach (var graphic in icon.GetComponentsInChildren<Graphic>(true)) graphic.raycastTarget = false;
             }
+        }
+
+        private static void SetupShortcutLabel(TMP_Text label, float x, float y)
+        {
+            var rect = label.rectTransform;
+            rect.anchorMin = rect.anchorMax = new Vector2(1f, .5f);
+            rect.pivot = new Vector2(1f, .5f);
+            rect.anchoredPosition = new Vector2(x, y);
+            rect.localScale = Vector3.one * .82f;
+            label.alignment = TextAlignmentOptions.MidlineLeft;
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            label.raycastTarget = false;
         }
 
         private void DrawMedicalIcon(Transform parent)
@@ -1120,11 +1129,11 @@ namespace BehindTheGear.HideOut
             tooltipText.alignment = TextAlignmentOptions.MidlineLeft;
             tooltip.SetActive(false);
 
+            var resources = Button(parent, "Grant Base Resources", 1160, 200, 194, 42,
+                GrantBaseResources, PanelSoft, 14);
+            testFacilityToggleLabel = resources.GetComponentInChildren<TMP_Text>();
+            testFacilityToggleLabel.text = "재화 수급받기";
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            var unlock = Button(parent, "Unlock All Test Facilities", 1160, 200, 194, 42,
-                ToggleFacilityLocksForTesting, PanelSoft, 14);
-            testFacilityToggleLabel = unlock.GetComponentInChildren<TMP_Text>();
-            testFacilityToggleLabel.text = "TEST  전체 해금 [F8]";
             if (player.Sandbox)
             {
                 var developmentRoot = new GameObject("Development Only Controls", typeof(RectTransform));
@@ -1133,9 +1142,6 @@ namespace BehindTheGear.HideOut
                 var reset = Button(parent, "Reset Test Progress", 1160, 150, 194, 42, player.ResetTestProgress,
                     new Color(.18f, .105f, .10f, .90f), 14);
                 reset.GetComponentInChildren<TMP_Text>().text = "TEST  초기화";
-                var test = Button(parent, "Grant Test Resources", 1378, 150, 194, 42, player.GrantTestResources,
-                    new Color(.12f, .14f, .145f, .86f), 14);
-                test.GetComponentInChildren<TMP_Text>().text = "TEST  + 강화 자원";
                 Button(parent, "TEST Selena", 1378, 200, 194, 42, player.TestRecruit, PanelSoft, 14);
             }
 #endif
@@ -1276,6 +1282,41 @@ namespace BehindTheGear.HideOut
             upgradeBackLabel.text = "← 기지 내부로 돌아가기";
 
             upgradeOverlay.SetActive(false);
+        }
+
+        private bool actionPointCardHidden, actionPointCostHidden;
+
+        /// <summary>AP is not a base currency any more (it only buys personal stats in the inventory), so its top-right
+        /// card and its "필요 재료" box are hidden and the neighbours close the gap. Done at runtime, for the canvas
+        /// baked into the scene and the code-built one alike, so the scene itself is not edited. Once each.</summary>
+        private void HideActionPointUi()
+        {
+            if (!actionPointCardHidden && resourceValues[3] != null && resourceValues[2] != null)
+            {
+                actionPointCardHidden = true;
+                var card = (RectTransform)resourceValues[3].transform.parent;
+                float shift = card.anchoredPosition.x - ((RectTransform)resourceValues[2].transform.parent).anchoredPosition.x;
+                card.gameObject.SetActive(false);
+                for (int i = 0; i < 3; i++) // HP, MP, coins stay right-aligned where the AP card ended
+                    if (resourceValues[i] != null) ((RectTransform)resourceValues[i].transform.parent).anchoredPosition += new Vector2(shift, 0f);
+            }
+            if (!actionPointCostHidden && actionCostText != null && coinCostText != null && materialCostText != null)
+            {
+                actionPointCostHidden = true;
+                RectTransform coin = (RectTransform)coinCostText.transform.parent, action = (RectTransform)actionCostText.transform.parent,
+                    material = (RectTransform)materialCostText.transform.parent;
+                // Coins and the material share the width the three boxes had, with the same gap between them.
+                float width = coin.sizeDelta.x, gap = action.anchoredPosition.x - coin.anchoredPosition.x - width;
+                float wide = (material.anchoredPosition.x + width - coin.anchoredPosition.x - gap) * .5f, extra = wide - width;
+                action.gameObject.SetActive(false);
+                foreach (var row in new[] { coin, material })
+                {
+                    row.sizeDelta = new Vector2(wide, row.sizeDelta.y);
+                    foreach (var text in row.GetComponentsInChildren<TMP_Text>(true))
+                        if (text.transform.parent == row) text.rectTransform.sizeDelta += new Vector2(extra, 0f);
+                }
+                material.anchoredPosition = new Vector2(coin.anchoredPosition.x + wide + gap, material.anchoredPosition.y);
+            }
         }
 
         private void BuildCostRow(Transform parent, string objectName, string symbol, string label, float x, float y, Color iconColor, out TMP_Text value)
@@ -1481,6 +1522,10 @@ namespace BehindTheGear.HideOut
                     cameraController.enabled = false; // Same as the dummy: hold the framing, then fade into TreatmentScene.
                     player.StartCoroutine(HideOutTravel.EnterTreatment(this));
                     break;
+                case Facility.Potions when usePotionRoom:
+                    cameraController.enabled = false;
+                    player.StartCoroutine(HideOutTravel.EnterPotionRoom(this));
+                    break;
                 default: OpenUpgrade(facility); break;
             }
             RefreshFacilityInput();
@@ -1489,7 +1534,7 @@ namespace BehindTheGear.HideOut
         private void UseSelectedFacility()
         {
             if (editorPreview || HideOutModel.IsExhibition(selected) || IsLocked(selected)) return;
-            if (selected == Facility.Bed) { if (player.Save()) useFacilityButton.interactable = false; }
+            if (selected == Facility.Bed) { if (player.Save(completeBedTutorial: true)) useFacilityButton.interactable = false; }
             else if (selected == Facility.Clinic)
             {
                 double readyBefore = player.State.clinicReadyAt;
@@ -1499,7 +1544,8 @@ namespace BehindTheGear.HideOut
                     && !BaseArrivalTutorial.TryShowAfterTreatment(this, player, transform))
                     SelenaBaseDialogue.TrySay(this, player, SelenaGameState.Collect(player, SelenaEvent.AfterHeal), transform);
             }
-            else if (selected == Facility.Potions) player.ReceivePotions();
+            else if (selected == Facility.Potions && player.ReceivePotions())
+                BaseArrivalTutorial.TryShowAfterPotion(this, player, transform);
             Refresh();
         }
 
@@ -1745,7 +1791,8 @@ namespace BehindTheGear.HideOut
             ReturnToOverview();
         }
 
-        private bool UsesFacilityRoom(Facility facility) => facility == Facility.Dummy || facility == Facility.Clinic && useTreatmentRoom;
+        private bool UsesFacilityRoom(Facility facility) => facility == Facility.Dummy || facility == Facility.Clinic && useTreatmentRoom
+            || facility == Facility.Potions && usePotionRoom;
 
         // TreatmentScene could not be entered (e.g. not converted yet): keep the clinic usable with the in-base panel.
         public void OpenFacilityPanelFallback(Facility facility)
@@ -1919,6 +1966,14 @@ namespace BehindTheGear.HideOut
         }
 #endif
 
+        public void GrantBaseResources()
+        {
+            if (!Application.isPlaying || editorPreview || trainingPanelOnly || roomPanelOnly
+                || player == null || !player.Initialized || trainingTransitionPending
+                || SceneFadeTransition.IsRunning || BaseArrivalTutorial.IsShowing || SelenaBaseDialogue.IsShowing) return;
+            player.GrantBaseResources();
+        }
+
         private bool IsLocked(Facility facility)
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -1969,6 +2024,7 @@ namespace BehindTheGear.HideOut
 
         private void Refresh()
         {
+            HideActionPointUi();
             if (trainingPanelOnly) { if (dummyPanel != null && dummyPanel.activeSelf) RefreshDummyPanel(); return; }
             if (roomPanelOnly) { RefreshRoomUpgrade(); return; }
             if (resourceValues[0] == null || player == null || !player.Initialized) return;
@@ -1976,7 +2032,6 @@ namespace BehindTheGear.HideOut
             resourceValues[0].text = $"{player.Health.CurrentHealth}/{player.Health.MaxHealth}";
             resourceValues[1].text = $"{state.mana}/{player.MaxMana}";
             resourceValues[2].text = state.coins.ToString("N0");
-            resourceValues[3].text = state.actionPoints.ToString("N0");
             Vector2 hpGauge = boundCanvas != null ? boundCanvas.resourceTracks[0].rect.size : new Vector2(ResourceGaugeWidth, 3f);
             Vector2 mpGauge = boundCanvas != null ? boundCanvas.resourceTracks[1].rect.size : new Vector2(ResourceGaugeWidth, 3f);
             resourceBars[0].rectTransform.sizeDelta = new Vector2(hpGauge.x * Mathf.Clamp01((float)player.Health.CurrentHealth / Math.Max(1, player.Health.MaxHealth)), hpGauge.y);
@@ -2021,7 +2076,13 @@ namespace BehindTheGear.HideOut
                 pair.Value.text = IsLocked(pair.Key) ? "Lv. ?" : $"Lv. {player.State.levels[(int)pair.Key]}";
             foreach (var pair in shortcutLabels)
             {
-                pair.Value.text = IsLocked(pair.Key) ? "???\nLv. ?" : $"{DisplayName(pair.Key)}\nLv. {player.State.levels[(int)pair.Key]}";
+                bool locked = IsLocked(pair.Key);
+                if (shortcutLevelLabels.TryGetValue(pair.Key, out var level) && level != null)
+                {
+                    pair.Value.text = locked ? "???" : DisplayName(pair.Key);
+                    level.text = locked ? "Lv. ?" : $"Lv. {player.State.levels[(int)pair.Key]}";
+                }
+                else pair.Value.text = locked ? "???\nLv. ?" : $"{DisplayName(pair.Key)}\nLv. {player.State.levels[(int)pair.Key]}";
                 shortcutButtons[pair.Key].GetComponent<Image>().color = hasSelection && selected == pair.Key ? AccentSoft : PrefabFacility(pair.Key)?.normalShortcutColor ?? PanelSoft;
             }
             if (spriteEnvironment != null)
@@ -2038,10 +2099,6 @@ namespace BehindTheGear.HideOut
 
         private void RefreshFacilityInput()
         {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            if (testFacilityToggleLabel != null)
-                testFacilityToggleLabel.text = testFacilitiesUnlocked ? "TEST  다시 잠금 [F8]" : "TEST  전체 해금 [F8]";
-#endif
             bool moving = BaseArrivalTutorial.IsShowing || SelenaBaseDialogue.IsShowing || trainingTransitionPending || SceneFadeTransition.IsRunning || cameraController != null && cameraController.IsMoving;
             foreach (var pair in facilityButtons) RefreshFacilityArtwork(pair.Value, IsLocked(pair.Key));
             foreach (var pair in shortcutButtons) RefreshFacilityArtwork(pair.Value, IsLocked(pair.Key));
@@ -2115,7 +2172,6 @@ namespace BehindTheGear.HideOut
             else
             {
                 costLines.Add(CostLine("코인", player.State.coins, cost.coins));
-                costLines.Add(CostLine("AP", player.State.actionPoints, cost.actionPoints));
                 foreach (var material in cost.materials ?? Array.Empty<MaterialCost>())
                 {
                     if (material == null) continue;
@@ -2186,7 +2242,6 @@ namespace BehindTheGear.HideOut
             else
             {
                 lines.Add(CostLine("코인", state.coins, cost.coins));
-                lines.Add(CostLine("AP", state.actionPoints, cost.actionPoints));
                 foreach (var material in cost.materials ?? Array.Empty<MaterialCost>())
                 {
                     if (material == null) continue;
@@ -2253,7 +2308,6 @@ namespace BehindTheGear.HideOut
             if (cost == null)
             {
                 coinCostText.text = "-";
-                actionCostText.text = "-";
                 materialCostText.text = "-";
                 upgradeButton.interactable = false;
                 upgradeButton.GetComponentInChildren<TMP_Text>().text = "최대 강화 단계";
@@ -2261,7 +2315,6 @@ namespace BehindTheGear.HideOut
             }
 
             coinCostText.text = $"{state.coins:N0} / {cost.coins:N0}";
-            actionCostText.text = $"{state.actionPoints} / {cost.actionPoints}";
             if (cost.materials != null && cost.materials.Length > 0 && cost.materials[0] != null)
             {
                 var material = cost.materials[0];
@@ -2282,8 +2335,7 @@ namespace BehindTheGear.HideOut
 
         private void AddHover(GameObject target, UnityEngine.Events.UnityAction enter, UnityEngine.Events.UnityAction exit)
         {
-            // Hover-only relay: an EventTrigger here would also consume drag/scroll and stop the
-            // shortcut bar's ScrollRect from receiving mouse drags started on a card.
+            // Keep hover callbacks separate from the button's click and other pointer handlers.
             var relay = target.GetComponent<HideOutHoverRelay>() ?? target.AddComponent<HideOutHoverRelay>();
             relay.Configure(enter, exit);
         }

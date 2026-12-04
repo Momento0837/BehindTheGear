@@ -14,11 +14,15 @@ namespace BehindTheGear.HideOut
         private readonly Dictionary<GameObject, bool> authoredFacilityArtwork = new();
 
         private void RefreshFacilityArtwork(Button button, bool locked)
+            => RefreshFacilityArtworkChildren(button.transform, locked);
+
+        private void RefreshFacilityArtworkChildren(Transform parent, bool locked)
         {
-            // Keep the circular button, selection ring and labels; hide only its artwork.
-            foreach (Transform child in button.transform)
+            // The fixed shortcut keeps its WorldIcon circle and nested name/level labels visible when locked.
+            foreach (Transform child in parent)
             {
                 if (child.GetComponent<TMP_Text>() != null) continue;
+                if (child.name == "WorldIcon") { RefreshFacilityArtworkChildren(child, locked); continue; }
                 if (child.name == "Temporary Facility Lock") { child.gameObject.SetActive(false); continue; }
                 var artwork = child.gameObject;
                 if (!authoredFacilityArtwork.TryGetValue(artwork, out bool authoredActive))
@@ -92,6 +96,7 @@ namespace BehindTheGear.HideOut
                 authoredFacilityNames[id] = facility.nameLabel != null ? facility.nameLabel.text : DisplayName(id);
                 shortcutButtons[id] = facility.shortcut;
                 shortcutLabels[id] = facility.shortcutLabel;
+                if (facility.shortcutLevelLabel != null) shortcutLevelLabels[id] = facility.shortcutLevelLabel;
                 facility.normalRingSize = facility.ring.rectTransform.sizeDelta;
                 facility.normalRingColor = facility.ring.color;
                 facility.normalShortcutColor = facility.shortcut.GetComponent<Image>().color;
@@ -109,16 +114,24 @@ namespace BehindTheGear.HideOut
                 var action = ResolveCanvasAction(entry.action);
                 if (action != null) entry.button.onClick.AddListener(action);
             }
-            view.previousFacilities.onClick.AddListener(() => ScrollPrefabShortcuts(-1));
-            view.nextFacilities.onClick.AddListener(() => ScrollPrefabShortcuts(1));
-            view.shortcutScroll.onValueChanged.AddListener(_ => RefreshPrefabNavigation());
-            RefreshPrefabNavigation();
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
             testFacilityToggleLabel = view.testFacilityToggleLabel;
+            if (view.unlockTestFacilities != null)
+            {
+                view.unlockTestFacilities.name = "Grant Base Resources";
+                view.unlockTestFacilities.gameObject.SetActive(true);
+                // Replace the serialized legacy unlock action without rewriting the user's canvas prefab.
+                view.unlockTestFacilities.onClick = new Button.ButtonClickedEvent();
+                view.unlockTestFacilities.onClick.AddListener(GrantBaseResources);
+                var label = view.unlockTestFacilities.GetComponentInChildren<TMP_Text>(true);
+                if (label != null) label.text = "재화 수급받기";
+            }
+            foreach (var entry in view.actions)
+                if (entry.action == HideOutCanvasView.Action.GrantTestResources && entry.button != null)
+                    entry.button.gameObject.SetActive(false);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (view.developmentControls != null) view.developmentControls.SetActive(player.Sandbox);
 #else
             if (view.developmentControls != null) view.developmentControls.SetActive(false);
-            if (view.unlockTestFacilities != null) view.unlockTestFacilities.gameObject.SetActive(false);
 #endif
             storagePanel.SetActive(false);
             dummyPanel.SetActive(false);
@@ -163,38 +176,15 @@ namespace BehindTheGear.HideOut
                 case HideOutCanvasView.Action.CloseUpgrade: return CloseUpgrade;
                 case HideOutCanvasView.Action.UseFacility: return UseSelectedFacility;
                 case HideOutCanvasView.Action.Upgrade: return UpgradeSelected;
+                case HideOutCanvasView.Action.UnlockTestFacilities: // Older canvas binding.
+                case HideOutCanvasView.Action.GrantBaseResources: return GrantBaseResources;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-                case HideOutCanvasView.Action.UnlockTestFacilities: return ToggleFacilityLocksForTesting;
                 case HideOutCanvasView.Action.ResetTest: return player.ResetTestProgress;
                 case HideOutCanvasView.Action.GrantTestResources: return player.GrantTestResources;
                 case HideOutCanvasView.Action.RecruitTest: return player.TestRecruit;
 #endif
                 default: return null;
             }
-        }
-
-        private void ScrollPrefabShortcuts(int direction)
-        {
-            var scroll = boundCanvas.shortcutScroll;
-            float overflow = scroll.content.rect.width - scroll.viewport.rect.width;
-            if (overflow <= 0f) return;
-            var cards = boundCanvas.facilities;
-            float stride = cards.Length > 1
-                ? Mathf.Abs(cards[1].shortcut.GetComponent<RectTransform>().anchoredPosition.x
-                    - cards[0].shortcut.GetComponent<RectTransform>().anchoredPosition.x)
-                : scroll.viewport.rect.width;
-            scroll.StopMovement();
-            scroll.horizontalNormalizedPosition = Mathf.Clamp01(scroll.horizontalNormalizedPosition + direction * stride / overflow);
-            RefreshPrefabNavigation();
-        }
-
-        private void RefreshPrefabNavigation()
-        {
-            var scroll = boundCanvas.shortcutScroll;
-            float overflow = scroll.content.rect.width - scroll.viewport.rect.width;
-            float offset = scroll.horizontalNormalizedPosition * overflow;
-            boundCanvas.previousFacilities.interactable = overflow > .5f && offset > .5f;
-            boundCanvas.nextFacilities.interactable = overflow > .5f && offset < overflow - .5f;
         }
 
         private HideOutCanvasView.FacilityView PrefabFacility(Facility facility)
@@ -262,7 +252,8 @@ namespace BehindTheGear.HideOut
             view.facilities = settings.topView.shortcutOrder.Select(f => new HideOutCanvasView.FacilityView {
                 facility = f, worldRoot = facilityOverlayRoots[f], button = facilityButtons[f],
                 ring = hotspotRings[f], nameLabel = facilityNameLabels[f], levelLabel = facilityLevelLabels[f],
-                shortcut = shortcutButtons[f], shortcutLabel = shortcutLabels[f]
+                shortcut = shortcutButtons[f], shortcutLabel = shortcutLabels[f],
+                shortcutLevelLabel = shortcutLevelLabels.TryGetValue(f, out var shortcutLevel) ? shortcutLevel : null
             }).ToArray();
             HideOutCanvasView.SlotView CopySlot(StorageSlotView slot) => new() {
                 button = slot.background.GetComponent<Button>(), background = slot.background, icon = slot.icon,
@@ -293,7 +284,8 @@ namespace BehindTheGear.HideOut
                 ["Back Button"] = HideOutCanvasView.Action.CloseUpgrade,
                 ["Use Facility"] = HideOutCanvasView.Action.UseFacility,
                 ["Upgrade Button"] = HideOutCanvasView.Action.Upgrade,
-                ["Unlock All Test Facilities"] = HideOutCanvasView.Action.UnlockTestFacilities,
+                ["Unlock All Test Facilities"] = HideOutCanvasView.Action.GrantBaseResources,
+                ["Grant Base Resources"] = HideOutCanvasView.Action.GrantBaseResources,
                 ["Reset Test Progress"] = HideOutCanvasView.Action.ResetTest,
                 ["Grant Test Resources"] = HideOutCanvasView.Action.GrantTestResources,
                 ["TEST Selena"] = HideOutCanvasView.Action.RecruitTest,
@@ -301,10 +293,7 @@ namespace BehindTheGear.HideOut
             var buttons = ui.GetComponentsInChildren<Button>(true);
             view.actions = buttons.Where(button => roleByName.ContainsKey(button.name))
                 .Select(button => new HideOutCanvasView.ButtonAction { button = button, action = roleByName[button.name] }).ToArray();
-            view.shortcutScroll = ui.GetComponentInChildren<ScrollRect>(true);
-            view.previousFacilities = buttons.Single(b => b.name == "Previous Facilities");
-            view.nextFacilities = buttons.Single(b => b.name == "Next Facilities");
-            view.unlockTestFacilities = buttons.Single(b => b.name == "Unlock All Test Facilities");
+            view.unlockTestFacilities = buttons.Single(b => b.name == "Grant Base Resources");
             view.developmentControls = ui.GetComponentsInChildren<RectTransform>(true).Single(t => t.name == "Development Only Controls").gameObject;
             view.testFacilityToggleLabel = testFacilityToggleLabel;
             return view;

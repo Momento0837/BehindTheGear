@@ -82,6 +82,9 @@ namespace BehindTheGear.HideOut
         public bool baseTutorialComplete;
         public bool baseFirstTreatmentComplete;
         public bool baseTreatmentDialogueComplete;
+        public bool baseFirstPotionReceived;
+        public bool baseBedDialogueComplete;
+        public bool baseBedTutorialComplete;
         public int clinicSpeedLevel; // Treatment booth time-reduction level; missing in older saves -> 0.
         public double clinicReadyAt, potionsReadyAt, activeClock;
         public List<ExtensionState> extensions = new();
@@ -98,8 +101,15 @@ namespace BehindTheGear.HideOut
     // Pure transaction logic: callers validate a candidate before publishing it in memory.
     public static class HideOutModel
     {
+        // Old saves recorded successful potion delivery only through its nonzero cooldown timestamp.
+        // This migrates the receipt in memory; dialogue/save completion still require the new tutorial steps.
+        public static void NormalizeBaseTutorialProgress(HideOutSave s)
+        {
+            if (s.baseTreatmentDialogueComplete && s.potionsReadyAt > 0) s.baseFirstPotionReceived = true;
+        }
         public static void Normalize(HideOutSave s, HideOutRules rules)
         {
+            NormalizeBaseTutorialProgress(s);
             if (s.levels == null) s.levels = new int[8];
             if (s.levels.Length < 8) Array.Resize(ref s.levels, 8);
             for (int i = 0; i < s.levels.Length; i++) s.levels[i] = Math.Max(0, s.levels[i]);
@@ -283,17 +293,18 @@ namespace BehindTheGear.HideOut
             message = parts.Count > 0 ? string.Join(" · ", parts) + " 반환" : "반환 없음";
             return true;
         }
-        // Validates the full cost first, then deducts coins, action points and materials exactly once.
+        // Validates the full cost first, then deducts coins and materials exactly once.
+        // UpgradeCost.actionPoints remains for save/data compatibility; AP is reserved for personal stats.
         private static bool Pay(HideOutSave s, UpgradeCost cost, out string message)
         {
-            if (cost.coins < 0 || cost.actionPoints < 0) { message = "강화 비용 설정 오류"; return false; }
+            if (cost.coins < 0) { message = "강화 비용 설정 오류"; return false; }
             var required = new Dictionary<string, int>();
             foreach (var material in cost.materials ?? Array.Empty<MaterialCost>())
             {
                 if (material == null || string.IsNullOrEmpty(material.itemId) || material.amount < 0) { message = "재료 설정 오류"; return false; }
                 required.TryGetValue(material.itemId, out int previous); required[material.itemId] = checked(previous + material.amount);
             }
-            if (s.coins < cost.coins || s.actionPoints < cost.actionPoints) { message = "코인 또는 행동 포인트가 부족합니다."; return false; }
+            if (s.coins < cost.coins) { message = "코인이 부족합니다."; return false; }
             foreach (var pair in required) if (Count(s.inventory, pair.Key) < pair.Value) { message = "강화 재료가 부족합니다."; return false; }
             foreach (var pair in required)
             {
@@ -305,7 +316,7 @@ namespace BehindTheGear.HideOut
                     if (slot.count == 0) slot.id = "";
                 }
             }
-            s.coins -= cost.coins; s.actionPoints -= cost.actionPoints;
+            s.coins -= cost.coins;
             message = null; return true;
         }
         public static bool UpgradeDummy(HideOutSave s, HideOutRules rules, string weaponId, out string message)
@@ -340,7 +351,9 @@ namespace BehindTheGear.HideOut
             if (rules.potionCount <= 0 || Space(s.inventory, rules.potionId, items) < rules.potionCount)
             { message = "물약을 모두 받을 공간이 없습니다. 수령 기회는 유지됩니다."; return false; }
             Add(s.inventory, rules.potionId, rules.potionCount, items);
-            s.potionsReadyAt = now + PotionCooldown(s, rules); message = "물약 수령 완료"; return true;
+            s.potionsReadyAt = now + PotionCooldown(s, rules);
+            if (s.baseTreatmentDialogueComplete) s.baseFirstPotionReceived = true;
+            message = "물약 수령 완료"; return true;
         }
     }
 }

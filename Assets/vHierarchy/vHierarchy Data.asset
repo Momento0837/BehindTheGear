@@ -16,4 +16,7 @@ MonoBehaviour:
     keys: []
     values: []
   bookmarks: []
-  bookmarkedScenePaths: []
+  bookmarkedScenePaths:
+  - Assets/Scenes/Main/Market.unity
+  - Assets/Scenes/Main/Forest.unity
+  - Assets/Scenes/Main/Main.unity

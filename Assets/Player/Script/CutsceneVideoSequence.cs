@@ -5,7 +5,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using UnityEngine.Video;
 
-/// <summary>Plays a cutscene, hides gameplay UI and shows hold-to-skip progress.</summary>
+/// <summary>Legacy cutscene connections now run their continuation through black fades, without video playback.</summary>
 public sealed class CutsceneVideoSequence : MonoBehaviour
 {
     [SerializeField] private VideoPlayer videoPlayer;
@@ -54,20 +54,17 @@ public sealed class CutsceneVideoSequence : MonoBehaviour
     private void Awake()
     {
         if (playerControlLock == null) playerControlLock = FindFirstObjectByType<PlayerControlLock>();
+        if (videoPlayer == null) videoPlayer = GetComponent<VideoPlayer>();
         if (videoPlayer == null) return;
-        videoPlayer.renderMode = VideoRenderMode.RenderTexture;
-        videoPlayer.aspectRatio = VideoAspectRatio.Stretch;
-        videoPlayer.loopPointReached += OnVideoFinished;
+        // Retain the authored clip references, but never auto-play an old story video.
+        videoPlayer.playOnAwake = false;
+        videoPlayer.Stop();
+        videoPlayer.enabled = false;
     }
 
     public void PlayFromInteraction()
     {
-        if (playing || videoPlayer == null) return;
-        if (videoPlayer.clip == null && string.IsNullOrWhiteSpace(videoPlayer.url))
-        {
-            Debug.LogWarning("[Cutscene] Assign a VideoClip or URL before playing.", this);
-            return;
-        }
+        if (playing || !isActiveAndEnabled) return;
         StartCoroutine(PlayRoutine());
     }
 
@@ -76,45 +73,23 @@ public sealed class CutsceneVideoSequence : MonoBehaviour
         playing = true;
         visibleSequences.Add(this);
         worldPause = GameplayTimePause.Acquire();
-        videoPlayer.timeUpdateMode = VideoTimeUpdateMode.UnscaledGameTime;
-        heldSeconds = 0f;
         playerControlLock?.Acquire();
         ownsLock = playerControlLock != null;
-        foreach (var hud in FindObjectsByType<PlayerHealthHUD>(FindObjectsSortMode.None)) IncludeUi(hud.CanvasRoot);
-        foreach (var hud in FindObjectsByType<InGameVitalsHUD>(FindObjectsSortMode.None)) IncludeUi(hud.gameObject);
-        HideUiForVideo();
-        CreateVideoUi();
-        videoRoot.SetActive(true);
-        videoImage.color = Color.clear;
-        ConfigureVideoSurface(videoPlayer.clip != null ? (int)videoPlayer.clip.width : 1920,
-            videoPlayer.clip != null ? (int)videoPlayer.clip.height : 1080);
-        CreateSkipUi();
-        skipRoot.SetActive(true);
-        UpdateSkipUi();
-        videoPlayer.enabled = true;
-        videoPlayer.Prepare();
-        float timeout = 10f;
-        while (playing && !videoPlayer.isPrepared && timeout > 0f)
+        try
         {
-            if (UpdateSkip()) { Finish(true); yield break; }
-            timeout -= Time.unscaledDeltaTime;
-            yield return null;
+            // Story continuations own their black cover (opening quest or scene load).
+            // Keep the original pause/input/audio ownership without decoding any video.
+            if (EndingTransition != null)
+                yield return FinishWithTransition();
+            else
+            {
+                yield return SceneFadeTransition.FadeThrough(HideVideoPresentation);
+                CompleteFinish(true);
+            }
         }
-        if (!playing) yield break;
-        if (!videoPlayer.isPrepared)
+        finally
         {
-            Debug.LogError("[Cutscene] Video preparation timed out.", this);
-            Finish(false);
-            yield break;
-        }
-        ConfigureVideoSurface((int)videoPlayer.width, (int)videoPlayer.height);
-        videoImage.color = Color.white;
-        videoPlayer.Play();
-        while (playing)
-        {
-            if (ending) { yield return null; continue; }
-            if (UpdateSkip()) { Finish(true); yield break; }
-            yield return null;
+            if (playing) CompleteFinish(false);
         }
     }
 
@@ -151,13 +126,12 @@ public sealed class CutsceneVideoSequence : MonoBehaviour
     private IEnumerator FinishWithTransition()
     {
         ending = true;
-        if (videoPlayer != null) videoPlayer.Pause();
         if (skipRoot != null) skipRoot.SetActive(false);
         yield return EndingTransition(() =>
         {
             HideVideoPresentation();
             RestoreUiAfterVideo();
-            // The movie has ended: let world animation run behind the quest reveal.
+            // The cover is ready: let world animation run behind the quest reveal.
             // Other pause owners (such as a scene fade) keep their own leases.
             worldPause?.Dispose();
             worldPause = null;
