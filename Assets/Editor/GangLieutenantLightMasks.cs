@@ -23,6 +23,10 @@ public static class GangLieutenantLightMasks
         "Assets/!Animation/GangLieutenant/SpriteSheet/GangLieutenant_Reload.png",
         "Assets/!Animation/GangLieutenant/SpriteSheet/GangLieutenant_Walk.png",
         "Assets/Resources/Monsters/GangLieutenantFx/GangLieutenant_Holster.png",
+        "Assets/Resources/Monsters/GangLieutenantFx/GangLieutenant_Shield.png",   // phase 2 props (lieutenant_phase_fx.py)
+        "Assets/Resources/Monsters/GangLieutenantFx/GangLieutenant_Cover.png",
+        "Assets/Resources/Monsters/GangLieutenantFx/GangLieutenant_LogPile.png",
+        "Assets/Resources/Monsters/GangLieutenantFx/GangLieutenant_Log.png",
     };
 
     [MenuItem("Tools/Monster/Apply Gang Lieutenant Light Masks")]

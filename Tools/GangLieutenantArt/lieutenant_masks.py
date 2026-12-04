@@ -12,7 +12,9 @@ from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SHEETS = [os.path.join(ROOT, 'Assets', '!Animation', 'GangLieutenant', 'SpriteSheet', f'GangLieutenant_{n}.png')
           for n in ('Aim', 'Attack', 'Damaged', 'Dead', 'Fire', 'Guard', 'Idle', 'Reload', 'Walk')]
-SHEETS.append(os.path.join(ROOT, 'Assets', 'Resources', 'Monsters', 'GangLieutenantFx', 'GangLieutenant_Holster.png'))
+# Props drawn with his lit material: the holster (cutscene), the shield and the cover (phase 2, lieutenant_phase_fx.py).
+SHEETS += [os.path.join(ROOT, 'Assets', 'Resources', 'Monsters', 'GangLieutenantFx', f'GangLieutenant_{n}.png')
+           for n in ('Holster', 'Shield', 'Cover', 'LogPile', 'Log')]
 # Rim tones measured from the player's mask: strong on the top / outer edges, faint on the bottom.
 STRONG, MID, FAINT = (255, 242, 200), (160, 117), (69, 35)
 

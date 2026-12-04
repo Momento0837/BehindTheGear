@@ -16,8 +16,8 @@ MonoBehaviour:
   rank: 1
   soundSet: 2
   maxHealth: 80
-  playerHitsToKill: 12
-  attackPower: 14
+  playerHitsToKill: 14
+  attackPower: 12
   moveSpeed: 4.6
   attackRecovery: 0.6
   lunge: 0

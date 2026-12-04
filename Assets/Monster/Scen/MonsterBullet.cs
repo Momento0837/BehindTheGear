@@ -7,6 +7,9 @@ using UnityEngine;
 /// Snipe (point strike): it flies to the frozen reticle point and hurts the player only if he is still standing there
 /// when it lands - stepping off the reticle during the 0.3 s lock is the dodge, whichever way he moves.
 /// Normal shot: white head + grey tail (#f5f0ed / #cbc4c7). Snipe: longer tracer in the muzzle-flash colours.
+/// Straight shot with an off-screen margin (볼트 since 2026-12-04): no strike point; it keeps flying through where it was
+/// aimed until it hits the player or the ground, or leaves the camera view by that margin. ignoreRoot (his own cover)
+/// is passed through.
 /// </summary>
 public sealed class MonsterBullet : MonoBehaviour
 {
@@ -29,7 +32,8 @@ public sealed class MonsterBullet : MonoBehaviour
     private int sortingLayerId, sortingOrder;
 
     public static MonsterBullet Fire(Vector2 from, Vector2 direction, float speed, int power, Vector2 hitSize, float maxDistance,
-        bool snipe, int sortingLayerId, int sortingOrder, Sprite[] impactFrames, Vector2? strikePoint = null, AudioClip impactSound = null)
+        bool snipe, int sortingLayerId, int sortingOrder, Sprite[] impactFrames, Vector2? strikePoint = null, AudioClip impactSound = null,
+        Transform ignoreRoot = null, float offscreenMargin = -1f)
     {
         var go = new GameObject(snipe ? "Lieutenant Snipe Bullet" : "Lieutenant Bullet");
         var bullet = go.AddComponent<MonsterBullet>();
@@ -47,10 +51,13 @@ public sealed class MonsterBullet : MonoBehaviour
             bullet.direction = (strikePoint.Value - from).sqrMagnitude > .0001f ? (strikePoint.Value - from).normalized : bullet.direction;
             bullet.maxDistance = Vector2.Distance(from, strikePoint.Value);
         }
-        bullet.tracerPixels = snipe ? 8 : 3;
+        // A straight shot that flies on (offscreenMargin) crosses most of the screen: a longer tracer so it reads.
+        bullet.tracerPixels = offscreenMargin >= 0f ? 14 : snipe ? 8 : 3;
         bullet.impactFrames = impactFrames;
         bullet.impactSound = impactSound;
         bullet.sortingLayerId = sortingLayerId;
+        bullet.ignoreRoot = ignoreRoot;
+        bullet.offscreenMargin = offscreenMargin;
         bullet.sortingOrder = sortingOrder;
         bullet.tracer = new MonsterPixelLine(go.name + " Tracer", sortingLayerId, sortingOrder);
         bullet.groundLayer = LayerMask.NameToLayer("Ground");
@@ -62,6 +69,9 @@ public sealed class MonsterBullet : MonoBehaviour
     }
 
     private bool finished;
+    private Transform ignoreRoot;
+    private float offscreenMargin = -1f;
+    private bool seenOnScreen;       // a shot fired from beyond the screen edge flies in first; it is removed only on its way out
     private bool pointStrike;
     private Vector2 strike;
     private static readonly Collider2D[] Overlaps = new Collider2D[8];
@@ -78,6 +88,7 @@ public sealed class MonsterBullet : MonoBehaviour
         {
             var c = Hits[i].collider;
             if (c == null || c.isTrigger) continue;
+            if (ignoreRoot != null && (c.transform == ignoreRoot || c.transform.IsChildOf(ignoreRoot))) continue;
             var health = c.GetComponentInParent<PlayerHealth>();
             bool ground = c.gameObject.layer == groundLayer;
             if (health == null && !ground) continue;
@@ -88,6 +99,9 @@ public sealed class MonsterBullet : MonoBehaviour
         if (hit != null)
         {
             position += direction * nearest;
+#if UNITY_EDITOR
+            if (victim == null) Debug.Log($"[Lieutenant] bullet #{GetInstanceID()} ended on {hit.name} at ({position.x:0.0}, {position.y:0.0}) after {travelled:0.0}");
+#endif
             if (victim != null) Hurt(victim);
             Impact();
             return;
@@ -105,8 +119,31 @@ public sealed class MonsterBullet : MonoBehaviour
         position += direction * step;
         travelled += step;
         transform.position = position;
-        if (travelled >= maxDistance) { Cleanup(); return; }
+        if (travelled >= maxDistance || OffCamera())
+        {
+#if UNITY_EDITOR
+            Debug.Log($"[Lieutenant] bullet #{GetInstanceID()} left the view at ({position.x:0.0}, {position.y:0.0}) after {travelled:0.0}");
+#endif
+            Cleanup(); return;
+        }
         DrawTracer();
+    }
+
+    // Out of the main camera's view by offscreenMargin world units (measured on the bullet's own depth plane), after it
+    // has been on screen. A shot from 볼트 standing beyond the screen edge starts outside and must fly in first; it
+    // still ends if it never comes in within 60 units.
+    private bool OffCamera()
+    {
+        if (offscreenMargin < 0f) return false;
+        Camera camera = Camera.main;
+        if (camera == null) return false;
+        Vector3 view = camera.WorldToViewportPoint(position);
+        if (view.z <= 0f) return true;
+        float height = camera.orthographic ? camera.orthographicSize * 2f : 2f * view.z * Mathf.Tan(camera.fieldOfView * .5f * Mathf.Deg2Rad);
+        float my = offscreenMargin / Mathf.Max(.01f, height), mx = my / Mathf.Max(.01f, camera.aspect);
+        bool outside = view.x < -mx || view.x > 1f + mx || view.y < -my || view.y > 1f + my;
+        if (!outside) { seenOnScreen = true; return false; }
+        return seenOnScreen || travelled > 60f;
     }
 
     private void Hurt(PlayerHealth victim)
@@ -134,7 +171,7 @@ public sealed class MonsterBullet : MonoBehaviour
         int n = tracerPixels;
         // drawn tail -> head: the last pixels are the head
         tracer.Draw(tail, position, i => snipe
-            ? (i >= n - 2 ? Head : i >= n - 5 ? Spark : (Color?)Tail)
+            ? (i >= n - 2 ? Head : i >= n - 6 ? Spark : (Color?)Tail)
             : (i >= n - 1 ? Head : (Color?)Tail));
     }
 

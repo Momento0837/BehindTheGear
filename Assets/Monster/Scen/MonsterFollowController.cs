@@ -542,7 +542,7 @@ public sealed class MonsterFollowController : MonoBehaviour
     public void TakeMeleeDamage(int damage, float direction, bool guardable)
     {
         if (damage <= 0 || CurrentHealth <= 0) return;
-        if (guardable && rifle != null && rifle.TryGuard(direction)) return;   // blocked: no damage, no flinch
+        if (guardable && rifle != null && (rifle.CoverShields() || rifle.TryGuard(direction))) return;   // cover or shield: no damage, no flinch
         bool attacking = IsAttacking;
         hitStopUntil = attacking ? 0f : Time.unscaledTime + hitStopDuration;
         knockbackUntil = attacking ? 0f : Time.time + hitStopDuration + knockbackDuration;

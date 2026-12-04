@@ -33,9 +33,9 @@ MonoBehaviour:
   snipeTrackSeconds: 1.5
   snipeLockSeconds: 0.3
   reticleFollowSharpness: 9
-  snipeBulletSpeed: 36
-  snipePower: 16
-  reloadSeconds: 1
+  snipeBulletSpeed: 24
+  snipePower: 13
+  reloadSeconds: 1.7
   reloadHitExtra: 0.3
   cooldownAfterShot: 1.1
   chaseSpeed: 4.6
