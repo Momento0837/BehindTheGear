@@ -1,8 +1,31 @@
 using System.Collections;
+using System.Linq;
+using UnityEngine;
 
 public sealed partial class StorySceneFlow
 {
     private bool forestCombatCompletionRunning;
+
+    /// <summary>Forest #1 is cleared once the gang (story monsters) and every wildcat placed around them
+    /// (WildcatFieldSpawner, ambient spawns) are down; the closing monologue waits for both. The wildcat count scans
+    /// the scene, so it is checked only a few times a second.</summary>
+    private IEnumerator WaitForestCleared()
+    {
+        float nextAmbientCheck = 0f;
+        bool ambientLeft = true;
+        while (true)
+        {
+            bool visiting = BehindTheGear.HideOut.HideOutTravel.IsVisiting;
+            bool gangLeft = monsters.Any(m => m != null && m.CurrentHealth > 0);
+            if (!gangLeft && Time.unscaledTime >= nextAmbientCheck)
+            {
+                nextAmbientCheck = Time.unscaledTime + .25f;
+                ambientLeft = ForestVoltEncounter.LivingAmbient(gameObject.scene) > 0;
+            }
+            if (!visiting && !gangLeft && !ambientLeft) yield break;
+            yield return null;
+        }
+    }
 
     private IEnumerator FinishForestCombat()
     {

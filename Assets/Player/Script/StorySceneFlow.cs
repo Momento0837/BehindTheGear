@@ -45,7 +45,8 @@ public sealed partial class StorySceneFlow : MonoBehaviour
     private static void Attach(Scene scene, LoadSceneMode mode)
     {
         if (scene.path != "Assets/Scenes/Main/Forest.unity" &&
-            scene.path != "Assets/Scenes/Main/Market.unity") return;
+            scene.path != "Assets/Scenes/Main/Market.unity" &&
+            scene.path != RustMillScene.ScenePath) return;
         var root = new GameObject("Story Scene Flow");
         SceneManager.MoveGameObjectToScene(root, scene);
         var flow = root.AddComponent<StorySceneFlow>();
@@ -214,7 +215,7 @@ public sealed partial class StorySceneFlow : MonoBehaviour
         ShowGuide("forest_combat");
         portal.GetComponent<ScenePortal2D>().SetArea(-26.5f, -20.5f);
         portal.SetActive(false);
-        // Preserve the supplied monster; add two instances to match the three map markers.
+        // Preserve the supplied monster; add two instances to match the three map markers (ForestOneGang).
         if (monsters.Length == 1)
         {
             var template = monsters[0];
@@ -278,7 +279,7 @@ public sealed partial class StorySceneFlow : MonoBehaviour
             Debug.LogError("[Story] Forest has no encounter monsters; portal remains locked.", this);
             yield break;
         }
-        while (BehindTheGear.HideOut.HideOutTravel.IsVisiting || monsters.Any(m => m != null && m.CurrentHealth > 0)) yield return null;
+        yield return WaitForestCleared(); // the gang and the wildcats (the monologue used to start with a wildcat left)
         yield return FinishForestCombat();
     }
 

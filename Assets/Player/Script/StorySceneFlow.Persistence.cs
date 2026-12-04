@@ -12,7 +12,7 @@ public sealed partial class StorySceneFlow
     {
         chapter = (int)currentChapter, worldMapId = worldMapId, guide = currentGuide, marketMap = marketMap,
         ready = ready, marketNpcSpoken = marketNpcSpoken,
-        voltEngaged = ForestVoltEncounter.Engaged, voltDefeated = ForestVoltEncounter.Defeated,
+        rustMillVoltEngaged = ForestVoltEncounter.Engaged, rustMillVoltDefeated = ForestVoltEncounter.Defeated,
         greetingCompleted = marketBubble != null && marketBubble.HasPresented,
         garbageCollected = garbageCollected,
         hasSelena = selena != null,
@@ -127,7 +127,7 @@ public sealed partial class StorySceneFlow
 
     private IEnumerator WaitForRestoredCombat()
     {
-        while (BehindTheGear.HideOut.HideOutTravel.IsVisiting || monsters.Any(m => m != null && m.CurrentHealth > 0)) yield return null;
+        yield return WaitForestCleared();
         yield return FinishForestCombat();
     }
 }

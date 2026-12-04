@@ -1,4 +1,5 @@
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
+using System.Collections;
 using BehindTheGear.HideOut;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -64,6 +65,24 @@ public sealed class DevelopmentSceneShortcuts : MonoBehaviour
         return true;
     }
 
+    // The player arrives as the story would have them there (DevelopmentStoryCheckpoint): Forest = new game, garbage
+    // yard and base = after the Forest fight (Lv 2, its AP). Applied once the scene is in: from the title screen the
+    // player only exists after the load.
+    private IEnumerator ApplyCheckpointWhenReady(string path)
+    {
+        var point = path == ForestPath ? DevelopmentStoryCheckpoint.Point.NewGame : DevelopmentStoryCheckpoint.Point.AfterForest;
+        for (float waited = 0f; waited < 3f; waited += Time.unscaledDeltaTime)
+        {
+            if (PlayerTargetRegistry.Current != null || FindFirstObjectByType<PlayerInventory>() != null)
+            {
+                ShowNotice("Travel " + System.IO.Path.GetFileNameWithoutExtension(path) + DevelopmentStoryCheckpoint.Apply(point));
+                yield break;
+            }
+            yield return null;
+        }
+        ShowNotice("No player after travel; story progress not set");
+    }
+
     private bool BeginTravel(string path)
     {
         if (switching || SceneFadeTransition.IsRunning || HideOutTravel.IsTravelling) return false;
@@ -86,7 +105,7 @@ public sealed class DevelopmentSceneShortcuts : MonoBehaviour
         SceneFadeTransition.LoadScene(path, .2f, success =>
         {
             switching = false;
-            if (success) HideOutTravel.ClearSession();
+            if (success) { HideOutTravel.ClearSession(); StartCoroutine(ApplyCheckpointWhenReady(path)); }
             else ShowNotice("Scene travel failed");
         });
         return true;
