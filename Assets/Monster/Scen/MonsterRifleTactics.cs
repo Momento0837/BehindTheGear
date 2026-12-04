@@ -49,6 +49,9 @@ public sealed class MonsterRifleTactics : MonoBehaviour
 
     private static readonly Color Red = new(158f / 255f, 0f, 0f);         // #9e0000 armband red
     private static readonly Color RedShade = new(118f / 255f, 0f, 0f);    // #760000
+    // The 3- and 5-shot bursts aim in brass gold with an ember shade (the gauge's colours), so a skill shot reads at once.
+    private static readonly Color SkillGold = new(232f / 255f, 184f / 255f, 98f / 255f);
+    private static readonly Color SkillShade = new(196f / 255f, 110f / 255f, 46f / 255f);
     private static readonly Color White = new(245f / 255f, 240f / 255f, 237f / 255f);
 
     private MonsterRifleProfile profile;
@@ -93,7 +96,7 @@ public sealed class MonsterRifleTactics : MonoBehaviour
     private float pickupFacing;      // he keeps facing the pile / the screen edge while he takes the log
     private float emberStart = -1f, emberSeconds = 1f;
 
-    private Sprite[] reticleFrames, glintFrames, impactFrames, shieldFrames, coverFrames, pileFrames, logFrames;
+    private Sprite[] reticleFrames, skillReticleFrames, glintFrames, impactFrames, shieldFrames, coverFrames, pileFrames, logFrames;
     private MonsterPixelLine line;
     private static AudioClip aimSound, lockSound, shotSound, boltSound, impactSound, guardSound;
     private static AudioClip burstReadySound, burstShotSound, flickerSound, chargeUpSound, chargeHitSound,
@@ -134,6 +137,8 @@ public sealed class MonsterRifleTactics : MonoBehaviour
             profile = ScriptableObject.CreateInstance<MonsterRifleProfile>();
         }
         reticleFrames = LoadFrames("GangLieutenant_Reticle");
+        skillReticleFrames = LoadFrames("GangLieutenant_ReticleSkill");
+        if (skillReticleFrames.Length == 0) skillReticleFrames = reticleFrames;
         glintFrames = LoadFrames("GangLieutenant_Glint");
         impactFrames = LoadFrames("GangLieutenant_Impact");
         shieldFrames = LoadFrames("GangLieutenant_Shield");
@@ -180,7 +185,6 @@ public sealed class MonsterRifleTactics : MonoBehaviour
             gauge = Mathf.Min(GaugeSeconds, gauge + Time.deltaTime);
         if (shieldRenderer != null && shieldRenderer.enabled) PlaceShield();
         CueKnifeSwing();
-        if (!pileTried && owner != null && owner.Target != null && body != null && body.sprite != null) PlacePile();
         if (emberStart >= 0f && !secondPhase) emberBlend = Mathf.Clamp01((Time.time - emberStart) / emberSeconds);
         PlaceCarriedLog();
     }
@@ -352,7 +356,13 @@ public sealed class MonsterRifleTactics : MonoBehaviour
         {
             if (Retreat(dx, profile.retreatAfterStabSpeed)) return true;
         }
-        if (distance < profile.knifeRange) return false;
+        // A player who walks straight up to him is noticed at once (the knife takes over, but the hunt, the gauge and the
+        // shots start too); before, he only ever stabbed and never began the fight proper.
+        if (distance < profile.knifeRange)
+        {
+            if (!engaged && owner.CanSeeTarget()) Engage();
+            return false;
+        }
         bool inRange = distance <= profile.aimMaxDistance && Mathf.Abs(target.position.y - me.y) <= profile.maxHeightDifference;
         bool seen = inRange && owner.CanSeeTarget();
         // Noticing: only while he is on screen and the player is close enough (or he was hit, see AbsorbHit).
@@ -651,14 +661,7 @@ public sealed class MonsterRifleTactics : MonoBehaviour
         if (now >= phaseEnd || passed || !CanStepTo(chargeDirection))
         {
             ShowShield(false);
-            // The pile within reach: walk over to it. Too far (the fight turned round): haul a log in from off screen.
-            if (HasPile && Mathf.Abs(PileFoot().x - me.x) <= profile.pileReachDistance)
-            {
-                phase = Phase.Fetch;
-                phaseStart = now;
-                phaseEnd = now + profile.fetchMaxSeconds;
-            }
-            else StartPickup(target, me, now, true);
+            BeginPlant(target, now);                  // straight on: the log comes out of his kit and goes in
             return;
         }
         owner.TacticMove(chargeDirection * profile.chargeSpeed);
@@ -709,6 +712,20 @@ public sealed class MonsterRifleTactics : MonoBehaviour
         emberStart = now;
         emberSeconds = Mathf.Max(.1f, (phaseEnd - now) + profile.carrySeconds + profile.raiseSeconds + profile.plantDropSeconds + profile.coverDeploySeconds);
         ShowCarriedLog(0);
+    }
+
+    // Right after the charge: he draws a log from his kit (it rises out of him, in front of his chest), swings it up
+    // over the spot in front of him and drives it in. No fetching. The gauge turns ember from here until it stands.
+    private void BeginPlant(Transform target, float now)
+    {
+        owner.TacticStop();
+        if (target != null) owner.TacticFace(target.position.x - owner.BodyPosition.x);
+        logFrom = SpritePixelToWorld(profile.shieldPixel);
+        emberStart = now;
+        PlaySound(emberSound, .7f);
+        PlaySound(logLiftSound, .7f);
+        ShowCarriedLog(0);
+        StartRaise(target, now);
     }
 
     private void StartRaise(Transform target, float now)
@@ -854,7 +871,7 @@ public sealed class MonsterRifleTactics : MonoBehaviour
             case Phase.Raise:
             {
                 Vector2 over = plantFoot + Vector2.up * (profile.coverSize.y * .5f + profile.plantDropHeight);
-                at = Vector2.Lerp(shoulder, over, smooth);
+                at = Vector2.Lerp(logFrom, over, smooth);
                 ShowCarriedLog(k < .55f ? 0 : 1);
                 break;
             }
@@ -1145,18 +1162,21 @@ public sealed class MonsterRifleTactics : MonoBehaviour
         Vector2 muzzle = SpritePixelToWorld(profile.muzzlePixel);
         Vector2 point = locked ? lockPoint : reticle;
         int phaseShift = Mathf.FloorToInt(now * 40f);
+        // A skill burst (3- or 5-shot) aims in gold; the single scope shot keeps the armband red.
+        Color lit = bursting ? SkillGold : Red, shade = bursting ? SkillShade : RedShade;
+        Sprite[] frames = bursting ? skillReticleFrames : reticleFrames;
         if (!locked)
         {
-            line.Draw(muzzle, point, i => ((i - phaseShift) % 8 + 8) % 8 < 5 ? Red : RedShade, 9f);
-            ShowAt(reticleRenderer, reticleFrames, Mathf.FloorToInt((now - phaseStart) / .15f) % 2, point);
+            line.Draw(muzzle, point, i => ((i - phaseShift) % 8 + 8) % 8 < 5 ? lit : shade, 9f);
+            ShowAt(reticleRenderer, frames, Mathf.FloorToInt((now - phaseStart) / .15f) % 2, point);
             glintRenderer.enabled = false;
         }
         else
         {
             float k = Mathf.Clamp01((now - lockStart) / Mathf.Max(.01f, lockSeconds));
             bool final = k >= .67f;
-            line.Draw(muzzle, point, i => final ? White : (((i - phaseShift) % 6 + 6) % 6 == 0 ? White : Red), 7f);
-            ShowAt(reticleRenderer, reticleFrames, 2 + Mathf.Min(2, Mathf.FloorToInt(k * 3f)), point);
+            line.Draw(muzzle, point, i => final ? White : (((i - phaseShift) % 6 + 6) % 6 == 0 ? White : lit), 7f);
+            ShowAt(reticleRenderer, frames, 2 + Mathf.Min(2, Mathf.FloorToInt(k * 3f)), point);
             ShowAt(glintRenderer, glintFrames, Mathf.FloorToInt(now / .05f) % 2, SpritePixelToWorld(profile.scopePixel));
         }
     }

@@ -153,9 +153,51 @@ public sealed class MonsterVoltCover : MonoBehaviour, IMeleeDamageReceiver
     private void Land()
     {
         landed = true;
-        shakeUntil = Time.time + .16f;
-        MonsterRifleTactics.PlayAt(plantSound, .95f, rest);
+        shakeUntil = Time.time + .2f;
+        MonsterRifleTactics.PlayAt(plantSound, 1f, rest);
         SpawnDust();
+        SpawnShock();
+    }
+
+    // The blow on the ground: two lines of dirt race out low along the ground from the foot, a ring of dust rolls out
+    // on both sides and a few clods fly high. Ground colours, pixel by pixel.
+    private void SpawnShock()
+    {
+        for (int side = -1; side <= 1; side += 2)
+            for (int row = 0; row < 2; row++)
+            {
+                var line = Piece("Plant Shock", DustColours[row], rest + new Vector3(side * solid.size.x * .5f, row * Px, 0f), Px, Px);
+                line.gameObject.AddComponent<ShockLine>().Launch(side, row == 0 ? 2.4f : 1.6f, row == 0 ? .22f : .18f);
+            }
+        for (int i = 0; i < 6; i++)
+        {
+            float side = i % 2 == 0 ? -1f : 1f;
+            var at = rest + new Vector3(side * UnityEngine.Random.Range(.1f, .4f), .05f, 0f);
+            var clod = Piece("Plant Clod", DustColours[2], at, Px * 2f, Px * 2f);
+            clod.gameObject.AddComponent<CoverChip>().Launch(new Vector2(side * UnityEngine.Random.Range(1f, 2.5f), UnityEngine.Random.Range(5f, 8f)), .6f);
+        }
+    }
+
+    // A streak of dirt that grows outward along the ground and fades.
+    private sealed class ShockLine : MonoBehaviour
+    {
+        private float side, reach, life, age;
+        private Vector3 start;
+        private SpriteRenderer sprite;
+        public void Launch(float direction, float distance, float seconds)
+        {
+            side = direction; reach = distance; life = seconds; start = transform.position; sprite = GetComponent<SpriteRenderer>();
+        }
+        private void Update()
+        {
+            age += Time.deltaTime;
+            float k = Mathf.Clamp01(age / life);
+            float length = Mathf.Max(Px, Mathf.Round(reach * (1f - (1f - k) * (1f - k)) * MonsterPixelLine.PixelsPerUnit) * Px);
+            transform.localScale = new Vector3(length, Px, 1f);
+            transform.position = MonsterPixelLine.Snap(start + new Vector3(side * length * .5f, 0f, 0f));
+            if (sprite != null) { var c = sprite.color; c.a = 1f - k * k; sprite.color = c; }
+            if (age >= life) Destroy(gameObject);
+        }
     }
 
     // PlayerMeleeAttack: one call per swing that reaches the hit area.
@@ -208,12 +250,15 @@ public sealed class MonsterVoltCover : MonoBehaviour, IMeleeDamageReceiver
     private void SpawnDust()
     {
         float half = solid.size.x * .5f;
-        for (int i = 0; i < 10; i++)
+        for (int i = 0; i < 22; i++)
         {
             float side = i % 2 == 0 ? -1f : 1f;
-            var at = rest + new Vector3(side * (half + UnityEngine.Random.Range(0f, .2f)), UnityEngine.Random.Range(0f, .15f), 0f);
-            var piece = Piece("Plant Dust", DustColours[i % DustColours.Length], at, Px * UnityEngine.Random.Range(1, 3), Px);
-            piece.gameObject.AddComponent<CoverChip>().Launch(new Vector2(side * UnityEngine.Random.Range(1.5f, 4f), UnityEngine.Random.Range(1.5f, 4f)), .45f);
+            var at = rest + new Vector3(side * (half + UnityEngine.Random.Range(0f, .25f)), UnityEngine.Random.Range(0f, .2f), 0f);
+            var piece = Piece("Plant Dust", DustColours[i % DustColours.Length], at, Px * UnityEngine.Random.Range(1, 4), Px * UnityEngine.Random.Range(1, 3));
+            // Most of it rolls out low and fast along the ground; some is thrown up.
+            var velocity = i < 14 ? new Vector2(side * UnityEngine.Random.Range(3f, 7f), UnityEngine.Random.Range(.8f, 2.5f))
+                : new Vector2(side * UnityEngine.Random.Range(1f, 3f), UnityEngine.Random.Range(3f, 6f));
+            piece.gameObject.AddComponent<CoverChip>().Launch(velocity, UnityEngine.Random.Range(.35f, .6f));
         }
     }
 

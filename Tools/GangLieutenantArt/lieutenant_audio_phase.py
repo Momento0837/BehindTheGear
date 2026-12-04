@@ -1,6 +1,6 @@
 """볼트 2페이즈 개편용 임시 효과음 합성. lieutenant_audio.py 와 같은 방식(외부 샘플 없이 numpy), 어두운 톤.
 
-    uv run --offline --no-project --with numpy python Tools/GangLieutenantArt/lieutenant_audio_phase.py
+    uv run --offline --no-project --with numpy python Tools/GangLieutenantArt/lieutenant_audio_phase.py [이름 ...]   # 이름을 주면 그 소리만
 
 Assets/Resources/Audio/Lieutenant/ 에 44.1 kHz 16-bit mono WAV (MonsterRifleTactics 가 Resources 로 읽음).
   Lieutenant_BurstReady.wav   연발 시작: 낮은 쇠 톱니 소리 세 번 + 가라앉는 울림 (게이지가 다 찼다는 신호)
@@ -9,9 +9,9 @@ Assets/Resources/Audio/Lieutenant/ 에 44.1 kHz 16-bit mono WAV (MonsterRifleTac
   Lieutenant_ChargeUp.wav     방패 돌진 예고: 방패를 땅에 끌며 버티는 낮은 긁힘 + 숨
   Lieutenant_ChargeHit.wav    방패 돌진 적중: 무거운 쇠 타격 + 낮은 충격
   Lieutenant_Knife.wav        칼 휘두름: '칭/챙' 하는 짧은 쇳날 울림(어긋난 배음, 0.2초쯤에 사라짐) + 짧은 휘두름 바람
-  Lieutenant_RoundThud.wav    2페이즈 탄 아이콘이 하나 늘 때: 낮고 묵직한 '쿵' + 짧은 탄피 울림
+  Lieutenant_RoundThud.wav    2페이즈 탄 아이콘이 하나 늘 때: 맑고 짧은 탄피 '띵' (두 개 늘면 '띵 띵')
   Lieutenant_LogLift.wav      통나무 더미에서 한 개 끌어냄: 나무끼리 부딪는 둔탁한 소리 + 굴러 긁히는 소리
-  Lieutenant_CoverPlant.wav   엄폐물(통나무) 박기: 나무가 땅에 박히는 둔탁한 두 번 + 흙 튀는 소리
+  Lieutenant_CoverPlant.wav   통나무를 한 번에 세게 박음 '팍': 날카로운 파열 + 통나무 울림 + 땅에 박히는 묵직한 쿵 + 흙 떨어지는 소리
   Lieutenant_CoverHit.wav     엄폐물 피격: 속이 빈 나무 타격 + 쇠테 울림
   Lieutenant_CoverBreak.wav   엄폐물 파괴: 쪼개지는 나무 + 흩어지는 파편
   Lieutenant_Ember.wav        2페이즈 전환: 게이지가 불꽃색으로 물드는 낮은 숨결 같은 부풀음
@@ -93,16 +93,20 @@ def wood_knock(pitch, length=.3):
     return s + lowpass(noise(len(x)), 900) * env(x, .0008, .02) * .8
 
 def cover_plant():
-    total = np.zeros(int(SR * .95))
-    place(total, wood_knock(120) * 1.0, 0)
-    place(total, wood_knock(96) * 1.2, .22)
-    x = t(.5)
-    place(total, np.sin(2 * np.pi * (44 + 30 * np.exp(-x / .04)) * x) * env(x, .002, .14) * 1.2, .22)   # into the ground
-    chain = np.zeros(int(SR * .4))
-    for i in range(7):
-        c = t(.05); place(chain, (tone(c, 900 + rng.uniform(-200, 300)) * env(c, .0005, .01)) * .25, .03 + i * .045 + rng.uniform(0, .01))
-    place(total, chain, .34)
-    return norm(total, .8)
+    """The log driven into the ground in one blow, "PAK": a hard crack on the attack, the log's hollow wooden knock,
+    a heavy thump into the earth and dirt raining back down."""
+    total = np.zeros(int(SR * .9))
+    x = t(.06)
+    place(total, highpass(noise(len(x)), 1800) * env(x, .0003, .006) * 1.6, 0)               # the crack
+    place(total, wood_knock(132, .4) * 1.3, 0)                                               # the log itself
+    place(total, wood_knock(88, .45) * .8, .004)
+    x = t(.55)
+    place(total, np.sin(2 * np.pi * (40 + 55 * np.exp(-x / .03)) * x) * env(x, .001, .16) * 1.8, 0)   # into the ground
+    place(total, lowpass(noise(len(x)), 420) * env(x, .001, .07) * 1.2, 0)
+    for i in range(10):                                                                      # dirt falling back
+        c = t(.05)
+        place(total, highpass(noise(len(c)), 1200) * env(c, .0005, .01) * .25 * (1 - i / 12), .12 + i * .04 + rng.uniform(0, .02))
+    return norm(total, .92)
 
 def cover_hit():
     x = t(.34)
@@ -153,11 +157,14 @@ def knife():
 
 
 def round_thud():
-    x = t(.45)
-    boom = np.sin(2 * np.pi * (46 + 38 * np.exp(-x / .035)) * x) * env(x, .002, .13) * 1.3   # the drop of pitch: "kung"
-    body = lowpass(noise(len(x)), 260) * env(x, .002, .08) * .9
-    case = (tone(x, 860) + .5 * tone(x, 1290)) * env(x, .002, .05) * .12                     # a brass case settling
-    return norm(boom + body + case, .8)
+    """A round added to the gauge, "ding": a brass cartridge set down on metal, a clear short ring (a few bright partials,
+    the high ones fading first) over a tiny tap. Played once per added round, so two rounds give "ding, ding"."""
+    x = t(.5)
+    ring = np.zeros(len(x))
+    for f, g, d in ((2960, 1.0, .22), (4430, .55, .14), (6120, .3, .08), (1480, .25, .18)):
+        ring += np.sin(2 * np.pi * f * x) * g * env(x, .001, d)
+    tap = highpass(noise(len(x)), 2500) * env(x, .0004, .004) * .5
+    return norm(ring + tap, .6)
 
 
 SOUNDS = [('RoundThud', round_thud), ('Knife', knife), ('LogLift', log_lift), ('BurstReady', burst_ready), ('BurstShot', burst_shot), ('Flicker', flicker), ('ChargeUp', charge_up),
@@ -165,9 +172,14 @@ SOUNDS = [('RoundThud', round_thud), ('Knife', knife), ('LogLift', log_lift), ('
 
 
 def main():
+    # Only the names given (e.g. CoverPlant Knife) are written; with none, all of them. The sounds share one random
+    # generator, so regenerating everything also nudges sounds that were not changed: name the ones you mean.
+    import sys
+    wanted = set(sys.argv[1:])
     os.makedirs(OUT, exist_ok=True)
     for name, fn in SOUNDS:
         data = np.clip(fn(), -1, 1)
+        if wanted and name not in wanted: continue
         fade = min(len(data), int(SR * .01)); data[-fade:] *= np.linspace(1, 0, fade)
         path = os.path.join(OUT, f'Lieutenant_{name}.wav')
         with wave.open(path, 'wb') as w:

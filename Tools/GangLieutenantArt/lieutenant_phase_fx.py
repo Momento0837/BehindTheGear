@@ -8,6 +8,7 @@ Assets/Resources/Monsters/GangLieutenantFx/ (MonsterRifleTactics.FxPath)
   GangLieutenant_Cover.png   12x29 x 3   엄폐물 = 땅에 세워 박은 통나무(붉은 번개): 0 멀쩡 / 1 금 감 / 2 쪼개짐. 축은 바닥 가운데
   GangLieutenant_LogPile.png 26x15 x 2   통나무 더미(4+3+2, 마구리면): 0 그대로 / 1 맨 위 하나 꺼냄. 축은 바닥 가운데
   GangLieutenant_Log.png     16x16 x 2   0 어깨에 멘 통나무(옆모습) / 1 세우려고 45도로 기울인 통나무
+  GangLieutenant_ReticleSkill.png 21x21 x 5   3연발·5연발 조준경: 일반 조준경의 빨강을 황동 금색 + 불씨 주황 그늘로
   GangLieutenant_Round.png    3x7 x 5   탄 아이콘(3 = 0의 반짝임, 4 = 2의 반짝임)(세로로 세운 한 발): 0 남은 탄 / 1 쏜 탄(같은 실루엣, 어두운 회갈색 한 톤)
                                         / 2 남은 탄(2페이즈: 하이라이트가 불씨색)
                                         구리 탄두 2톤 + 황동 탄피(하이라이트 한 줄 + 오른쪽 그늘) + 아래 림. 노을 배경에 맞춰 톤을 낮췄다.
@@ -239,9 +240,29 @@ def strip(frames):
     return im
 
 
+SKILL_GOLD, SKILL_SHADE = (232, 184, 98), (196, 110, 46)   # brass gold lit / ember shade, the burst gauge's colours
+
+
+def skill_reticle_frames():
+    """The scope reticle of the 3- and 5-shot bursts: the normal reticle (lieutenant_fx) with its armband reds swapped
+    for brass gold and an ember shade, so a skill shot reads at once. The whites stay."""
+    import lieutenant_fx as FX
+    out = []
+    for frame in FX.reticle_frames():
+        px = frame.load()
+        for y in range(frame.size[1]):
+            for x in range(frame.size[0]):
+                r, g, b, a = px[x, y]
+                if not a: continue
+                if (r, g, b) == C['g']: px[x, y] = SKILL_GOLD + (255,)
+                elif (r, g, b) == C['G']: px[x, y] = SKILL_SHADE + (255,)
+        out.append(frame)
+    return out
+
+
 # name, frames, pivot (x, y from the bottom-left, 0..1)
 SHEETS = [('Shield', shield_frames, (.5, .5)), ('Cover', cover_frames, (.5, 0)), ('Round', round_frames, (.5, .5)),
-          ('LogPile', log_pile_frames, (.5, 0)), ('Log', carried_log_frames, (.5, .5))]
+          ('LogPile', log_pile_frames, (.5, 0)), ('Log', carried_log_frames, (.5, .5)), ('ReticleSkill', skill_reticle_frames, (.5, .5))]
 
 
 def main():

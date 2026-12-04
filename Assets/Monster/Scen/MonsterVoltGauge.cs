@@ -5,7 +5,7 @@ using UnityEngine;
 /// from left to right in real time. Built in code like MonsterHealthBar (unlit pixels at PPU 11, constant world size),
 /// and never wider than his head HP bar (24 px).
 ///   phase 1: 3 rounds, blue gauge (15 s). Full -> the 3-shot burst; a round goes dark with every shot.
-///   phase change: the blue drains away from the left, then the ember fills from the left; two rounds drop in, a thud each.
+///   phase change: the blue drains away from the left, then the ember fills from the left; two rounds drop in, a brass "ding" each.
 ///   phase 2: 5 rounds, ember gauge (4 s) with a bright tip; its frame blinks while it is full.
 /// The ember orange (#d0632a, tip #f0c27a: the gang's muzzle-flash colours) is kept clear of the HP bars' red (#9e0000).
 /// Everything shown is read from MonsterRifleTactics; nothing here changes the fight.
@@ -183,7 +183,7 @@ public sealed class MonsterVoltGauge : MonoBehaviour
         int step = iconPixels + roundGapPixels;
         int total = shown * step - roundGapPixels;
         float y = (1.5f + 1f + iconHeight * .5f) * Px;      // frame top, one empty pixel, half an icon
-        // A round added during the phase change drops in from above and lands with a thud (one thud per round).
+        // A round added during the phase change drops in from above and lands with a brass "ding" (one per round: "ding, ding").
         if (lastShown >= 0 && shown > lastShown && emberBlend > 0f)
         {
             for (int i = lastShown; i < shown; i++) appearedAt[i] = Time.time;

@@ -89,8 +89,8 @@ public sealed class MonsterRifleProfile : ScriptableObject
     [Min(1)] public int burstShots = 3;
     [Tooltip("Seconds between the shots of the burst: the reticle follows, freezes for snipeLockSeconds, then he fires.")]
     [Min(.2f)] public float burstInterval = 1.2f;
-    [Tooltip("Power of each burst shot. Player damage = (this - defence 11) x 10 of 100 HP: 13 -> 20.")]
-    [Min(1)] public int burstShotPower = 13;
+    [Tooltip("Power of each burst shot. Player damage = (this - defence 11) x 10 of 100 HP: 14 -> 30.")]
+    [Min(1)] public int burstShotPower = 14;
 
     [Header("Phase change (once, when his health first drops to this share or below)")]
     [Range(.05f, .95f)] public float phaseTwoHealthRatio = .5f;
@@ -133,8 +133,9 @@ public sealed class MonsterRifleProfile : ScriptableObject
     [Tooltip("He carries it toward the player for this long at carrySpeed before planting it.")]
     [Min(0f)] public float carrySeconds = .5f;
     [Min(0f)] public float carrySpeed = 2.8f;
-    [Tooltip("Lifting it off the shoulder and tipping it upright (shown through a tilted frame).")]
-    [Min(.05f)] public float raiseSeconds = .35f;
+    [Tooltip("Right after the charge he draws the log from his kit and swings it up over the spot (shown through a tilted "
+        + "frame), then drives it in. (The pile / fetching fields below are kept but no longer used.)")]
+    [Min(.05f)] public float raiseSeconds = .45f;
     [Tooltip("It is driven down from this high above the ground in this long, then dust and a jolt.")]
     [Min(0f)] public float plantDropHeight = 1.2f;
     [Min(.02f)] public float plantDropSeconds = .14f;
@@ -160,8 +161,8 @@ public sealed class MonsterRifleProfile : ScriptableObject
     [Tooltip("The gauge fills in this many seconds, counted from the end of the last volley.")]
     [Min(.5f)] public float phaseTwoGaugeSeconds = 4f;
     [Min(1)] public int phaseTwoBurstShots = 5;
-    [Tooltip("Power of each volley shot. Player damage = (this - defence 11) x 10 of 100 HP: 13 -> 20.")]
-    [Min(1)] public int phaseTwoShotPower = 13;
+    [Tooltip("Power of each volley shot. Player damage = (this - defence 11) x 10 of 100 HP: 14 -> 30.")]
+    [Min(1)] public int phaseTwoShotPower = 14;
     [Min(.1f)] public float phaseTwoBurstInterval = .7f;
     [Tooltip("Each volley shot: the reticle follows the predicted spot, then freezes (white flash, muzzle glint) this long "
         + "before the shot.")]
