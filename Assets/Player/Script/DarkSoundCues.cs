@@ -18,6 +18,9 @@ public sealed class DarkSoundCues : MonoBehaviour
     private const float HitInterval = .12f;      // one monster never stacks hit voices closer than this
     private const float ChainReset = .6f;        // pickups this close together climb the scale
     private static readonly int[] MinorSteps = { 0, 2, 3, 5, 7 }; // D E F G A - natural minor, never a major run
+    /// <summary>Playback pitch of the wildcat's hit / death voices (1 = the WAV as recorded). Below 1 sounds lower and
+    /// less cute; the usual +-5% variation still applies on top. The WAV files are not changed.</summary>
+    public static float WildcatPitch = .4f;
 
     private static DarkSoundCues instance;
     private readonly Dictionary<string, AudioClip[]> groups = new();
@@ -25,6 +28,7 @@ public sealed class DarkSoundCues : MonoBehaviour
     private readonly Dictionary<int, float> lastHitAt = new();
     private AudioSource[] voices;
     private AudioSource stingSource;
+    private AudioSource finaleSource;   // 볼트's death: its own source, so pickup / hit voices never cut the rifle drop
     private int nextVoice;
     private float lastPickupAt = -10f;
     private int pickupChain;
@@ -60,6 +64,8 @@ public sealed class DarkSoundCues : MonoBehaviour
         voices = new AudioSource[Voices];
         for (int i = 0; i < Voices; i++) voices[i] = CreateSource("Voice " + i, 100);
         stingSource = CreateSource("Sting", 60);
+        finaleSource = CreateSource("Finale", 50);
+        levelUpSource = CreateSource("Level Up", 40);
     }
 
     private void OnDestroy()
@@ -102,13 +108,22 @@ public sealed class DarkSoundCues : MonoBehaviour
             if (cues.lastHitAt.Count > 64) cues.lastHitAt.Clear();
         }
         string group = set switch { MonsterSoundSet.Wildcat => "Wildcat_Hit", MonsterSoundSet.Volt => "Volt_Hit", _ => "Gang_Hit" };
-        cues.Play(group, (quiet ? .45f : .8f) * DistanceGain(position), 1f);
+        cues.Play(group, (quiet ? .45f : .8f) * DistanceGain(position), set == MonsterSoundSet.Wildcat ? WildcatPitch : 1f);
     }
 
     public static void PlayMonsterDeath(MonsterSoundSet set, Vector3 position)
     {
-        string group = set switch { MonsterSoundSet.Wildcat => "Wildcat_Death", MonsterSoundSet.Volt => "Volt_Death", _ => "Gang_Death" };
-        Ensure()?.Play(group, DistanceGain(position), 1f);
+        var cues = Ensure();
+        if (cues == null) return;
+        if (set == MonsterSoundSet.Volt)
+        {
+            // The end of the fight: always heard (at least 75 %), on a source nothing else uses.
+            if (cues.groups.TryGetValue("Volt_Death", out var clips) && clips.Length > 0)
+                cues.finaleSource.PlayOneShot(clips[0], Mathf.Max(.75f, DistanceGain(position)) * GameSettings.SfxVolume);
+            return;
+        }
+        cues.Play(set == MonsterSoundSet.Wildcat ? "Wildcat_Death" : "Gang_Death", DistanceGain(position),
+            set == MonsterSoundSet.Wildcat ? WildcatPitch : 1f);
     }
 
     /// <summary>Coin / EXP picked up in quick succession step up D minor (D E F G A); a 0.6 s gap starts over.</summary>
@@ -121,10 +136,62 @@ public sealed class DarkSoundCues : MonoBehaviour
         cues.pickupChain = now - cues.lastPickupAt <= ChainReset ? Mathf.Min(cues.pickupChain + 1, MinorSteps.Length - 1) : 0;
         cues.lastPickupAt = now;
         float pitch = Mathf.Pow(2f, MinorSteps[cues.pickupChain] / 12f);
-        cues.Play(kind == RewardPickup.Kind.Coin ? "Coin_Pickup" : "Exp_Pickup", .65f, pitch, jitter: false);
+        cues.Play(kind == RewardPickup.Kind.Coin ? "Coin_Pickup" : "Exp_Pickup", .65f * cues.PickupDuck(now), pitch, jitter: false);
     }
 
-    public static void PlayLevelUp() => Ensure()?.Play("Level_Up", 1f, 1f, jitter: false);
+    /// <summary>Level up. Its own source (like 볼트's death), so a burst of pickups never cuts it; the coin / EXP
+    /// pickups right after it are played softer for a moment (LevelUpDuck) so the level-up is not buried under them.</summary>
+    public static void PlayLevelUp()
+    {
+        var cues = Ensure();
+        if (cues == null || !cues.groups.TryGetValue("Level_Up", out var clips) || clips.Length == 0) return;
+        cues.levelUpAt = Time.unscaledTime;
+        cues.levelUpSource.Stop();
+        cues.levelUpSource.PlayOneShot(clips[0], GameSettings.SfxVolume);
+    }
+
+    private const float LevelUpDuckSeconds = .9f, LevelUpDuck = .35f;
+    private float levelUpAt = -10f;
+    private AudioSource levelUpSource;
+    // 0.35 right after a level-up, easing back to 1 over LevelUpDuckSeconds.
+    private float PickupDuck(float now) => Mathf.Lerp(LevelUpDuck, 1f, Mathf.Clamp01((now - levelUpAt) / LevelUpDuckSeconds));
+
+    // Inventory window (Tools/Audio/synth_sfx_ui.py): stat "+" / "-", equipping, and the upgrade count-up.
+    public static void PlayStatUp() => Ensure()?.Play("UI_Stat_Up", .7f, 1f);
+    public static void PlayStatDown() => Ensure()?.Play("UI_Stat_Down", .6f, 1f);
+    public static void PlayEquip() => Ensure()?.Play("UI_Equip", .8f, 1f);
+    public static void PlayUnequip() => Ensure()?.Play("UI_Unequip", .7f, 1f);
+    /// <summary>One tick per number while a stat value counts up; step raises the pitch a little each time.</summary>
+    public static void PlayCountTick(int step) => Ensure()?.Play("UI_Count_Tick", .55f, Mathf.Pow(2f, Mathf.Min(step, 7) / 12f), jitter: false);
+    public static void PlayUpgradeChime() => Ensure()?.Play("UI_Upgrade_Chime", .8f, 1f, jitter: false);
+    /// <summary>"쭈룩": the number wheel spun once when a stat value changes, rising (up) or sinking (down); step 1 is
+    /// the sound as made, higher steps lift the pitch a little.</summary>
+    public static void PlayCountRoll(bool up, int step) =>
+        Ensure()?.Play(up ? "UI_Count_Up" : "UI_Count_Down", .95f, Mathf.Pow(2f, (up ? 1 : -1) * Mathf.Min(step - 1, 6) / 12f), jitter: false);
+    /// <summary>The pointer passing over an inventory / equipment slot: a soft, short tick. Sweeping across many slots
+    /// quickly plays at most one every 45 ms, and the pitch wanders a little so a sweep does not sound like a buzz.</summary>
+    public static void PlaySlotHover()
+    {
+        var cues = Ensure();
+        if (cues == null || Time.unscaledTime - cues.lastHoverAt < .045f) return;
+        cues.lastHoverAt = Time.unscaledTime;
+        cues.Play("UI_Hover", .45f, Random.Range(.96f, 1.06f), jitter: false);
+    }
+    private float lastHoverAt = -10f;
+
+    /// <summary>Putting on (on = true) or taking off an item: cloth pieces (the worn cloak, Tattered_Cloak / "망토")
+    /// sound like fabric swung round the shoulders and settling; everything else like leather.</summary>
+    public static void PlayEquipFor(InventoryItemDefinition item, bool on)
+    {
+        bool cloth = item != null && ((item.ItemId != null && item.ItemId.IndexOf("Cloak", System.StringComparison.OrdinalIgnoreCase) >= 0)
+            || (item.DisplayName != null && item.DisplayName.Contains("망토")));
+        if (cloth) Ensure()?.Play(on ? "UI_Equip_Cloth" : "UI_Unequip_Cloth", on ? .9f : .8f, 1f);
+        else if (on) PlayEquip();
+        else PlayUnequip();
+    }
+
+    /// <summary>Stat "-": two muted brass notes falling, the sad twin of the upgrade chime.</summary>
+    public static void PlayDowngrade() => Ensure()?.Play("UI_Downgrade", .8f, 1f, jitter: false);
 
     /// <summary>Cutscene one-shots heard in full: "Bullet_Ricochet", "Shell_Casing".</summary>
     public static void PlayCue(string group, float volume = 1f) => Ensure()?.Play(group, volume, 1f);

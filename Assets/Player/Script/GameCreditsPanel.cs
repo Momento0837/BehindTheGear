@@ -22,9 +22,11 @@ public sealed class GameCreditsPanel : MonoBehaviour
         { "제작", "기획  홍누리\n개발  이정호\n디자인 · 도트 아트  홍누리  (게임 속 모든 도트 그래픽)" },
         { "개발 도구", "Unity 6 · TextMesh Pro · Claude Code (개발 보조)" },
         { "사용 에셋", "글꼴  PF스타더스트 3.0 · Tangba · Suhgung · Pretendard · Terrarum Sans Bitmap · Liberation Sans\n"
-            + "효과음  CelerisLab Complete UI SFX · Universal Sound FX" },
+            + "효과음  CelerisLab Complete UI SFX · Universal Sound FX\n"
+            + "셀레나 대사 모델  Qwen3-1.7B (Alibaba Cloud) 미세조정 · llama.cpp" },
         { "라이선스", "각 에셋의 저작권은 해당 권리자에게 있습니다.\n"
             + "Liberation Sans 글꼴은 SIL Open Font License를 따릅니다.\n"
+            + "Qwen3-1.7B는 Apache 2.0, llama.cpp는 MIT 라이선스를 따릅니다 (전문: StreamingAssets/Selena).\n"
             + "그 밖의 에셋별 라이선스 표기는 출처 확인 후 추가합니다." },
     };
     private const string ClosingLine = "Behind The Gear";

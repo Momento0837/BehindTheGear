@@ -247,16 +247,22 @@ def volt_hit(rng):
     return mix((flesh_hit(rng), 0, 1.0), (leather(rng, 0.12), 0.003, 0.35), (grunt, 0.01, 0.65))
 
 
+def rifle_impact(rng, f0):
+    """One hit of a steel rifle on the ground: a sharp crack, a short damped steel 'tak' (no long ring) and a heavy
+    low knock under it."""
+    crack = fft_filter(noise(0.03, rng), 2200, 7500) * env(0.03, 0.0004, 0.003)
+    steel = metal(rng, f0, 0.22, (1, 2.37, 3.81, 5.6), 0.055, 7000, 0.02)
+    knock = thud(rng, 105 * rng.uniform(.95, 1.05), 0.18, 0.4, 1.1)
+    body = fft_filter(noise(0.08, rng), 60, 420, 3) * env(0.08, 0.001, 0.022)
+    return mix((crack, 0, 0.9), (steel, 0, 1.0), (knock, 0, 1.0), (body, 0, 0.6))
+
+
 def rifle_drop(rng):
-    """The rifle hitting the ground: wooden stock thunk, the steel barrel clangs and rings, two bounces, sling rattle."""
-    stock = mix((thud(rng, 210, 0.16, 0.3, 1.4), 0, 1), (fft_filter(noise(0.16, rng), 300, 2600) * env(0.16, .001, .02), 0, 0.6))
-    clang = metal(rng, 330, 0.7, (1, 2.32, 3.74, 5.9, 8.1), 0.16, 4600, 0.01)
-    clang_hi = metal(rng, 760, 0.4, (1, 2.7, 4.4), 0.07, 4600)
-    bounce1 = mix((metal(rng, 345, 0.35, (1, 2.32, 3.74), 0.07, 4200), 0, 1), (thud(rng, 230, 0.1, 0.3, 1.0), 0, 0.5))
-    bounce2 = mix((metal(rng, 352, 0.22, (1, 2.32), 0.04, 4000), 0, 1), (thud(rng, 240, 0.08, 0.3, 1.0), 0, 0.3))
-    sling = mix(*[(metal(rng, 1400 + 120 * i, 0.08, (1, 2.5), 0.015, 4200), 0.018 * i, 0.5 - 0.1 * i) for i in range(4)])
-    return mix((stock, 0, 0.9), (clang, 0.012, 0.9), (clang_hi, 0.012, 0.35), (sling, 0.03, 0.3),
-               (bounce1, 0.19, 0.55), (bounce2, 0.31, 0.3))
+    """The rifle hitting the ground, "툭 툭": two separate hits, sharp and heavy, the second a smaller bounce.
+    No rattle, no long ring (those read as a machine)."""
+    first = rifle_impact(rng, 390 * rng.uniform(.97, 1.03))
+    second = rifle_impact(rng, 430 * rng.uniform(.97, 1.03))
+    return mix((first, 0, 1.0), (second, 0.19, 0.55))
 
 
 def volt_death(rng):
@@ -265,7 +271,7 @@ def volt_death(rng):
                    shape=lambda t: np.clip(t / 0.03, 0, 1) * np.exp(-t / 0.09))    # short "흐-" breath, not a scream
     knee = thud(rng, 95, 0.2, 0.45, 1.0)
     # The body stays under the rifle: the rifle drop is the sound that should stand out.
-    return mix((exhale, 0, 0.25), (knee, 0.16, 0.45), (leather(rng, 0.2), 0.16, 0.25), (body_fall(rng), 0.42, 0.5),
+    return mix((exhale, 0, 0.25), (knee, 0.16, 0.45), (leather(rng, 0.2), 0.16, 0.25), (body_fall(rng), 0.42, 0.35),
                (rifle_drop(rng), 0.6, 1.0))
 
 
@@ -321,7 +327,37 @@ def ap_pickup(rng):
 
 
 def level_up(rng):
-    # one low clock-tower bell on a D minor chord (D3 F3 A3) + a spring being wound
+    """Level up, 2nd version (2026-12-04): the first one (level_up_bell) sat in the same low metal range as the
+    EXP / coin pickups that fall at the same moment and got buried. This one is built to stand apart from them:
+      - a 0.4 s rising swell first (steam pressure + a gear spinning up) - the pickups are all short clicks;
+      - then a heavy low hit (boom) and a bright bell chord an octave and more above them: open fifths D5 A5 D6
+        with a faint minor third (F5), so it stays dark (no major arpeggio) but rings clearly over the clicks;
+      - a long shimmering tail (~1.6 s)."""
+    secs_swell = 0.42
+    t = t_axis(secs_swell)
+    ramp = (t / secs_swell) ** 2
+    steam = noise(secs_swell, rng)
+    steam = (fft_filter(steam, 700, 2200) * (1 - ramp) + fft_filter(steam, 1800, 6000) * ramp) * ramp
+    f = 170 + 430 * (t / secs_swell) ** 1.6
+    gear = np.sin(2 * np.pi * np.cumsum(f) / SR) + 0.35 * np.sign(np.sin(2 * np.pi * np.cumsum(f * 3) / SR))
+    gear = fft_filter(gear, 120, 3000) * ramp
+    hit_at = secs_swell
+    secs = 1.9
+    tb = t_axis(secs)
+    bell = np.zeros(len(tb))
+    for f0, a in ((587.33, 1.0), (880.0, 0.7), (1174.66, 0.45), (698.46, 0.22)):
+        for r, pa, d in ((0.5, 0.35, 1.2), (1, 1, 0.95), (1.19, 0.3, 0.5), (2.0, 0.4, 0.4), (2.74, 0.2, 0.22)):
+            bell += a * pa * np.sin(2 * np.pi * f0 * r * tb + rng.uniform(0, 6.28)) * np.exp(-tb / d)
+    bell *= np.clip(tb / 0.002, 0, 1) * (1 + 0.06 * np.sin(2 * np.pi * 5.5 * tb))  # slight shimmer
+    bell = fft_filter(bell, 200, 7000)
+    strike = fft_filter(noise(0.06, rng), 1500, 7000) * env(0.06, 0.0005, 0.012)
+    hit = boom(rng, 170, 58, 0.45, 0.035, 0.12)
+    return mix((steam, 0, 0.32), (gear, 0, 0.22), (hit, hit_at, 0.55), (strike, hit_at, 0.55), (bell, hit_at, 1.0))
+
+
+def level_up_bell(rng):
+    # The first level-up (until 2026-12-04, kept to switch back): one low clock-tower bell on a D minor chord
+    # (D3 F3 A3) + a spring being wound
     secs = 2.2
     t = t_axis(secs)
     bell = np.zeros(len(t))
@@ -337,6 +373,49 @@ def level_up(rng):
     return mix((bell, 0, 0.9), (strike, 0, 0.7), *wind)
 
 
+def boom(rng, f_hi, f_lo, secs=0.32, sweep=0.04, decay=0.09):
+    """A pitched low 'kung': a sine falling fast from f_hi to f_lo and dying quickly, like a heavy weight set down."""
+    t = t_axis(secs)
+    f = f_lo + (f_hi - f_lo) * np.exp(-t / sweep)
+    phase = 2 * np.pi * np.cumsum(f) / SR
+    return (np.sin(phase) + 0.5 * np.sin(2 * phase) + 0.15 * np.sin(3 * phase)) * env(secs, 0.003, decay)
+
+
+def volt_step(rng):
+    """Volt's heavy step: a short deep 'kung' (boom 130 -> 60 Hz) with a soft boot impact on top and a trace of dirt.
+    The 2nd / 3rd harmonics keep the boom audible on small speakers."""
+    k = rng.uniform(.94, 1.06)
+    kung = boom(rng, 130 * k, 60 * k)
+    thump = fft_filter(noise(0.1, rng), 40, 260, 3) * env(0.1, 0.002, 0.03)
+    impact = fft_filter(noise(0.04, rng), 200, 1400, 3) * env(0.04, 0.001, 0.007)
+    dirt = fft_filter(noise(0.08, rng), 500, 2600) * env(0.08, 0.003, 0.025)
+    return mix((kung, 0, 1.0), (thump, 0, 0.6), (impact, 0, 0.45), (dirt, 0.004, 0.06))
+
+
+def volt_shove(rng):
+    """Volt slams the player away with the rifle held across his body: a short swish, the heavy body-and-stock impact
+    (low boom + wooden knock), the player's grunt-less cloth thump and a rattle of the rifle's steel."""
+    swish = fft_filter(noise(0.1, rng), 300, 2400) * env(0.1, 0.035, 0.02)
+    impact = boom(rng, 150, 62, 0.34, 0.03, 0.08)
+    knock = mix((thud(rng, 200, 0.12, 0.3, 1.4), 0, 1), (fft_filter(noise(0.1, rng), 300, 2400) * env(0.1, 0.001, 0.015), 0, 0.5))
+    body = fft_filter(noise(0.18, rng), 120, 900, 3) * env(0.18, 0.002, 0.04)
+    rattle = mix(*[(metal(rng, 900 + 170 * i, 0.09, (1, 2.4, 3.9), 0.02, 4200), 0.02 * i, 0.5 - 0.1 * i) for i in range(4)])
+    return mix((swish, 0, 0.45), (impact, 0.04, 1.0), (knock, 0.04, 0.55), (body, 0.045, 0.6), (rattle, 0.055, 0.22))
+
+
+def volt_holster(rng):
+    """Volt spins his rifle and slings it on his back: two quick air swishes of the turning rifle, the leather sling
+    slapping tight and the steel settling against his back (a short damped clink, no ring)."""
+    def whoosh(secs, lo, hi):
+        t = t_axis(secs)
+        sweep = np.sin(np.pi * t / secs) ** 2
+        return fft_filter(noise(secs, rng), lo, hi) * sweep
+    slap = mix((fft_filter(noise(0.05, rng), 300, 2600) * env(0.05, 0.001, 0.012), 0, 1.0), (thud(rng, 150, 0.08, 0.3, 0.6), 0, 0.5))
+    clink = mix((metal(rng, 540, 0.16, (1, 2.37, 3.81), 0.03, 6000), 0, 1.0), (thud(rng, 110, 0.12, 0.4, 0.8), 0, 0.6))
+    return mix((whoosh(0.12, 400, 2600), 0.0, 0.55), (whoosh(0.1, 600, 3200), 0.1, 0.7), (slap, 0.22, 0.8),
+               (clink, 0.25, 0.9), (leather(rng, 0.12), 0.27, 0.3))
+
+
 SOUNDS = [
     ("Wildcat_Hit", 3, wildcat_hit),
     ("Wildcat_Death", 3, wildcat_death, 2.5),
@@ -350,14 +429,21 @@ SOUNDS = [
     ("Exp_Pickup", 3, exp_pickup),
     ("AP_Pickup", 2, ap_pickup),
     ("Level_Up", 1, level_up, 2.0),
+    ("Volt_Step", 4, volt_step, 1.5),
+    ("Volt_Shove", 2, volt_shove, 2.0),
+    ("Volt_Holster", 1, volt_holster, 1.8),
 ]
 
 
-def main():
+def main(only=None):
+    """only: names to write (e.g. ["Level_Up"]); None writes every sound. Seeds depend on the position in SOUNDS,
+    so writing one sound gives the same file as writing all of them."""
     os.makedirs(OUT, exist_ok=True)
     os.makedirs(REVIEW, exist_ok=True)
     rows = []
     for seed, (name, count, fn, *drive) in enumerate(SOUNDS):
+        if only and name not in only:
+            continue
         for v in range(count):
             rng = np.random.default_rng(1000 + seed * 17 + v)
             x = master(fn(rng, v) if fn is wildcat_death else fn(rng), drive=drive[0] if drive else 0.0)
@@ -369,9 +455,13 @@ def main():
             rms = 20 * np.log10(np.sqrt(np.mean(x ** 2)) + 1e-12)
             rows.append(f"| {fname} | {len(x) / SR:.2f} s | {peak:.1f} dBFS | {rms:.1f} dBFS |")
             print(rows[-1])
-    with open(os.path.join(REVIEW, "_levels.md"), "w", encoding="utf-8") as f:
-        f.write("| 파일 | 길이 | 피크 | RMS |\n|---|---|---|---|\n" + "\n".join(rows) + "\n")
+    if not only:
+        with open(os.path.join(REVIEW, "_levels.md"), "w", encoding="utf-8") as f:
+            f.write("| 파일 | 길이 | 피크 | RMS |\n|---|---|---|---|\n" + "\n".join(rows) + "\n")
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    # python Tools/Audio/synth_sfx_dark.py            -> every sound
+    # python Tools/Audio/synth_sfx_dark.py Level_Up   -> only the named ones
+    main(sys.argv[1:] or None)

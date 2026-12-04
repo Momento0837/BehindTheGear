@@ -132,7 +132,7 @@ public sealed class GameSoundService : MonoBehaviour
     // Garbage, Market and the neighborhood share Market.unity. Use the story room ID.
     public static GameSoundMap ResolveMap(string sceneName, string scenePath, string room)
     {
-        if (sceneName == "Forest") return GameSoundMap.Forest;
+        if (sceneName == "Forest" || sceneName == RustMillScene.SceneName) return GameSoundMap.Forest; // RustMill: Forest music for now
         if (sceneName != "Market" || string.IsNullOrEmpty(room)
             || string.IsNullOrEmpty(scenePath) || !room.StartsWith(scenePath, StringComparison.Ordinal))
             return GameSoundMap.None;
@@ -160,13 +160,16 @@ public sealed class GameSoundService : MonoBehaviour
     // Forest encounter music (the Volt fight). Held: replaces the Forest song; a null clip means silence (his cutscene).
     private bool encounterMusicHeld;
     private AudioClip encounterMusic;
+    private float encounterFadeOut = .8f;
 
-    public static void PushEncounterMusic(AudioClip clip)
+    /// <summary>fadeOut: how quickly the song playing now fades away (his death cuts the fight song short).</summary>
+    public static void PushEncounterMusic(AudioClip clip, float fadeOut = .8f)
     {
         var service = Ensure();
         if (service == null) return;
         service.encounterMusicHeld = true;
         service.encounterMusic = clip;
+        service.encounterFadeOut = Mathf.Max(.05f, fadeOut);
         Load(clip);
     }
 
@@ -220,7 +223,7 @@ public sealed class GameSoundService : MonoBehaviour
             else if (CurrentMap == GameSoundMap.Forest) { forest = true; wanted = encounterMusicHeld ? encounterMusic : library.forestBgm; }
         }
         // Forest songs (field <-> Volt fight, or silence for his cutscene) fade the old one out before the next starts.
-        if (forest && musicTrack.IsPlaying && musicTrack.Clip != wanted) { musicTrack.FadeOut(encounterMusicHeld ? .8f : 1.5f); return; }
+        if (forest && musicTrack.IsPlaying && musicTrack.Clip != wanted) { musicTrack.FadeOut(encounterMusicHeld ? encounterFadeOut : 1.5f); return; }
         if (forest && musicTrack.IsFadingOut) return;
         if (forest && wanted != null && !(musicTrack.Clip == wanted && musicTrack.IsPlaying))
         {
@@ -363,6 +366,15 @@ public sealed class GameSoundService : MonoBehaviour
         if (service == null || service.library == null) return;
         var clip = service.library.LooseFootstep(CurrentMap);
         if (clip != null) service.looseFootstepSource.PlayOneShot(clip, service.library.footstepsVolume);
+    }
+
+    public static void PlayPlayerLanding()
+    {
+        var service = Ensure();
+        if (service == null || service.library == null || CurrentMap == GameSoundMap.None) return;
+        var clip = GameSoundLibrary.Pick(service.library.concreteLandings);
+        // Ordinary jump landings are half as loud as the existing arrival impact.
+        if (clip != null) service.landingSource.PlayOneShot(clip, service.library.footstepsVolume * .5f);
     }
 
     public static void PlayGarbageLanding()
