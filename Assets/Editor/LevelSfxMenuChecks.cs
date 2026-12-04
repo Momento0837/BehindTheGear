@@ -248,10 +248,12 @@ public static class LevelSfxMenuChecks
         int levelUps = 0; level.LeveledUp += (l, ap) => levelUps++;
         level.AddExperience(need + 5);
         var wallet = go.GetComponent<PlayerFieldWallet>();
+        var levelStats = go.GetComponent<PlayerStats>();
+        int startPoints = 0; // PlayerStats' default availablePoints (a new game starts without AP; each level gives 1)
         Check(level.Level == 2 && level.Experience == 5, $"25 EXP → Lv {level.Level}, {level.Experience} EXP (expected Lv 2, 5)");
-        Check(levelUps == 1 && wallet != null && wallet.PendingActionPoints == 1, "One level-up pays AP +1 through PlayerFieldWallet");
+        Check(levelUps == 1 && wallet != null && levelStats != null && levelStats.AvailablePoints == startPoints + 1, "One level-up pays AP +1 as a stat point");
         level.AddExperience(1000);
-        Check(level.Level > 3 && wallet.PendingActionPoints == level.Level - 1, $"Big EXP gives several levels at once (Lv {level.Level}, AP {wallet.PendingActionPoints})");
+        Check(level.Level > 3 && levelStats.AvailablePoints == startPoints + level.Level - 1, $"Big EXP gives several levels at once (Lv {level.Level}, stat points {levelStats.AvailablePoints})");
         string json = level.CaptureJson();
         var other = new GameObject("Level Restore Validation").AddComponent<PlayerLevel>();
         other.RestoreJson(json);

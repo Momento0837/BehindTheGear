@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6f639198b0aa4b5f898c30fa6d4005e4, type: 3}
+  m_Name: WildcatFur
+  m_EditorClassIdentifier: Assembly-CSharp::InventoryItemDefinition
+  itemId: wildcat_fur
+  displayName: "\uc0b4\ucfa1\uc774 \ud138\ubb49\uce58"
+  description: "\uc0b4\ucfa1\uc774\uc5d0\uac8c\uc11c \ub72f\uaca8 \ub098\uc628 \ud138\ubb49\uce58\uc785\ub2c8\ub2e4. \ud479\uc2e0\ud574\uc11c \uc18d\uc744 \ucc44\uc6b0\ub294 \ub370 \uc4f0\uc785\ub2c8\ub2e4."
+  icon: {fileID: 21300000, guid: 4f0171b7fff6485086a42c5559a9b5db, type: 3}
+  tint: {r: 0.81, g: 0.58, b: 0.37, a: 1}
+  fallbackIcon: 2
+  category: 0
+  maxStack: 50
+  equipmentSlot: 0
+  statModifiers: []
+  consumableEffect: 0
+  consumablePower: 0
+  smallWorldDrop: 1

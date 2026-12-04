@@ -138,7 +138,7 @@ public sealed class WorldItemPickup : MonoBehaviour
     {
         if (item == null) return;
         SpriteRenderer visual = GetComponent<SpriteRenderer>();
-        bool smallDrop = item.ItemId == "red_cloth";
+        bool smallDrop = item.SmallWorldDrop;
         if (smallDrop && smallDropVisual == null)
         {
             var existing = transform.Find("Red Cloth Visual");

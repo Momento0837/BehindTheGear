@@ -93,8 +93,7 @@ public sealed class PlayerLevel : MonoBehaviour, IHideOutSaveParticipant, IHideO
         int actionPointsPerLevel = Mathf.Max(0, Table.actionPointsPerLevel);
         if (gained > 0 && actionPointsPerLevel > 0)
         {
-            // Same path as AP picked up in the field: the wallet adds it to the base state (or keeps it until the
-            // base state exists, e.g. before the first base visit).
+            // Through the wallet, which pays AP as personal stat points (PlayerStats) at once.
             var wallet = GetComponent<PlayerFieldWallet>();
             if (wallet == null) wallet = gameObject.AddComponent<PlayerFieldWallet>();
             wallet.Add(RewardPickup.Kind.ActionPoint, checked(gained * actionPointsPerLevel));

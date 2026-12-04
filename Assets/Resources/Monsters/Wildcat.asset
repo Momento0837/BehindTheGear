@@ -40,3 +40,8 @@ MonoBehaviour:
   packSize: 3
   packSpacing: 1.6
   speedJitter: 0.1
+  miscLoot:
+  - item: {fileID: 11400000, guid: 5d08ae4580db43eaa71198afd2aa91c8, type: 2}
+    weight: 7
+  - item: {fileID: 11400000, guid: 297871cdf3564708966349175edc6ade, type: 2}
+    weight: 3

@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6f639198b0aa4b5f898c30fa6d4005e4, type: 3}
+  m_Name: WildcatHide
+  m_EditorClassIdentifier: Assembly-CSharp::InventoryItemDefinition
+  itemId: wildcat_hide
+  displayName: "\uc0b4\ucfa1\uc774 \uac00\uc8fd"
+  description: "\uc0b4\ucfa1\uc774\uc758 \uc9c8\uae34 \uac00\uc8fd\uc785\ub2c8\ub2e4. \ub367\ub300\uac70\ub098 \uac10\uc2f8\ub294 \ub370 \uc4f0\uc785\ub2c8\ub2e4."
+  icon: {fileID: 21300000, guid: b5ee94dded81404ab39ee7fa5b29e988, type: 3}
+  tint: {r: 0.81, g: 0.58, b: 0.37, a: 1}
+  fallbackIcon: 2
+  category: 0
+  maxStack: 50
+  equipmentSlot: 0
+  statModifiers: []
+  consumableEffect: 0
+  consumablePower: 0
+  smallWorldDrop: 1

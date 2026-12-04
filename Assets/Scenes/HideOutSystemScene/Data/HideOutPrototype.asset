@@ -35,52 +35,52 @@ MonoBehaviour:
       - coins: 10
         actionPoints: 1
         materials:
-        - itemId: hideout_scrap
+        - itemId: red_cloth
           amount: 2
       - coins: 20
         actionPoints: 1
         materials:
-        - itemId: hideout_scrap
+        - itemId: red_cloth
           amount: 4
       - coins: 30
         actionPoints: 1
         materials:
-        - itemId: hideout_scrap
+        - itemId: red_cloth
           amount: 6
       - coins: 40
         actionPoints: 1
         materials:
-        - itemId: hideout_scrap
+        - itemId: red_cloth
           amount: 8
       - coins: 50
         actionPoints: 1
         materials:
-        - itemId: hideout_scrap
+        - itemId: red_cloth
           amount: 10
       - coins: 60
         actionPoints: 1
         materials:
-        - itemId: hideout_scrap
+        - itemId: red_cloth
           amount: 12
       - coins: 70
         actionPoints: 1
         materials:
-        - itemId: hideout_scrap
+        - itemId: red_cloth
           amount: 14
       - coins: 80
         actionPoints: 1
         materials:
-        - itemId: hideout_scrap
+        - itemId: red_cloth
           amount: 16
       - coins: 90
         actionPoints: 1
         materials:
-        - itemId: hideout_scrap
+        - itemId: red_cloth
           amount: 18
       - coins: 100
         actionPoints: 1
         materials:
-        - itemId: hideout_scrap
+        - itemId: red_cloth
           amount: 20
     - facility: 1
       title: "\uCE68\uB300"
@@ -88,52 +88,52 @@ MonoBehaviour:
       - coins: 10
         actionPoints: 1
         materials:
-        - itemId: hideout_scrap
+        - itemId: wildcat_fur
           amount: 2
       - coins: 20
         actionPoints: 1
         materials:
-        - itemId: hideout_scrap
+        - itemId: wildcat_fur
           amount: 4
       - coins: 30
         actionPoints: 1
         materials:
-        - itemId: hideout_scrap
+        - itemId: wildcat_fur
           amount: 6
       - coins: 40
         actionPoints: 1
         materials:
-        - itemId: hideout_scrap
+        - itemId: wildcat_fur
           amount: 8
       - coins: 50
         actionPoints: 1
         materials:
-        - itemId: hideout_scrap
+        - itemId: wildcat_fur
           amount: 10
       - coins: 60
         actionPoints: 1
         materials:
-        - itemId: hideout_scrap
+        - itemId: wildcat_fur
           amount: 12
       - coins: 70
         actionPoints: 1
         materials:
-        - itemId: hideout_scrap
+        - itemId: wildcat_fur
           amount: 14
       - coins: 80
         actionPoints: 1
         materials:
-        - itemId: hideout_scrap
+        - itemId: wildcat_fur
           amount: 16
       - coins: 90
         actionPoints: 1
         materials:
-        - itemId: hideout_scrap
+        - itemId: wildcat_fur
           amount: 18
       - coins: 100
         actionPoints: 1
         materials:
-        - itemId: hideout_scrap
+        - itemId: wildcat_fur
           amount: 20
     - facility: 2
       title: "\uD5C8\uC218\uC544\uBE44"
@@ -141,52 +141,52 @@ MonoBehaviour:
       - coins: 10
         actionPoints: 1
         materials:
-        - itemId: hideout_scrap
+        - itemId: wildcat_hide
           amount: 2
       - coins: 20
         actionPoints: 1
         materials:
-        - itemId: hideout_scrap
+        - itemId: wildcat_hide
           amount: 4
       - coins: 30
         actionPoints: 1
         materials:
-        - itemId: hideout_scrap
+        - itemId: wildcat_hide
           amount: 6
       - coins: 40
         actionPoints: 1
         materials:
-        - itemId: hideout_scrap
+        - itemId: wildcat_hide
           amount: 8
       - coins: 50
         actionPoints: 1
         materials:
-        - itemId: hideout_scrap
+        - itemId: wildcat_hide
           amount: 10
       - coins: 60
         actionPoints: 1
         materials:
-        - itemId: hideout_scrap
+        - itemId: wildcat_hide
           amount: 12
       - coins: 70
         actionPoints: 1
         materials:
-        - itemId: hideout_scrap
+        - itemId: wildcat_hide
           amount: 14
       - coins: 80
         actionPoints: 1
         materials:
-        - itemId: hideout_scrap
+        - itemId: wildcat_hide
           amount: 16
       - coins: 90
         actionPoints: 1
         materials:
-        - itemId: hideout_scrap
+        - itemId: wildcat_hide
           amount: 18
       - coins: 100
         actionPoints: 1
         materials:
-        - itemId: hideout_scrap
+        - itemId: wildcat_hide
           amount: 20
     - facility: 3
       title: "\uCC3D\uACE0"
@@ -300,52 +300,52 @@ MonoBehaviour:
       - coins: 10
         actionPoints: 1
         materials:
-        - itemId: hideout_scrap
+        - itemId: wildcat_hide
           amount: 2
       - coins: 20
         actionPoints: 1
         materials:
-        - itemId: hideout_scrap
+        - itemId: wildcat_hide
           amount: 4
       - coins: 30
         actionPoints: 1
         materials:
-        - itemId: hideout_scrap
+        - itemId: wildcat_hide
           amount: 6
       - coins: 40
         actionPoints: 1
         materials:
-        - itemId: hideout_scrap
+        - itemId: wildcat_hide
           amount: 8
       - coins: 50
         actionPoints: 1
         materials:
-        - itemId: hideout_scrap
+        - itemId: wildcat_hide
           amount: 10
       - coins: 60
         actionPoints: 1
         materials:
-        - itemId: hideout_scrap
+        - itemId: wildcat_hide
           amount: 12
       - coins: 70
         actionPoints: 1
         materials:
-        - itemId: hideout_scrap
+        - itemId: wildcat_hide
           amount: 14
       - coins: 80
         actionPoints: 1
         materials:
-        - itemId: hideout_scrap
+        - itemId: wildcat_hide
           amount: 16
       - coins: 90
         actionPoints: 1
         materials:
-        - itemId: hideout_scrap
+        - itemId: wildcat_hide
           amount: 18
       - coins: 100
         actionPoints: 1
         materials:
-        - itemId: hideout_scrap
+        - itemId: wildcat_hide
           amount: 20
     clinicCooldownReduction: 30
     minimumClinicCooldown: 60
@@ -353,52 +353,52 @@ MonoBehaviour:
     - coins: 10
       actionPoints: 1
       materials:
-      - itemId: hideout_scrap
+      - itemId: wildcat_fur
         amount: 2
     - coins: 20
       actionPoints: 1
       materials:
-      - itemId: hideout_scrap
+      - itemId: wildcat_fur
         amount: 4
     - coins: 30
       actionPoints: 1
       materials:
-      - itemId: hideout_scrap
+      - itemId: wildcat_fur
         amount: 6
     - coins: 40
       actionPoints: 1
       materials:
-      - itemId: hideout_scrap
+      - itemId: wildcat_fur
         amount: 8
     - coins: 50
       actionPoints: 1
       materials:
-      - itemId: hideout_scrap
+      - itemId: wildcat_fur
         amount: 10
     - coins: 60
       actionPoints: 1
       materials:
-      - itemId: hideout_scrap
+      - itemId: wildcat_fur
         amount: 12
     - coins: 70
       actionPoints: 1
       materials:
-      - itemId: hideout_scrap
+      - itemId: wildcat_fur
         amount: 14
     - coins: 80
       actionPoints: 1
       materials:
-      - itemId: hideout_scrap
+      - itemId: wildcat_fur
         amount: 16
     - coins: 90
       actionPoints: 1
       materials:
-      - itemId: hideout_scrap
+      - itemId: wildcat_fur
         amount: 18
     - coins: 100
       actionPoints: 1
       materials:
-      - itemId: hideout_scrap
+      - itemId: wildcat_fur
         amount: 20
     downgradeRefundRate: 0.5
   font: {fileID: 11400000, guid: 6bcdaa0177a57504ca5d833cdde4ae43, type: 2}
@@ -413,6 +413,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: d88c47c8aa6e47f09cad433586a9a40b, type: 2}
   - {fileID: 11400000, guid: 6b8ed0f2824f8dc499ff3fa59e354f47, type: 2}
   - {fileID: 11400000, guid: 1860f24bcea2cac498bd0d04945e4dbf, type: 2}
+  - {fileID: 11400000, guid: 5d08ae4580db43eaa71198afd2aa91c8, type: 2}
+  - {fileID: 11400000, guid: 297871cdf3564708966349175edc6ade, type: 2}
   scenePath: Assets/!UI/Base/Base_Test.unity
   testWeaponId: hideout_test_weapon
   appearanceSprites:

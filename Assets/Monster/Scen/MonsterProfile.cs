@@ -4,6 +4,14 @@ using UnityEngine;
 /// Per-monster tuning data applied to a MonsterFollowController (HP, attack, speed, lunge, animation, body size).
 /// The first profile is Resources/Monsters/Wildcat (살쾡이): fast, fragile, weak, attacks often and comes in packs.
 /// </summary>
+/// <summary>One 잡화 (misc material) a monster can drop. Higher weight = picked more often among the profile's entries.</summary>
+[System.Serializable]
+public sealed class MonsterLootEntry
+{
+    public InventoryItemDefinition item;
+    [Min(0f)] public float weight = 1f;
+}
+
 [CreateAssetMenu(menuName = "BehindTheGear/Monster Profile", fileName = "MonsterProfile")]
 public sealed class MonsterProfile : ScriptableObject
 {
@@ -73,4 +81,9 @@ public sealed class MonsterProfile : ScriptableObject
     [Min(0f)] public float packSpacing = .9f;
     [Tooltip("Each pack member moves at moveSpeed x (1 +/- this), so they do not stack on one pixel.")]
     [Range(0f, .5f)] public float speedJitter = .1f;
+
+    [Header("Loot: 잡화 (facility upgrade materials)")]
+    [Tooltip("What this kind of monster drops (살쾡이: 털뭉치, 가죽). How often and how many comes from the rank row in "
+        + "Resources/Monsters/RewardTable (miscChance, miscCount). Empty = 붉은 천조각, the gang's drop.")]
+    public MonsterLootEntry[] miscLoot = System.Array.Empty<MonsterLootEntry>();
 }

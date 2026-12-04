@@ -30,6 +30,8 @@ MonoBehaviour:
     actionPointChance: 0.01
     actionPoints: {x: 1, y: 1}
     experience: {x: 2, y: 3}
+    miscChance: 0.6
+    miscCount: {x: 1, y: 2}
   - rank: 0
     coins: {x: 1, y: 2}
     coinChance: 1
@@ -38,6 +40,8 @@ MonoBehaviour:
     actionPointChance: 0.25
     actionPoints: {x: 1, y: 1}
     experience: {x: 6, y: 8}
+    miscChance: 0.6
+    miscCount: {x: 1, y: 2}
   - rank: 1
     coins: {x: 4, y: 7}
     coinChance: 1
@@ -46,6 +50,8 @@ MonoBehaviour:
     actionPointChance: 0.15
     actionPoints: {x: 1, y: 2}
     experience: {x: 20, y: 26}
+    miscChance: 0.6
+    miscCount: {x: 1, y: 2}
   - rank: 2
     coins: {x: 12, y: 20}
     coinChance: 1
@@ -54,6 +60,8 @@ MonoBehaviour:
     actionPointChance: 0.5
     actionPoints: {x: 2, y: 3}
     experience: {x: 60, y: 80}
+    miscChance: 0.5
+    miscCount: {x: 5, y: 8}
   - rank: 3
     coins: {x: 30, y: 50}
     coinChance: 1
@@ -62,3 +70,5 @@ MonoBehaviour:
     actionPointChance: 1
     actionPoints: {x: 3, y: 5}
     experience: {x: 180, y: 240}
+    miscChance: 0.5
+    miscCount: {x: 5, y: 8}

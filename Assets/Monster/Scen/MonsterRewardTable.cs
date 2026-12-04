@@ -37,6 +37,11 @@ public sealed class MonsterRewardTable : ScriptableObject
         public Vector2Int actionPoints = new(1, 1);
         [Tooltip("Experience (EXP) dropped (min..max, inclusive). (0, 0) = no EXP. Negative (-1, -1) = the built-in amount for the rank.")]
         public Vector2Int experience = new(-1, -1);
+        [Tooltip("Chance that the monster drops 잡화 (its MonsterProfile.miscLoot; 붉은 천조각 without one). "
+            + "Design sheet: monster 60% / boss 50%. The rest of the roll is kept for consumables and equipment (not dropped yet).")]
+        [Range(0f, 1f)] public float miscChance = .6f;
+        [Tooltip("How many 잡화 drop when the roll succeeds (min..max, inclusive). Design sheet: monster 1-2 / boss 5-8.")]
+        public Vector2Int miscCount = new(1, 2);
     }
 
     [Tooltip("기지 부품 item (HideOutScrap, id hideout_scrap). Picked up like other items into the inventory.")]

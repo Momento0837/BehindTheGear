@@ -18,6 +18,7 @@ public sealed class RewardPickup : MonoBehaviour
     private const float TurnsPerSecond = 1.1f;
 
     private static readonly Color ExperienceColor = new(.72f, .61f, 1f);
+    private static readonly Color ActionPointColor = new(1f, .5f, .9f); // magenta, apart from EXP's lavender
     private const int LargeExperience = 5;      // EXP pickups worth this much or more use the bigger orb
 
     private static Sprite coinSprite;
@@ -81,6 +82,15 @@ public sealed class RewardPickup : MonoBehaviour
             art.transform.localScale = Vector3.one * Mathf.Lerp(.86f, 1.12f, pulse);
             shade = Mathf.Lerp(.82f, 1f, pulse);
         }
+        else if (kind == Kind.ActionPoint)
+        {
+            // AP is a magenta shard, not lavender energy (EXP) or money (coin): it rocks a little on its tip and
+            // catches the light in short glints instead of breathing or spinning.
+            art.transform.localScale = Vector3.one;
+            art.transform.localRotation = Quaternion.Euler(0f, 0f, 12f * Mathf.Sin(age * 3.1f));
+            float glint = Mathf.Repeat(age, 1.15f);
+            shade = glint < .12f ? 1f : .8f;
+        }
         else
         {
             // Spin around the vertical axis: squash X with cos and darken as it turns edge-on.
@@ -102,9 +112,13 @@ public sealed class RewardPickup : MonoBehaviour
         Collect(player);
     }
 
+    // Shared buffer: every pickup checks the player's colliders every frame, so no array per pickup per frame.
+    private static readonly System.Collections.Generic.List<Collider2D> playerBodies = new();
+
     private bool Touches(Transform player)
     {
-        foreach (var body in player.GetComponents<Collider2D>())
+        player.GetComponents(playerBodies);
+        foreach (var body in playerBodies)
         {
             if (!body.enabled || body.isTrigger) continue;
             var bounds = body.bounds;
@@ -137,7 +151,7 @@ public sealed class RewardPickup : MonoBehaviour
         bool coin = kind == Kind.Coin;
         MonsterDamageNumbers.ShowLabel(transform.position + new Vector3(0f, .35f, 0f),
             coin ? "+" + amount : "AP +" + amount,
-            coin ? new Color(1f, .86f, .38f) : new Color(.55f, .86f, 1f), .8f);
+            coin ? new Color(1f, .86f, .38f) : ActionPointColor, .8f);
         Destroy(gameObject);
     }
 
@@ -162,17 +176,20 @@ public sealed class RewardPickup : MonoBehaviour
     private static Sprite ActionPointSprite()
     {
         if (actionPointSprite != null) return actionPointSprite;
-        Color32 o = new(22, 58, 82, 255), d = new(46, 120, 170, 255), b = new(96, 196, 236, 255),
-            s = new(220, 248, 255, 255), t0 = new(0, 0, 0, 0);
-        actionPointSprite = Build("Action Point", new[,]
+        // A broken crystal shard in magenta-violet: jagged and leaning, unlike the round lavender EXP orb / diamond.
+        Color32 o = new(64, 12, 58, 255), d = new(146, 34, 136, 255), b = new(214, 74, 196, 255),
+            s = new(255, 206, 246, 255), t0 = new(0, 0, 0, 0);
+        actionPointSprite = Build("Action Point Shard", new[,]
         {
-            { t0, t0, t0, o, t0, t0, t0 },
-            { t0, t0, o, s, o, t0, t0 },
-            { t0, o, s, b, b, o, t0 },
-            { o, b, b, b, d, d, o },
-            { t0, o, b, d, d, o, t0 },
-            { t0, t0, o, d, o, t0, t0 },
-            { t0, t0, t0, o, t0, t0, t0 },
+            { t0, t0, t0, t0, o, t0, t0 },
+            { t0, t0, t0, o, s, o, t0 },
+            { t0, t0, o, s, b, o, t0 },
+            { t0, o, s, b, b, d, o },
+            { t0, o, b, b, d, d, o },
+            { o, b, b, d, d, o, t0 },
+            { o, d, d, d, o, t0, t0 },
+            { t0, o, d, o, t0, t0, t0 },
+            { t0, t0, o, t0, t0, t0, t0 },
         });
         return actionPointSprite;
     }

@@ -287,17 +287,18 @@ namespace BehindTheGear.HideOut
             message = parts.Count > 0 ? string.Join(" · ", parts) + " 반환" : "반환 없음";
             return true;
         }
-        // Validates the full cost first, then deducts coins, action points and materials exactly once.
+        // Validates the full cost first, then deducts coins and materials exactly once. AP is not charged any more
+        // (UpgradeCost.actionPoints stays in the data, unused): AP only buys personal stats.
         private static bool Pay(HideOutSave s, UpgradeCost cost, out string message)
         {
-            if (cost.coins < 0 || cost.actionPoints < 0) { message = "강화 비용 설정 오류"; return false; }
+            if (cost.coins < 0) { message = "강화 비용 설정 오류"; return false; }
             var required = new Dictionary<string, int>();
             foreach (var material in cost.materials ?? Array.Empty<MaterialCost>())
             {
                 if (material == null || string.IsNullOrEmpty(material.itemId) || material.amount < 0) { message = "재료 설정 오류"; return false; }
                 required.TryGetValue(material.itemId, out int previous); required[material.itemId] = checked(previous + material.amount);
             }
-            if (s.coins < cost.coins || s.actionPoints < cost.actionPoints) { message = "코인 또는 행동 포인트가 부족합니다."; return false; }
+            if (s.coins < cost.coins) { message = "코인이 부족합니다."; return false; }
             foreach (var pair in required) if (Count(s.inventory, pair.Key) < pair.Value) { message = "강화 재료가 부족합니다."; return false; }
             foreach (var pair in required)
             {
@@ -309,7 +310,7 @@ namespace BehindTheGear.HideOut
                     if (slot.count == 0) slot.id = "";
                 }
             }
-            s.coins -= cost.coins; s.actionPoints -= cost.actionPoints;
+            s.coins -= cost.coins;
             message = null; return true;
         }
         public static bool UpgradeDummy(HideOutSave s, HideOutRules rules, string weaponId, out string message)
@@ -334,7 +335,7 @@ namespace BehindTheGear.HideOut
             int restored = Math.Min(maxHP - s.hp, Healing(s, rules));
             s.hp += restored; s.clinicReadyAt = now + ClinicCooldown(s, rules);
             if (s.baseTutorialComplete) s.baseFirstTreatmentComplete = true;
-            message = $"HP {restored} 회복"; return true;
+            message = $"HP {restored * PlayerHealth.HealthScale} 회복"; return true; // shown in tenths like the HP readouts
         }
         public static bool ReceivePotions(HideOutSave s, HideOutRules rules, IHideOutItems items, double now, out string message)
         {
