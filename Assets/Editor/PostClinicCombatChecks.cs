@@ -731,22 +731,60 @@ public static class PostClinicCombatChecks
     private static IEnumerator AdvanceBossDialogue(MonsterFollowController boss)
     {
         double until = EditorApplication.timeSinceStartup + 30;
-        bool sawDialogue = false;
+        bool sawDialogue = false, sampledCamera = false, sawOutbound = false, sawReturn = false, sawBossFramed = false;
+        bool outboundWasPending = false;
+        float orthographicSize = 0f, fieldOfView = 0f;
+        Vector3 lastCameraPosition = Vector3.zero;
+        var camera = Camera.main;
+        var follow = camera.GetComponent<PlayerCameraFollow2D>();
+        var player = Object.FindFirstObjectByType<PlayerMovement2D>();
         while (EditorApplication.timeSinceStartup < until)
         {
             var speech = Object.FindObjectsByType<ConversationDialogue>(FindObjectsInactive.Exclude, FindObjectsSortMode.None).FirstOrDefault(d => d.IsPlaying);
+            if (follow.IsBossIntroductionActive)
+            {
+                if (!sampledCamera)
+                {
+                    sampledCamera = true;
+                    orthographicSize = camera.orthographicSize;
+                    fieldOfView = camera.fieldOfView;
+                    lastCameraPosition = camera.transform.position;
+                    outboundWasPending = !follow.BossIntroductionPanComplete && !sawDialogue && speech == null;
+                }
+                Require(Mathf.Abs(camera.orthographicSize - orthographicSize) < .001f
+                    && Mathf.Abs(camera.fieldOfView - fieldOfView) < .001f,
+                    "Boss intro holds both lens values throughout outbound pan, both dialogues and return");
+                Require(player.GetComponent<PlayerControlLock>().IsLocked && !boss.enabled,
+                    "Boss and player stay locked until the camera returns");
+                float displacement = Mathf.Abs(camera.transform.position.x - lastCameraPosition.x);
+                sawOutbound |= !sawDialogue && speech == null && displacement > .001f && !follow.BossIntroductionPanComplete;
+                sawReturn |= sawDialogue && speech == null && displacement > .001f && !follow.BossIntroductionPanComplete;
+                lastCameraPosition = camera.transform.position;
+            }
             if (speech != null)
             {
                 sawDialogue = true;
+                var bossViewport = camera.WorldToViewportPoint(boss.GetComponent<SpriteRenderer>().bounds.center);
+                sawBossFramed |= follow.IsBossIntroductionActive && follow.BossIntroductionPanComplete
+                    && bossViewport.x > .1f && bossViewport.x < .9f && bossViewport.y > 0f && bossViewport.y < 1f;
                 speech.GetType().GetMethod("RequestAdvance", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(speech, null);
             }
             if (sawDialogue && !DialoguePresentation.IsActive && boss.enabled) break;
             yield return null;
         }
         Require(sawDialogue && !DialoguePresentation.IsActive && boss.enabled, "Imported boss dialogue completes before combat");
-        var player = Object.FindFirstObjectByType<PlayerMovement2D>();
+        Require(sampledCamera && sawBossFramed && (!outboundWasPending || sawOutbound) && sawReturn
+            && !follow.IsBossIntroductionActive, "Boss intro pans through intermediate frames to the boss and back without zooming");
+        Vector2 offset = (Vector2)typeof(PlayerCameraFollow2D).GetField("followOffset", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(follow);
+        float expectedX = (float)typeof(PlayerCameraFollow2D).GetMethod("ClampHorizontalPosition", BindingFlags.Instance | BindingFlags.NonPublic)
+            .Invoke(follow, new object[] { player.transform.position.x + offset.x + follow.StoryLookOffset });
+        Require(Mathf.Abs(camera.transform.position.x - expectedX) < .05f
+            && Mathf.Abs(camera.orthographicSize - orthographicSize) < .001f && Mathf.Abs(camera.fieldOfView - fieldOfView) < .001f,
+            "Boss intro returns to the clamped player-follow position with its original lens before combat");
         Require(!player.GetComponent<PlayerControlLock>().IsLocked && player.GetComponent<InventoryUI>().enabled,
             "Arrival and introduction release movement/inventory input for the boss fight");
+        Append("PASS boss camera: fixed ortho=" + orthographicSize + ", FOV=" + fieldOfView
+            + "; smooth outbound=" + sawOutbound + "; boss visible=" + sawBossFramed + "; smooth return=" + sawReturn);
     }
     private static void CheckThreeSpawns(StorySceneFlow flow, int id, string controllerName)
     {

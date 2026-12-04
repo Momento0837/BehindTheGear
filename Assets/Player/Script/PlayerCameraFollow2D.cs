@@ -60,6 +60,74 @@ public sealed class PlayerCameraFollow2D : MonoBehaviour
     private float dialogueLowerVelocity;
     private readonly List<Vector2> focusFloorPlanes = new();
 
+    // A distant boss is introduced by panning, not by fitting both actors into one shot.
+    private bool bossIntroductionActive;
+    private Vector3 bossPanStart, bossPanDestination;
+    private float bossPanElapsed, bossPanDuration;
+    private float bossOrthographicSize, bossFieldOfView;
+
+    public bool IsBossIntroductionActive => bossIntroductionActive;
+    public bool BossIntroductionPanComplete => !bossIntroductionActive || bossPanElapsed >= bossPanDuration;
+
+    public void BeginBossIntroduction(Transform boss, float duration = 1.1f)
+    {
+        if (boss == null || attachedCamera == null || !isActiveAndEnabled) return;
+        bossOrthographicSize = attachedCamera.orthographicSize;
+        bossFieldOfView = attachedCamera.fieldOfView;
+        bossIntroductionActive = true;
+        Vector3 destination = transform.position;
+        destination.x = ClampHorizontalPosition(SubjectBounds(boss).center.x);
+        StartBossPan(destination, duration);
+    }
+
+    public void ReturnFromBossIntroduction(float duration = 1.1f)
+    {
+        if (!bossIntroductionActive) return;
+        Vector3 destination = transform.position;
+        if (target != null)
+        {
+            destination.x = ClampHorizontalPosition(target.position.x + followOffset.x + StoryLookOffset);
+            destination.y = followVertical ? target.position.y + followOffset.y : fallingCameraY;
+        }
+        StartBossPan(destination, duration);
+    }
+
+    private void StartBossPan(Vector3 destination, float duration)
+    {
+        bossPanStart = transform.position;
+        bossPanDestination = destination;
+        bossPanElapsed = 0f;
+        bossPanDuration = Mathf.Max(.01f, duration);
+        lookAhead = lookAheadVelocity = 0f;
+        followVelocity = Vector3.zero;
+    }
+
+    private void UpdateBossIntroduction()
+    {
+        // Dialogue's automatic framing must never alter this fixed lens, even between JSON files.
+        attachedCamera.orthographicSize = bossOrthographicSize;
+        attachedCamera.fieldOfView = bossFieldOfView;
+        bossPanElapsed = Mathf.Min(bossPanDuration, bossPanElapsed + Time.unscaledDeltaTime);
+        float t = Mathf.Clamp01(bossPanElapsed / bossPanDuration);
+        float eased = t * t * t * (t * (t * 6f - 15f) + 10f);
+        Vector3 position = Vector3.Lerp(bossPanStart, bossPanDestination, eased);
+        position.x = ClampHorizontalPosition(position.x);
+        transform.position = position;
+    }
+
+    public void EndBossIntroduction()
+    {
+        if (!bossIntroductionActive) return;
+        if (attachedCamera != null)
+        {
+            attachedCamera.orthographicSize = bossOrthographicSize;
+            attachedCamera.fieldOfView = bossFieldOfView;
+        }
+        bossIntroductionActive = false;
+        lookAhead = lookAheadVelocity = 0f;
+        followVelocity = Vector3.zero;
+    }
+
     private void CaptureFocusFloor()
     {
         focusFloorPlanes.Clear();
@@ -117,7 +185,7 @@ public sealed class PlayerCameraFollow2D : MonoBehaviour
 
     public void BeginDialogueFocus(ConversationDialogue owner, Transform player, bool lowerForMysteryNpc = false)
     {
-        if (owner == null || attachedCamera == null || !isActiveAndEnabled) return;
+        if (owner == null || attachedCamera == null || !isActiveAndEnabled || bossIntroductionActive) return;
         if (!hasDialogueLens)
         {
             normalOrthographicSize = attachedCamera.orthographicSize;
@@ -373,6 +441,7 @@ public sealed class PlayerCameraFollow2D : MonoBehaviour
 
     private void RestoreDialogueLens()
     {
+        EndBossIntroduction();
         EndPursuitFocus();
         mysteryDialogue = false;
         dialogueLowerOffset = dialogueLowerVelocity = 0f;
@@ -560,6 +629,12 @@ public sealed class PlayerCameraFollow2D : MonoBehaviour
         {
             if (Time.unscaledTime < nextTargetSearchTime || !TryFindTarget()) return;
             SnapToTarget();
+        }
+
+        if (bossIntroductionActive)
+        {
+            UpdateBossIntroduction();
+            return;
         }
 
         float horizontalSpeed = targetBody != null ? targetBody.linearVelocity.x : 0f;

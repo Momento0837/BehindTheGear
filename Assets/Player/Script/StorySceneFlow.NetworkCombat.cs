@@ -122,9 +122,12 @@ public sealed partial class StorySceneFlow
         controls?.Acquire();
         ConversationDialogue presentation = null;
         Sprite portrait = null;
+        var camera = Camera.main != null ? Camera.main.GetComponent<PlayerCameraFollow2D>() : null;
         try
         {
             player.GetComponent<InventoryUI>()?.CloseForStoryDialogue();
+            camera?.BeginBossIntroduction(networkBoss.transform);
+            while (camera != null && !camera.BossIntroductionPanComplete) yield return null;
             var source = InScene<ConversationDialogue>().FirstOrDefault();
             if (source == null) throw new System.InvalidOperationException("[World Combat] Dialogue template missing.");
             presentation = source.CreateTutorialPresentation(transform);
@@ -140,9 +143,12 @@ public sealed partial class StorySceneFlow
                 presentation.Play(json);
                 while (presentation.IsPlaying) yield return null;
             }
+            camera?.ReturnFromBossIntroduction();
+            while (camera != null && !camera.BossIntroductionPanComplete) yield return null;
         }
         finally
         {
+            camera?.EndBossIntroduction();
             if (presentation != null) Destroy(presentation.gameObject);
             if (portrait != null) Destroy(portrait);
             controls?.Release();
