@@ -272,6 +272,9 @@ public sealed class ForestVoltDirector : MonoBehaviour
 
     // ------------------------------------------------------------------ the full cutscene (storyboard ① ~ ⑥)
 
+    // Where the opening warning shot comes from: this far beyond the screen edge on his side, this much above 이든's chest.
+    private const float HiddenShotDistance = 12f, HiddenShotHeight = 3f;
+
     private IEnumerator FullEntrance()
     {
         var player = context.Player.transform;
@@ -280,14 +283,17 @@ public sealed class ForestVoltDirector : MonoBehaviour
         float y = context.Template != null ? context.Template.transform.position.y : volt.transform.position.y;
         float restY = cam.Centre.y; // camera height while it simply follows 이든 (the dialogue lowers and zooms it)
 
-        // ① No build-up: the cutscene opens on the shot. Bars slide in and the skill slots fade out while a muzzle
-        //    glint shows in the dark on his side and a red reticle snaps onto the ground at 이든's feet and locks.
+        // ① No build-up: the cutscene opens on the shot. Bars slide in and the skill slots fade out while a red aim
+        //    line comes in from far off-screen on his side (a hidden marksman, out of shot) and the reticle snaps onto
+        //    the ground at 이든's feet and locks.
         StartCoroutine(overlay.Letterbox(true, .35f));
         StartCoroutine(FadeHud(false));
         LeafFall.Spawn(transform, cam, 5);
         Vector2 chest = Chest(context.Player);
         Vector2 feet = Feet(context.Player) + new Vector2(side * .5f, 0f);
-        Vector2 dark = new(cam.Centre.x + side * (cam.HalfWidth - .9f), chest.y + .35f);
+        // The shooter is well outside the frame and higher up: neither the muzzle nor the start of the line is seen,
+        // only the long line itself running in from the screen edge down to 이든's feet.
+        Vector2 dark = new(cam.Centre.x + side * (cam.HalfWidth + HiddenShotDistance), chest.y + HiddenShotHeight);
         PlayAt(boltSound, .9f, 1f);
         EnsureFx();
         PlayAt(aimSound, .8f, 1f);
@@ -296,7 +302,6 @@ public sealed class ForestVoltDirector : MonoBehaviour
         while (Time.unscaledTime - clickStart < aimSeconds)
         {
             float t = Time.unscaledTime - clickStart;
-            ShowFrame(glint, glintFrames, Mathf.FloorToInt(t / .07f) % 2, dark);
             bool locked = t >= lockAt;
             Vector2 wobble = locked ? Vector2.zero : new Vector2(Mathf.Sin(t * 23f), Mathf.Cos(t * 17f)) * (.18f * (1f - t / lockAt));
             ShowFrame(reticle, reticleFrames, locked ? 2 + Mathf.Min(2, Mathf.FloorToInt((t - lockAt) / .06f)) : Mathf.FloorToInt(t / .1f) % 2, feet + wobble);
@@ -305,9 +310,8 @@ public sealed class ForestVoltDirector : MonoBehaviour
         }
         PlayAt(lockSound, .9f, 1f);
 
-        // ② Warning shot into the ground at his feet: muzzle flash, a white tracer, impact + dust, shake, white frame.
+        // ② Warning shot into the ground at his feet: a long white tracer from off-screen, impact + dust, shake, white frame.
         HideAim();
-        ShowFrame(glint, glintFrames, 0, dark);
         PlayAt(shotSound, 1f, 1f);
         line.Draw(dark, feet, _ => White);
         StartCoroutine(overlay.Flash(.017f));

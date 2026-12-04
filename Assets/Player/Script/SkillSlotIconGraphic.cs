@@ -35,39 +35,8 @@ public sealed class SkillSlotIconGraphic : MaskableGraphic
         "................",
     };
 
-    private static readonly string[] DaggerArt =
-    {
-        "..........................ooo.",
-        "........................oollo.",
-        ".......................odlldo.",
-        ".....................oslmmms..",
-        "...................oollmmdds..",
-        ".................oollmmmmds...",
-        "...............oollmmmmmsds...",
-        ".............oollmmmmmmsdso...",
-        "............ollmmmmmmmssdso...",
-        "............olmmmmmmlsssso....",
-        "...........olmmmmmmlssssso....",
-        "...........omdmmmmlsssdso.....",
-        "..........omddddmlssssdso.....",
-        "..........omdddddosssddo......",
-        "..........odddddoossssdo......",
-        "..........oddddoooossdo.......",
-        "..........ocddooooosddo.......",
-        ".........ockroooooddoo........",
-        "........ockrkrooddoo..........",
-        ".......ockrkrooooo............",
-        "......ockrkro.................",
-        ".....ockrkro..................",
-        "...oockrkro...................",
-        "..odddrkro....................",
-        ".odssddro.....................",
-        "odmoosdo......................",
-        "odmoosdo......................",
-        ".odmmdo.......................",
-        "..oddo........................",
-        "...oo.........................",
-    };
+    // E skill: the thrown poison flask, drawn from the projectile's own pixel art (PlayerPoisonDaggerProjectile.FlaskArt).
+    private static string[] DaggerArt => PlayerPoisonDaggerProjectile.FlaskArt;
 
     private static readonly string[] GrenadeArt =
     {
@@ -222,16 +191,8 @@ public sealed class SkillSlotIconGraphic : MaskableGraphic
         switch (glyph)
         {
             case Glyph.Dagger:
-                // Colours sampled from Resources/PlayerSkills/PoisonDagger.png (the sprite the E skill actually throws).
-                // The navy outline is lifted slightly so it still reads against the dark slot well.
-                color = key switch
-                {
-                    'o' => new Color32(0x2A, 0x30, 0x52, 0xFF), 'l' => new Color32(0xA4, 0xB4, 0xD0, 0xFF),
-                    'm' => new Color32(0x88, 0x98, 0xB8, 0xFF), 'd' => new Color32(0x5C, 0x6A, 0x8C, 0xFF),
-                    's' => new Color32(0x38, 0x40, 0x60, 0xFF), 'c' => new Color32(0xE8, 0xA8, 0x78, 0xFF),
-                    'r' => new Color32(0xB8, 0x74, 0x54, 0xFF), 'k' => new Color32(0x78, 0x40, 0x38, 0xFF),
-                    _ => Color.clear,
-                };
+                // Same colours as the thrown flask (PlayerPoisonDaggerProjectile.FlaskColor).
+                PlayerPoisonDaggerProjectile.FlaskColor(key, out color);
                 break;
             case Glyph.Grenade:
                 color = key switch

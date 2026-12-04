@@ -1,5 +1,5 @@
 {
-    "model":  "selena-7g Q5_K_M (Qwen3-1.7B + LoRA repair7g), llama.cpp b12864 CPU",
+    "model":  "selena-7h Q5_K_M (Qwen3-1.7B + LoRA repair7h), llama.cpp b12864 CPU",
     "files":  [
                   {
                       "name":  "ggml.dll",
@@ -159,7 +159,7 @@
                   {
                       "name":  "model.gguf",
                       "size":  1257879488,
-                      "sha256":  "eb1a03ead94ae3ccab1a368675f91f382dca77cee6d433b20ea8d4c3210b2f7f"
+                      "sha256":  "2ae6178d32e1df2835b35c7169cdd9b3680fe12e1b884c7f187642570a3885f7"
                   },
                   {
                       "name":  "mtmd.dll",

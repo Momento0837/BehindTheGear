@@ -150,14 +150,17 @@ public sealed class InGameSkillHUD : MonoBehaviour
             float remaining = daggers != null ? daggers.CooldownRemaining : 0;
             bool usable = skills != null && skills.CanUseSkills;
             bool insufficient = daggers != null && mana != null && mana.CurrentMana < daggers.ManaCost;
-            titles[1].text = GameSettings.KeyLabel(GameKeyAction.SkillTwo) + " 단검 투척";
+            titles[1].text = GameSettings.KeyLabel(GameKeyAction.SkillTwo) + " 독약 투척";
+            bool empty = daggers != null && daggers.Remaining <= 0;
             var state = !usable ? SkillSlotIconGraphic.State.Idle
+                : empty ? SkillSlotIconGraphic.State.Blocked
                 : remaining > 0 ? SkillSlotIconGraphic.State.Cooldown
                 : insufficient ? SkillSlotIconGraphic.State.Blocked : SkillSlotIconGraphic.State.Ready;
-            if (remaining > 0) SetTimer(1, $"{remaining:0.0}s", true, Color.white);
+            if (empty) SetTimer(1, "소진", false, BlockedColor);
+            else if (remaining > 0) SetTimer(1, $"{remaining:0.0}s", true, Color.white);
             else SetTimer(1, usable && insufficient ? "MP 부족" : "", false, BlockedColor);
-            costs[1].text = "MP 10%";
-            costs[1].color = insufficient ? new Color(1f, .45f, .4f) : new Color(.55f, .9f, .6f);
+            costs[1].text = daggers != null ? $"독약 {daggers.Remaining}/{daggers.Capacity} · MP 10%" : "독약 —/5";
+            costs[1].color = empty || insufficient ? new Color(1f, .45f, .4f) : new Color(.55f, .9f, .6f);
             cooldowns[1].fillAmount = daggers == null ? 0 : remaining / Mathf.Max(.01f, daggers.Cooldown);
             UpdateEmblem(1, SkillSlotIconGraphic.Glyph.Dagger, state, remaining);
         }

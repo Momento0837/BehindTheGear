@@ -263,10 +263,11 @@ namespace BehindTheGear.HideOut
             "badly_hurt" => "많이 다쳐 보여요", "critical" => "몹시 위태로워 보여요", _ => "건강 상태는 확실하지 않아요",
         };
 
-        private static string ClinicText(string status) => status switch
+        // 7h: Selena says '응급 처치' (first aid), not the facility name, so the observation line uses it too (situation_v7.AID_TEXT).
+        private static string AidText(string status) => status switch
         {
-            "locked" => "아직 열리지 않았어요", "ready" => "지금 바로 쓸 수 있어요", "cooldown_soon" => "곧 다시 쓸 수 있어요",
-            "cooldown_wait" => "다시 쓰려면 조금 기다려야 해요", _ => "상태를 몰라요",
+            "locked" => "아직 받을 수 없어요", "ready" => "지금 바로 받을 수 있어요", "cooldown_soon" => "곧 다시 받을 수 있어요",
+            "cooldown_wait" => "다시 받으려면 조금 기다려야 해요", _ => "상태를 몰라요",
         };
 
         private static string PotionText(string status) => status switch
@@ -279,16 +280,16 @@ namespace BehindTheGear.HideOut
         {
             switch (st.eventId)
             {
-                case "returned": return $"상황: 이든이 {(st.lastMap.Length > 0 ? st.lastMap + "에서" : "필드에서")} 기지로 돌아와 치료 부스에 왔어요.";
+                case "returned": return $"상황: 이든이 {(st.lastMap.Length > 0 ? st.lastMap + "에서" : "필드에서")} 기지로 돌아와 셀레나에게 왔어요.";
                 case "new_equipment":
                     string item = ObsNewEquipment(st);
-                    return $"상황: 이든이 {(item.Length > 0 ? "'" + item + "'" : "새 장비")}를 새로 장착하고 치료 부스에 왔어요.";
-                case "clinic_ready": return "상황: 이든이 치료 부스를 찾아왔어요.";
-                case "clinic_cooldown": return "상황: 이든이 치료 부스를 찾아왔지만 부스는 아직 쉬는 중이에요.";
-                case "after_heal": return "상황: 이든이 치료 부스에서 방금 치료를 받았어요.";
+                    return $"상황: 이든이 {(item.Length > 0 ? "'" + item + "'" : "새 장비")}를 새로 장착하고 셀레나에게 왔어요.";
+                case "clinic_ready": return "상황: 이든이 응급 처치를 받으러 왔어요.";
+                case "clinic_cooldown": return "상황: 이든이 응급 처치를 받으러 왔지만 아직 준비되지 않았어요.";
+                case "after_heal": return "상황: 이든이 방금 응급 처치를 받았어요.";
                 case "potion_refilled": return "상황: 이든이 보관대를 보고 있는 사이에 물약이 채워졌어요.";
                 case "leaving": return "상황: 이든이 기지를 나서 필드로 나가려고 해요.";
-                default: return "상황: 이든이 지친 채로 치료 부스에 왔어요.";
+                default: return "상황: 이든이 지친 채로 셀레나에게 왔어요.";
             }
         }
 
@@ -326,8 +327,8 @@ namespace BehindTheGear.HideOut
             if (st.gearKind == "cloak") sb.Append("망토(").Append(st.gearName).Append(')');
             else if (st.gearKind == "weapon") sb.Append("무기(").Append(st.gearName).Append(')');
             else sb.Append("보이는 것 없음");
-            sb.Append(". 장소: 기지 치료 부스 앞. 다녀온 곳: ").Append(st.lastMap.Length > 0 ? st.lastMap : "모름").Append('.');
-            sb.Append(" 현재 목표: 알려진 목표 없음. 치료 부스: ").Append(ClinicText(ObsClinic(st))).Append('.');
+            sb.Append(". 장소: 기지. 다녀온 곳: ").Append(st.lastMap.Length > 0 ? st.lastMap : "모름").Append('.');
+            sb.Append(" 현재 목표: 알려진 목표 없음. 응급 처치: ").Append(AidText(ObsClinic(st))).Append('.');
             sb.Append(" 물약 보관대: ").Append(PotionText(ObsPotion(st))).Append(". 이든이 가진 물약: 몰라요.");
             var said = CleanRecent(recent);
             if (said.Count > 0)
@@ -355,7 +356,7 @@ namespace BehindTheGear.HideOut
         private static readonly Regex PotionPromise = R(@"물약[^.!?]{0,10}(?:드릴게|드릴께|드릴까|줄게|드려요|드리겠|갖다|가져다|가져올|구해 ?드|구해 ?올|챙겨 ?드)|(?:구해|가져다|갖다|챙겨) ?드릴게");
         private static readonly string[] Colors = { "황갈색", "갈색", "검은", "검정", "빨간", "붉은", "파란", "푸른", "하얀", "흰", "초록", "회색", "노란" };
         private static readonly Regex[] ColorCloak = Array.ConvertAll(Colors, c => R(c + @"\s?망토|망토[^.!?]{0,6}" + c));
-        private static readonly Regex ForbiddenV7 = R(@"마나|기력 수치|바로 기지로|곧장 기지로|즉시 귀환|바로 돌아올 수|금방 돌아올 수 있|(?:제가|내가)\s?치료해|치료해 ?(?:드릴|줄)게|고쳐 ?(?:드릴|줄)게");
+        private static readonly Regex ForbiddenV7 = R(@"마나|기력 수치|바로 기지로|곧장 기지로|즉시 귀환|바로 돌아올 수|금방 돌아올 수 있|(?:제가|내가)\s?치료해|치료해 ?(?:드릴|줄)게|고쳐 ?(?:드릴|줄)게|처치해 ?(?:드릴|줄)게");
         private static readonly (string map, string[] words)[] MapWords =
         {
             ("포레스트", new[] { "포레스트", "숲" }), ("가베지", new[] { "가베지", "쓰레기장", "쓰레기 더미" }),
@@ -379,8 +380,9 @@ namespace BehindTheGear.HideOut
             ("game_term", R(@"쿨타임|쿨다운|체력 수치"), false),
             ("honorific_name", R(@"이든씨"), false),
             ("odd_honorific", R(@"기다리셔요|하셔요"), false),
-            ("bare_booth", R(@"(?<!치료 )(?<!치료)부스"), false),
+            ("booth_word", R(@"부스"), false), // 7h: say '응급 처치', not the facility name
             ("booth_person", R(@"부스[가는]? ?(?:아직 )?쉬(?:는|고|어)"), false),
+            ("double_cause", R(@"으니,? [^.!?]*있으니"), false), // 7h: '다치셨으니 응급 처치가 준비돼 있으니'
             ("weapon_eat", R(@"무기를 (?:새로 )?드셨|무기를 드세|장비를 드셨"), false),
             ("cloak_wear", R(@"망토를 (?:꼼꼼히 )?입(?:으|었)"), false),
             ("potion_came", R(@"물약이 (?:새로 |마침 )?왔어요|물약이 들어왔"), false),
@@ -392,22 +394,22 @@ namespace BehindTheGear.HideOut
         private static readonly Regex LittleHurt = R(Little + @" 다[치친]");
         private static readonly Regex MuchHurt = R(@"많이 (?:다[치친쳤]|아파)");
         private static readonly Regex Critical = R(@"위태|큰일");
-        private static readonly Regex HurtTalk = R(@"다치셨|다치신|다치시고|다친 (?:곳|데)[은는]? 치료|치료부터|치료받");
+        private static readonly Regex HurtTalk = R(@"다치셨|다치신|다치시고|다친 (?:곳|데)[은는]? 치료|치료부터|치료받|처치부터|처치[를는] (?:지금 |바로 |당장 |얼른 )*받으(?:세요|시면)|처치를 받고|처치[가는] (?:지금 )?준비(?:돼|되어) 있으니,? (?:지금 |바로 |얼른 )*받으세요");
         private static readonly Regex MuchTired = R(@"많이 (?:지치|지쳐)|숨[이도] 많이");
         private static readonly Regex LittleTired = R(@"(?:조금|좀|살짝) (?:지치|지쳐)|숨[이도] (?:조금|좀|살짝)");
-        private static readonly Regex TreatNow = R(@"치료부터 받|치료받으세요|치료를 받으세요|부스(?:를|부터| 시설을)? ?(?:지금 |바로 |당장 |얼른 )*(?:이용하|쓰세요|쓰실 수|쓸 수 있)|부스[가는] (?:지금 )?(?:준비돼 있|준비됐|준비되어 있)");
-        private static readonly Regex TreatLater = R(@"준비되면|준비될 때|열리면|열릴 때|다시 쓸 수 있을 때|곧 ");
+        private static readonly Regex TreatNow = R(@"치료부터 받|치료받으세요|치료를 받으세요|부스(?:를|부터| 시설을)? ?(?:지금 |바로 |당장 |얼른 )*(?:이용하|쓰세요|쓰실 수|쓸 수 있)|부스[가는] (?:지금 )?(?:준비돼 있|준비됐|준비되어 있)|처치(?:를|부터)? ?(?:지금 |바로 |당장 |얼른 )*(?:받으세요|받으실 수|받을 수 있)|처치[가는] (?:지금 )?(?:준비돼 있|준비됐|준비되어 있)");
+        private static readonly Regex TreatLater = R(@"준비되면|준비될 때|열리면|열릴 때|다시 쓸 수 있을 때|다시 받으실 수 있을 때|다시 받으시려면|곧 ");
         private static readonly Regex WaitWords = R(@"기다|아직|곧|준비 중|준비될|준비되|열릴|열리|다시 쓸|물약|보관대|쉬|앉|참|버텨|무리하지");
-        private static readonly Regex CareWords = R(@"치료|살펴|물약|보관대|쉬|앉|기다|무리하지|회복|챙기|몸부터|숨");
-        private static readonly Regex LeaveWords = R(@"치료|무사히|물약|쉬|안 돼|위험|큰일|챙기|무리하지");
+        private static readonly Regex CareWords = R(@"치료|처치|살펴|물약|보관대|쉬|앉|기다|무리하지|회복|챙기|몸부터|숨");
+        private static readonly Regex LeaveWords = R(@"치료|처치|무사히|물약|쉬|안 돼|위험|큰일|챙기|무리하지");
         private static readonly Regex TiredWords = R(@"숨[이도을만부]|지치|지쳐|힘이 (?:하나도 )?없");
         private static readonly Regex SendOff = R(@"조심히|조심해서|잘 다녀|다녀오세요|다녀와요|기다리고 있을게");
         private static readonly Regex Fine = R(@"무사하|무사해|멀쩡|다친 (?:데|곳)[는은도]? ?없|다친 데 없이|다행|안심");
         private static readonly Regex Healed = R(@"다 (?:나으|나았)[^.!?]*([.!?]|$)");
-        private static readonly Regex BoothInfo = R(@"부스[는가를]? ?(?:지금 |바로 )*(?:쓸 수 있어요|준비돼 있어요|준비됐어요)");
-        private static readonly Regex TreatAdvice = R(@"치료부터|치료받|이용하세요");
+        private static readonly Regex BoothInfo = R(@"(?:부스|처치)[는가를]? ?(?:지금 |바로 )*(?:쓸 수 있어요|받으실 수 있어요|받을 수 있어요|준비돼 있어요|준비됐어요)");
+        private static readonly Regex TreatAdvice = R(@"치료부터|치료받|이용하세요|처치(?:를|부터)? ?(?:지금 |바로 |당장 |얼른 |먼저 )*받으세요|있으니,? (?:얼른 |바로 |지금 )?받으세요");
         private static readonly Regex ReturnGreeting = R(@"다녀오셨|돌아오셨");
-        private static readonly Regex TreatOrLook = R(@"치료|살펴");
+        private static readonly Regex TreatOrLook = R(@"치료|처치|살펴");
         private static readonly Regex GearWord = R(@"망토|무기|장비");
         private static readonly Regex AdviceWord = R(@"[가-힣]+세요");
 
@@ -423,7 +425,7 @@ namespace BehindTheGear.HideOut
 
         private static readonly (string name, Regex rx)[] TopicRules =
         {
-            ("treat", R(@"치료")), ("potion", R(@"물약|보관대")), ("rest", R(@"쉬|앉|숨(?:을|만|부터|이나)? ?(?:좀 )?(?:돌리|고르)|푹")),
+            ("treat", R(@"치료|처치")), ("potion", R(@"물약|보관대")), ("rest", R(@"쉬|앉|숨(?:을|만|부터|이나)? ?(?:좀 )?(?:돌리|고르)|푹")),
             ("wait", R(@"기다|준비 중|준비되|준비될|아직")), ("injury", R(@"다치|다친|아파|상처")), ("tired", R(@"지치|지쳐|숨")),
             ("send_off", R(@"다녀오세요|다녀와요|조심히|조심해서")), ("fine", Fine), ("return_safely", R(@"무사히")),
             ("healed", R(@"나으|나았|낫")), ("better", R(@"나아")), ("gear", GearWord), ("stop", R(@"나가시|안 돼|위험|큰일")),

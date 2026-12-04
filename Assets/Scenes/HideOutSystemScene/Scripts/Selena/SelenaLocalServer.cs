@@ -16,7 +16,7 @@ namespace BehindTheGear.HideOut
 {
     // Runs Selena's language model inside the player's PC, with no Python and no separate setup:
     //     <folder>/llama-server.exe (+ its DLLs)   llama.cpp, MIT licence
-    //     <folder>/model.gguf                      Qwen3-1.7B + Selena 7g LoRA, merged and quantized (Q5_K_M)
+    //     <folder>/model.gguf                      Qwen3-1.7B + Selena 7h LoRA, merged and quantized (Q5_K_M)
     // folder = StreamingAssets/Selena in a build (copied there by SelenaLocalModelBuild). In the Editor: the folder
     // chosen with Tools > HideOut > Selena local model > Choose folder..., otherwise <project>/SelenaModel (next to
     // Assets/, ignored by git; teammates unzip the model release there). The files are never put under Assets/.
