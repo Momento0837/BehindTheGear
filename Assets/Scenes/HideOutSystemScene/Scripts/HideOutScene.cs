@@ -54,6 +54,8 @@ namespace BehindTheGear.HideOut
         public bool useTreatmentRoom = true;
         [Tooltip("Bed opens BedScene (fade in, bedroom with save / upgrade / Selena) instead of the in-base panel.")]
         public bool useBedRoom = true;
+        [Tooltip("Potion storage opens PotionScene (receive + upgrade there). Off = the in-base panel.")]
+        public bool usePotionRoom = true;
         // The existing upgrade panel can be lent to a facility room (TreatmentScene) and returned unchanged.
         private RectTransform upgradePanel;
         private TMP_Text upgradeBackLabel;
@@ -1281,6 +1283,41 @@ namespace BehindTheGear.HideOut
             upgradeOverlay.SetActive(false);
         }
 
+        private bool actionPointCardHidden, actionPointCostHidden;
+
+        /// <summary>AP is not a base currency any more (it only buys personal stats in the inventory), so its top-right
+        /// card and its "필요 재료" box are hidden and the neighbours close the gap. Done at runtime, for the canvas
+        /// baked into the scene and the code-built one alike, so the scene itself is not edited. Once each.</summary>
+        private void HideActionPointUi()
+        {
+            if (!actionPointCardHidden && resourceValues[3] != null && resourceValues[2] != null)
+            {
+                actionPointCardHidden = true;
+                var card = (RectTransform)resourceValues[3].transform.parent;
+                float shift = card.anchoredPosition.x - ((RectTransform)resourceValues[2].transform.parent).anchoredPosition.x;
+                card.gameObject.SetActive(false);
+                for (int i = 0; i < 3; i++) // HP, MP, coins stay right-aligned where the AP card ended
+                    if (resourceValues[i] != null) ((RectTransform)resourceValues[i].transform.parent).anchoredPosition += new Vector2(shift, 0f);
+            }
+            if (!actionPointCostHidden && actionCostText != null && coinCostText != null && materialCostText != null)
+            {
+                actionPointCostHidden = true;
+                RectTransform coin = (RectTransform)coinCostText.transform.parent, action = (RectTransform)actionCostText.transform.parent,
+                    material = (RectTransform)materialCostText.transform.parent;
+                // Coins and the material share the width the three boxes had, with the same gap between them.
+                float width = coin.sizeDelta.x, gap = action.anchoredPosition.x - coin.anchoredPosition.x - width;
+                float wide = (material.anchoredPosition.x + width - coin.anchoredPosition.x - gap) * .5f, extra = wide - width;
+                action.gameObject.SetActive(false);
+                foreach (var row in new[] { coin, material })
+                {
+                    row.sizeDelta = new Vector2(wide, row.sizeDelta.y);
+                    foreach (var text in row.GetComponentsInChildren<TMP_Text>(true))
+                        if (text.transform.parent == row) text.rectTransform.sizeDelta += new Vector2(extra, 0f);
+                }
+                material.anchoredPosition = new Vector2(coin.anchoredPosition.x + wide + gap, material.anchoredPosition.y);
+            }
+        }
+
         private void BuildCostRow(Transform parent, string objectName, string symbol, string label, float x, float y, Color iconColor, out TMP_Text value)
         {
             var row = Box(parent, objectName, x, y, 184, 100, PanelSoft).gameObject;
@@ -1487,6 +1524,10 @@ namespace BehindTheGear.HideOut
                 case Facility.Bed when useBedRoom:
                     cameraController.enabled = false; // Same fade-through entry; BedScene falls back to the in-base panel if missing.
                     player.StartCoroutine(HideOutTravel.EnterBedroom(this));
+                    break;
+                case Facility.Potions when usePotionRoom:
+                    cameraController.enabled = false; // Same fade-through entry into PotionScene.
+                    player.StartCoroutine(HideOutTravel.EnterPotionRoom(this));
                     break;
                 default: OpenUpgrade(facility); break;
             }
@@ -1753,7 +1794,8 @@ namespace BehindTheGear.HideOut
         }
 
         private bool UsesFacilityRoom(Facility facility) =>
-            facility == Facility.Dummy || facility == Facility.Clinic && useTreatmentRoom || facility == Facility.Bed && useBedRoom;
+            facility == Facility.Dummy || facility == Facility.Clinic && useTreatmentRoom || facility == Facility.Bed && useBedRoom
+                || facility == Facility.Potions && usePotionRoom;
 
         // TreatmentScene could not be entered (e.g. not converted yet): keep the clinic usable with the in-base panel.
         public void OpenFacilityPanelFallback(Facility facility)
@@ -1977,6 +2019,7 @@ namespace BehindTheGear.HideOut
 
         private void Refresh()
         {
+            HideActionPointUi();
             if (trainingPanelOnly) { if (dummyPanel != null && dummyPanel.activeSelf) RefreshDummyPanel(); return; }
             if (roomPanelOnly) { RefreshRoomUpgrade(); return; }
             if (resourceValues[0] == null || player == null || !player.Initialized) return;
@@ -1984,7 +2027,6 @@ namespace BehindTheGear.HideOut
             resourceValues[0].text = $"{player.Health.CurrentHealth}/{player.Health.MaxHealth}";
             resourceValues[1].text = $"{state.mana}/{player.MaxMana}";
             resourceValues[2].text = state.coins.ToString("N0");
-            resourceValues[3].text = state.actionPoints.ToString("N0");
             Vector2 hpGauge = boundCanvas != null ? boundCanvas.resourceTracks[0].rect.size : new Vector2(ResourceGaugeWidth, 3f);
             Vector2 mpGauge = boundCanvas != null ? boundCanvas.resourceTracks[1].rect.size : new Vector2(ResourceGaugeWidth, 3f);
             resourceBars[0].rectTransform.sizeDelta = new Vector2(hpGauge.x * Mathf.Clamp01((float)player.Health.CurrentHealth / Math.Max(1, player.Health.MaxHealth)), hpGauge.y);
@@ -2123,7 +2165,6 @@ namespace BehindTheGear.HideOut
             else
             {
                 costLines.Add(CostLine("코인", player.State.coins, cost.coins));
-                costLines.Add(CostLine("AP", player.State.actionPoints, cost.actionPoints));
                 foreach (var material in cost.materials ?? Array.Empty<MaterialCost>())
                 {
                     if (material == null) continue;
@@ -2194,7 +2235,6 @@ namespace BehindTheGear.HideOut
             else
             {
                 lines.Add(CostLine("코인", state.coins, cost.coins));
-                lines.Add(CostLine("AP", state.actionPoints, cost.actionPoints));
                 foreach (var material in cost.materials ?? Array.Empty<MaterialCost>())
                 {
                     if (material == null) continue;
@@ -2261,7 +2301,6 @@ namespace BehindTheGear.HideOut
             if (cost == null)
             {
                 coinCostText.text = "-";
-                actionCostText.text = "-";
                 materialCostText.text = "-";
                 upgradeButton.interactable = false;
                 upgradeButton.GetComponentInChildren<TMP_Text>().text = "최대 강화 단계";
@@ -2269,7 +2308,6 @@ namespace BehindTheGear.HideOut
             }
 
             coinCostText.text = $"{state.coins:N0} / {cost.coins:N0}";
-            actionCostText.text = $"{state.actionPoints} / {cost.actionPoints}";
             if (cost.materials != null && cost.materials.Length > 0 && cost.materials[0] != null)
             {
                 var material = cost.materials[0];

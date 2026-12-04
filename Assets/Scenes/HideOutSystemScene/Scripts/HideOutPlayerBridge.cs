@@ -25,6 +25,11 @@ namespace BehindTheGear.HideOut
     public sealed class HideOutPlayerBridge : MonoBehaviour, IMeleeDamageModifier
     {
         private const string BonusSource = "HideOut";
+        // The save keeps hp in whole HP (format, validation and the clinic unchanged). PlayerHealth counts tenths, so
+        // hp is rounded up and the tenths below it are kept in this extension entry. An older save has no entry and
+        // loads at the whole value; an operation that changed hp itself (clinic, test grant) drops the remainder.
+        private const string HealthTenthsKey = "player.healthTenths";
+        [Serializable] private sealed class HealthTenths { public int hp, missing; }
         public HideOutSettings Settings { get; private set; }
         public HideOutSave State { get; private set; }
         public PlayerInventory Inventory { get; private set; }
@@ -201,7 +206,7 @@ namespace BehindTheGear.HideOut
         }
         public void Heal() => Change(s =>
         {
-            if (!HideOutModel.Heal(s, Settings.rules, Health.MaxHealth, Now, out string message)) throw new InvalidOperationException(message);
+            if (!HideOutModel.Heal(s, Settings.rules, Health.MaxHealth / PlayerHealth.HealthScale, Now, out string message)) throw new InvalidOperationException(message);
             return message;
         });
         public void ReceivePotions() => Change(s =>
@@ -300,7 +305,11 @@ namespace BehindTheGear.HideOut
         private void Capture(HideOutSave s)
         {
             s.quests = QuestJournal.Capture();
-            s.hp = Health.CurrentHealth;
+            int tenths = Health.CurrentHealth;
+            s.hp = (tenths + PlayerHealth.HealthScale - 1) / PlayerHealth.HealthScale; // whole HP, rounded up
+            var health = s.extensions.Find(x => x.key == HealthTenthsKey);
+            if (health == null) s.extensions.Add(health = new ExtensionState { key = HealthTenthsKey });
+            health.json = JsonUtility.ToJson(new HealthTenths { hp = s.hp, missing = s.hp * PlayerHealth.HealthScale - tenths });
             s.healthConfiguration = JsonUtility.ToJson(Health);
             s.playerStats = JsonUtility.ToJson(Inventory.Stats);
             s.inventoryConfiguration = JsonUtility.ToJson(JsonUtility.FromJson<InventoryConfiguration>(JsonUtility.ToJson(Inventory)));
@@ -361,6 +370,19 @@ namespace BehindTheGear.HideOut
             Health.SetMaxHealthBonus(BonusSource, State.levels[1] * Settings.rules.bedHPPerLevel);
             Inventory.SetCapacityBonus(BonusSource, State.levels[3] * Settings.rules.inventorySlotsPerLevel);
         }
+        // Tenths below the saved whole hp, only while hp is still the value they were recorded with.
+        private static int MissingTenths(HideOutSave s)
+        {
+            var entry = s.extensions?.Find(x => x.key == HealthTenthsKey);
+            if (entry == null || string.IsNullOrEmpty(entry.json)) return 0;
+            try
+            {
+                var tenths = JsonUtility.FromJson<HealthTenths>(entry.json);
+                return tenths != null && tenths.hp == s.hp ? Mathf.Clamp(tenths.missing, 0, PlayerHealth.HealthScale - 1) : 0;
+            }
+            catch (ArgumentException) { return 0; }
+        }
+
         private void Apply(HideOutSave s)
         {
             Inventory.ClearForRestore();
@@ -374,7 +396,7 @@ namespace BehindTheGear.HideOut
             for (int i = 0; i < 6; i++) equipped[i] = Settings.Find(s.equipment[i]);
             for (int i = 0; i < 3; i++) quick[i] = Settings.Find(s.quickSlots[i]);
             Inventory.RestoreEquipmentAndQuickSlots(equipped, quick);
-            Health.RestoreSavedHealth(s.hp); Inventory.NotifyContentsChanged();
+            Health.RestoreSavedHealth(s.hp * PlayerHealth.HealthScale - MissingTenths(s)); Inventory.NotifyContentsChanged();
             s.mana = Mathf.Clamp(s.mana, 0, MaxMana);
             foreach (var component in GetComponents<MonoBehaviour>())
                 if (component is IHideOutSaveParticipant participant)
@@ -389,7 +411,8 @@ namespace BehindTheGear.HideOut
         public void GrantTestResources()
         {
             if (!Sandbox) { SetMessage("테스트 자원은 직접 실행 샌드박스에서만 사용할 수 있습니다."); return; }
-            Change(s => { s.coins += 1000; s.actionPoints += 100; HideOutModel.Add(s.inventory, "hideout_scrap", 100, Settings); s.equipment[0] = Settings.testWeaponId; s.hp = Math.Max(1, Health.MaxHealth / 2); return "테스트 자원 지급 · 연습 무기 장착 · HP 50%"; });
+            Change(s => { s.coins += 1000; s.actionPoints += 100; HideOutModel.Add(s.inventory, "hideout_scrap", 100, Settings);
+                foreach (string material in new[] { "red_cloth", "wildcat_fur", "wildcat_hide" }) HideOutModel.Add(s.inventory, material, 50, Settings); s.equipment[0] = Settings.testWeaponId; s.hp = Math.Max(1, Health.MaxHealth / PlayerHealth.HealthScale / 2); return "테스트 자원 지급 · 연습 무기 장착 · HP 50%"; });
         }
         public void ResetTestProgress()
         {

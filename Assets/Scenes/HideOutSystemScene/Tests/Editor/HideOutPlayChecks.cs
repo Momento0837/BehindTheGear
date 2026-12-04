@@ -70,19 +70,19 @@ public static class HideOutPlayChecks
         var settings = AssetDatabase.LoadAssetAtPath<HideOutSettings>("Assets/Scenes/HideOutSystemScene/Data/HideOutPrototype.asset");
         string save = Path.GetFullPath("Temp/HideOutValidation/check-" + Guid.NewGuid().ToString("N") + ".json");
         b.InitializeForValidation(settings, save);
-        Check(b.Health.CurrentHealth == 10 && b.Inventory.Capacity == 15, "fresh real Unity components");
+        Check(b.Health.CurrentHealth == 100 && b.Inventory.Capacity == 15, "fresh real Unity components");
         b.Upgrade(Facility.Storage);
         Check(b.State.levels[3] == 0 && b.State.coins == 0 && !File.Exists(save), "insufficient resources do not save or mutate"); yield return null;
         b.UpgradeDummy();
         Check(b.State.levels[2] == 0 && b.State.dummyWeaponBonuses.Count == 0 && !File.Exists(save), "missing weapon blocks dummy upgrade without saving or spending"); yield return null;
         b.GrantTestResources();
-        Check(b.State.coins == 1000 && b.Health.CurrentHealth == 5 && !File.Exists(save), "test grant changes memory without automatic saving"); yield return null;
+        Check(b.State.coins == 1000 && b.Health.CurrentHealth == 50 && !File.Exists(save), "test grant changes memory without automatic saving"); yield return null;
         b.Heal();
-        Check(b.Health.CurrentHealth == 10 && b.State.clinicReadyAt > b.Now, "clinic heals and persists deadline"); yield return null;
+        Check(b.Health.CurrentHealth == 100 && b.State.clinicReadyAt > b.Now, "clinic heals and persists deadline"); yield return null;
         double deadline = b.State.clinicReadyAt;
         b.Heal(); Check(b.State.clinicReadyAt == deadline, "full HP/cooldown failure preserves deadline"); yield return null;
         b.Upgrade(Facility.Bed);
-        Check(b.Health.MaxHealth == 20 && b.Health.CurrentHealth == 10, "bed increases max HP without healing"); yield return null;
+        Check(b.Health.MaxHealth == 200 && b.Health.CurrentHealth == 100, "bed increases max HP without healing"); yield return null;
         int damage = b.Melee.ResolvedDamage;
         int dummyCoins = b.State.coins;
         b.Upgrade(Facility.Dummy);
@@ -102,7 +102,7 @@ public static class HideOutPlayChecks
         Check(b.Inventory.Capacity == 20 && b.State.storage.Count == 15
             && b.State.levels[(int)Facility.Storage] == 1 && b.State.coins == storageCoins - 10,
             "rapid storage upgrade input applies one +2/+5 level and spends once"); yield return null;
-        b.Upgrade(Facility.Gym); Check(b.MaxMana == 101 && b.Health.MaxHealth == 27, "gym changes MP, not HP"); yield return null;
+        b.Upgrade(Facility.Gym); Check(b.MaxMana == 101 && b.Health.MaxHealth == 270, "gym changes MP, not HP"); yield return null;
         b.Transfer(true, 0);
         int total = HideOutModel.Count(b.State.inventory,"hideout_scrap") + HideOutModel.Count(b.State.storage,"hideout_scrap");
         Check(HideOutModel.Count(b.State.storage,"hideout_scrap") > 0, "real bag-to-storage transfer"); yield return null;
@@ -117,7 +117,7 @@ public static class HideOutPlayChecks
         b.Save(); yield return null;
         b.Save(); yield return null;
         for (int i=0;i<3;i++) { b.Load(); yield return null; }
-        Check(b.Inventory.Capacity == 20 && b.Health.MaxHealth == 27 && b.Melee.ResolvedDamage == damage + 1 && b.MaxMana == 101, "repeated load does not compound bonuses or discard other growth");
+        Check(b.Inventory.Capacity == 20 && b.Health.MaxHealth == 270 && b.Melee.ResolvedDamage == damage + 1 && b.MaxMana == 101, "repeated load does not compound bonuses or discard other growth");
         Check(HideOutModel.Count(b.State.storage, "hideout_scrap") == storedBeforeSave,
             "save/load preserves storage item IDs, quantities and slot-backed capacity");
         Check(b.State.clinicReadyAt == deadline && b.State.potionsReadyAt > b.Now, "load preserves both cooldowns");
@@ -313,7 +313,7 @@ public static class HideOutPlayChecks
         timeout=Time.realtimeSinceStartup+15;
         while (Object.FindFirstObjectByType<HideOutScene>()==null && Time.realtimeSinceStartup<timeout) yield return null;
         yield return null; yield return null;
-        Check(b.Inventory.Capacity==bagBeforeTravel && b.Health.MaxHealth==27, "second visit retains the manual-save bed level without duplicating bonuses");
+        Check(b.Inventory.Capacity==bagBeforeTravel && b.Health.MaxHealth==270, "second visit retains the manual-save bed level without duplicating bonuses");
         exit=HideOutTravel.Exit(b,SceneManager.GetSceneByPath(settings.scenePath)); while(exit.MoveNext()) yield return exit.Current;
         // Guard exits Play mode, which restores the original editor scene without saving these objects.
     }

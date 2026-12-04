@@ -497,7 +497,6 @@ namespace BehindTheGear.HideOut
             resourceValues[0].text = $"{health}/{Player.Health.MaxHealth}";
             resourceValues[1].text = $"{state.mana}/{Player.MaxMana}";
             resourceValues[2].text = state.coins.ToString("N0");
-            resourceValues[3].text = state.actionPoints.ToString("N0");
             resourceBars[0].sizeDelta = new Vector2(ResourceGaugeWidth * Mathf.Clamp01((float)health / maxHealth), 3f);
             resourceBars[1].sizeDelta = new Vector2(ResourceGaugeWidth * Mathf.Clamp01((float)state.mana / maxMana), 3f);
         }
@@ -654,7 +653,6 @@ namespace BehindTheGear.HideOut
             if (cost != null)
             {
                 x = SetChip(card.chips[used++], x, coinIcon, new Color(.82f, .67f, .38f), state.coins, cost.coins);
-                x = SetChip(card.chips[used++], x, apIcon, new Color(.83f, .79f, .66f), state.actionPoints, cost.actionPoints, "AP ");
                 foreach (var material in cost.materials ?? Array.Empty<MaterialCost>())
                 {
                     if (material == null || string.IsNullOrEmpty(material.itemId) || used >= card.chips.Length) continue;
@@ -971,14 +969,14 @@ namespace BehindTheGear.HideOut
         // HP / MP / coin / AP readout stays in the top-right corner while the player is in the treatment room.
         private void BuildResourceHud(Transform t)
         {
-            string[] labels = { "HP", "MP", "코인", "AP" };
+            string[] labels = { "HP", "MP", "코인" }; // no AP card: AP only buys personal stats (inventory)
             Color[] colors = { new(.81f, .43f, .39f), new(.35f, .64f, .71f), new(.82f, .67f, .38f), new(.83f, .79f, .66f) };
             var muted = new Color(.63f, .67f, .68f);
             var root = new GameObject("Resource HUD (same as base)", typeof(RectTransform)).GetComponent<RectTransform>();
             root.SetParent(t, false); Stretch(root);
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < labels.Length; i++)
             {
-                var card = Box(root, "Resource " + labels[i], 1095 + i * 121, 14, 114, 48, new Color(.045f, .055f, .06f, .97f));
+                var card = Box(root, "Resource " + labels[i], 1216 + i * 121, 14, 114, 48, new Color(.045f, .055f, .06f, .97f));
                 Box(card.transform, "Top Edge", 0, 0, 114, 1, WithAlpha(colors[i], .6f));
                 var badge = Box(card.transform, "Icon Socket", 6, 10, 27, 27, new Color(.10f, .12f, .12f)); badge.sprite = circle;
                 var icon = Box(card.transform, labels[i] + " Symbol", 10, 14, 19, 19, colors[i]);

@@ -15,6 +15,8 @@ namespace BehindTheGear.HideOut
         private void Awake()
         {
             if (gameObject.scene.name == "Forest") gameObject.SetActive(false);
+            // The hole's rim glows instead of the blue placeholder icon (see HideOutEntranceGlow).
+            else if (GetComponent<HideOutEntranceGlow>() == null) gameObject.AddComponent<HideOutEntranceGlow>();
         }
         public void Enter()
         {
@@ -83,6 +85,13 @@ namespace BehindTheGear.HideOut
             => EnterRoom<BedRoomScene>(view, BedRoomScene.ScenePath, "BedScene",
                 "침실 컨트롤러가 없습니다. Tools > HideOut > Create Bed room을 실행하세요.",
                 v => v.OpenFacilityPanelFallback(Facility.Bed));
+
+        // Potion storage: the same room screen as the bed (BedRoomScene with facility = Potions) in PotionScene. Until
+        // Tools > HideOut > Create Potion room has made the scene, the storage keeps its in-base panel.
+        public static IEnumerator EnterPotionRoom(HideOutScene view)
+            => EnterRoom<BedRoomScene>(view, BedRoomScene.PotionScenePath, "PotionScene",
+                "물약 보관대 컨트롤러가 없습니다. Tools > HideOut > Create Potion room을 실행하세요.",
+                v => v.OpenFacilityPanelFallback(Facility.Potions));
 
         public static IEnumerator ExitTraining(ScareCrowTrainingScene training) => ExitRoom(training);
         public static IEnumerator ExitTreatment(TreatmentRoomScene room) => ExitRoom(room);
@@ -281,6 +290,10 @@ namespace BehindTheGear.HideOut
             bridge.transform.position = returnPosition;
             var body = bridge.GetComponent<Rigidbody2D>();
             if (body != null) { body.position = returnPosition; body.linearVelocity = Vector2.zero; body.angularVelocity = 0; }
+            // URP allows one global 2D light per layer and blend style: switch the base's off before the field's come back
+            // (the base scene is unloaded right after this), or every layer logs "More than one global light".
+            foreach (var light in UnityEngine.Object.FindObjectsByType<UnityEngine.Rendering.Universal.Light2D>(FindObjectsSortMode.None))
+                if (light.gameObject.scene == hideout && light.lightType == UnityEngine.Rendering.Universal.Light2D.LightType.Global) light.enabled = false;
             foreach (var root in suspended) if (root != null) root.SetActive(true);
             if (bridge.State.fieldReturn != null)
             {
