@@ -47,8 +47,37 @@ internal sealed class DeathFadeTransition : MonoBehaviour
     public static void RevealCheckpoint()
     {
         if (instance == null) return;
+        instance.StopReveal();
         instance.SetAlpha(0f);
         instance.running = false;
+    }
+
+    /// <summary>The death screen is still (partly) black after the reload.</summary>
+    public static bool Covering => instance != null && instance.fadeImage != null && instance.fadeImage.color.a > 0f;
+
+    /// <summary>Lifts the death screen over `seconds` (real time) instead of at once; the restart finishes when it is clear.
+    /// Yield it to wait for the reveal. Clear already: returns at once.</summary>
+    public static IEnumerator RevealCheckpointSlowly(float seconds)
+    {
+        if (!Covering) { RevealCheckpoint(); yield break; }
+        instance.StopReveal();
+        instance.reveal = instance.StartCoroutine(instance.RevealRoutine(seconds));
+        while (instance != null && instance.reveal != null) yield return null;
+    }
+
+    private Coroutine reveal;
+
+    private IEnumerator RevealRoutine(float seconds)
+    {
+        yield return Fade(fadeImage.color.a, 0f, seconds); // the music lease is untouched: released as before, when clear
+        reveal = null;
+        running = false;
+    }
+
+    private void StopReveal()
+    {
+        if (reveal != null) StopCoroutine(reveal);
+        reveal = null;
     }
 
     public static void Restart(float fadeDuration, PlayerHealth player)
@@ -101,8 +130,17 @@ internal sealed class DeathFadeTransition : MonoBehaviour
         {
             yield return Fade(0f, 1f, fadeDuration, progress => musicFade?.SetProgress(progress));
             RoomDropCache.Clear();
-            StorySceneFlow.RestartAtCombat = true;
-            yield return SceneManager.LoadSceneAsync("Forest");
+            // Died to 볼트 in 녹슨 제재소: reload the mill (his short entrance), not the Forest opening.
+            if (SceneManager.GetActiveScene().name == RustMillScene.SceneName && ForestVoltEncounter.RetryPending)
+                yield return SceneManager.LoadSceneAsync(RustMillScene.SceneName);
+            // Died in #6 숲 (on the way to the mill): back to #6's entrance with its pack, not the Forest opening.
+            else if (StorySceneFlow.TryBeginWorldMapRetry(out string retryScene))
+                yield return SceneManager.LoadSceneAsync(retryScene);
+            else
+            {
+                StorySceneFlow.RestartAtCombat = true;
+                yield return SceneManager.LoadSceneAsync("Forest");
+            }
             // The opening quest presentation takes over the black screen before revealing combat.
             while (running) yield return null;
         }

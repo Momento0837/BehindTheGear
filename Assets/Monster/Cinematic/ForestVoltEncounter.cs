@@ -6,7 +6,9 @@ using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
 
 /// <summary>
-/// Forest: the gang lieutenant "볼트" no longer fights with the gang. He is built hidden when the Forest starts, and once
+/// 지금은 녹슨 제재소(Assets/Scenes/RustMill, RustMillSceneFlow)에서 쓴다. Forest #1 에서는 더 이상 실행하지 않는다.
+/// 이름은 참조가 많아 그대로 두었다 (이름 정리는 나중 작업). The map he fights on comes in through SetRange / Context.
+/// Originally (Forest): the gang lieutenant "볼트" no longer fights with the gang. He is built hidden when the Forest starts, and once
 /// the gang (story monsters) and every wildcat are down, a cutscene reveals him with the rifle in focus and a 1:1 fight
 /// follows. StorySceneFlow.FinishForestCombat runs Run() before the closing monologue and the portal.
 /// Plan: Docs/ForestVoltEntrance_Music_Sfx_Plan.md §A (storyboard Docs/ForestVoltEntrance/storyboard.png).
@@ -20,13 +22,18 @@ public static class ForestVoltEncounter
     public const string BarName = "볼트";
     private const float StandOff = 7f;                       // where he stops, from the player
     private static readonly Vector2 ForestRange = new(-25.5f, 25.5f);
+    private static Vector2 range = ForestRange;   // where he may stand: the map the duel happens in (SetRange)
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics() // domain reload is off in this project
     {
         Engaged = Defeated = false;
         retryUntil = 0f;
+        range = ForestRange;
     }
+
+    /// <summary>The horizontal span of the map he fights in (the gang outpost passes its own bounds).</summary>
+    public static void SetRange(Vector2 span) => range = span.y > span.x ? span : ForestRange;
 
     /// <summary>He has shown himself in this Forest run (the full cutscene is not replayed).</summary>
     public static bool Engaged { get; private set; }
@@ -34,6 +41,8 @@ public static class ForestVoltEncounter
     public static bool Defeated { get; private set; }
     /// <summary>The cutscene or the fight is running now (its director object exists; it goes away with the scene).</summary>
     public static bool Running => ForestVoltDirector.Active != null;
+    /// <summary>His letterboxed cutscene part (entrance, closing beat) is on screen: the HUD is faded out for it.</summary>
+    public static bool Cinematic => ForestVoltDirector.Active != null && ForestVoltDirector.Active.HudHidden;
     private static float retryUntil;
 
     /// <summary>A new Forest run: he is waiting again.</summary>
@@ -61,6 +70,8 @@ public static class ForestVoltEncounter
         public MonsterFollowController Volt;               // built in advance (hidden), or restored from a save
         public InventoryItemDefinition[] Loot;
         public Scene Scene;
+        // His two lines (+ "1" / "2"): the place he is met decides what he says. Default: the Forest lines.
+        public string RevealLines = "Dialogue/Forest/forest_volt_reveal_";
     }
 
     /// <summary>
@@ -112,11 +123,11 @@ public static class ForestVoltEncounter
     /// <summary>Where he stops (StandOff from the player, on the side with more room) and that side (+1 right).</summary>
     internal static float StopX(float playerX, out float side)
     {
-        side = playerX + StandOff <= ForestRange.y - 1f ? 1f : -1f;
-        return Mathf.Clamp(playerX + side * StandOff, ForestRange.x, ForestRange.y);
+        side = playerX + StandOff <= range.y - 1f ? 1f : -1f;
+        return Mathf.Clamp(playerX + side * StandOff, range.x, range.y);
     }
 
-    internal static float ClampX(float x) => Mathf.Clamp(x, ForestRange.x, ForestRange.y);
+    internal static float ClampX(float x) => Mathf.Clamp(x, range.x, range.y);
 
     /// <summary>Retry / restore: everything else in the field goes, so the duel is not interrupted.</summary>
     internal static void ClearField(Scene scene, MonsterFollowController keep)
@@ -206,8 +217,11 @@ public sealed class ForestVoltDirector : MonoBehaviour
         if (volt == null) yield break;
         Beaten = true;
         Unhook();
-        ReleaseMusic(); // back to the Forest song
+        // The fight song stops at once so his fall and the rifle hitting the ground (0.6 s into Volt_Death) are heard
+        // clearly; the Forest song comes back after it.
+        GameSoundService.PushEncounterMusic(null, .3f);
         yield return new WaitForSeconds(1.2f); // the bar drains and fades, the drops land
+        ReleaseMusic(); // back to the Forest song
     }
 
     // ------------------------------------------------------------------ building him
@@ -313,7 +327,7 @@ public sealed class ForestVoltDirector : MonoBehaviour
         context.Player.GetComponent<PlayerSpriteFacing>()?.FaceAttack(side);
         yield return Startle();
         yield return Wait(.2f);
-        yield return Say("Dialogue/Forest/forest_volt_reveal_1");
+        yield return Say(context.RevealLines + "1");
 
         // ④ The camera moves first: from the dialogue's close framing it eases out and across to the space between the
         //    two. Only when it has arrived does a dark shape walk out of the trees and stop; colours return.
@@ -323,6 +337,8 @@ public sealed class ForestVoltDirector : MonoBehaviour
         PlaceVolt(new Vector3(start, y, 0f));
         volt.gameObject.SetActive(true);
         volt.enabled = false;
+        // The template's height is the one authored in the scene (above the ground): set him down before he walks.
+        SnapToGround();
         volt.TacticFace(-side);
         volt.TacticPlay("Walk", true);
         SetTint(.18f);
@@ -334,11 +350,16 @@ public sealed class ForestVoltDirector : MonoBehaviour
         for (int i = 0; i < voltRenderers.Length; i++) voltAlphas[i] = voltRenderers[i].color.a;
         SetVoltAlpha(voltRenderers, voltAlphas, 0f);
         float walk = Mathf.Abs(start - stop) / 1.6f;
-        float walked = 0f, nextStep = .3f;
+        // Steps follow the Walk animation's own foot contacts (its OnFootstepContact events), not a timer.
+        var voltAnimator = volt.GetComponent<Animator>();
+        float[] contacts = null;
+        int lastContact = -1;
+        float walked = 0f;
         while (walked < walk)
         {
             walked += Time.deltaTime;
-            if (walked >= nextStep) { nextStep += .42f; Footstep(Mathf.SmoothStep(.3f, 1f, walked / fadeIn)); }
+            int contact = WalkContactIndex(voltAnimator, ref contacts);
+            if (contact > lastContact) { lastContact = contact; Footstep(Mathf.SmoothStep(.3f, 1f, walked / fadeIn)); }
             float u = Mathf.Clamp01(walked / Mathf.Max(.01f, walk));
             MoveVolt(Mathf.Lerp(start, stop, u));
             if (walk - walked <= colourReturn) SetTint(Mathf.Lerp(.18f, 1f, Mathf.SmoothStep(0f, 1f, 1f - (walk - walked) / colourReturn)));
@@ -381,19 +402,39 @@ public sealed class ForestVoltDirector : MonoBehaviour
         volt.TacticPlay("Aim", true);
         StartCoroutine(GlintAtMuzzle(1.2f));
         yield return Wait(.5f);
-        yield return Say("Dialogue/Forest/forest_volt_reveal_2");
+        yield return Say(context.RevealLines + "2");
+        yield return Holster(); // twirls the rifle and slings it on his back instead of snapping to the idle pose
         volt.TacticPlay("Idle", true);
         StartCoroutine(FadeHud(true));
         yield return overlay.Letterbox(false, .5f);
     }
 
     // Retry / continue: he is already standing there. Bars in, the bolt is pulled, he aims, bars out (about 2.5 s).
+    // After a death the reload is still black: the shot is set up behind it (bars closed, HUD gone, camera already
+    // between the two) and the black then lifts slowly onto that frame, instead of snapping clear mid-move.
+    // A slow lift (not a jump straight back into it): a short hold on black, the fade, then a breath before he reloads.
+    private const float RetryHoldBlack = .35f, RetryRevealSeconds = 1.6f, RetryBreath = .5f;
     private IEnumerator ShortEntrance()
     {
         float playerX = context.Player.transform.position.x;
-        StartCoroutine(overlay.Letterbox(true, .4f));
-        StartCoroutine(FadeHud(false));
-        yield return cam.Hold((playerX + volt.transform.position.x) * .5f, .6f);
+        float middle = (playerX + volt.transform.position.x) * .5f;
+        if (DeathFadeTransition.Covering)
+        {
+            yield return overlay.Letterbox(true, 0f);
+            HudHidden = true;
+            yield return FadeHud(false, 0f);
+            yield return cam.Hold(middle, 0f);
+            yield return null; // one frame for the camera to land before the black lifts
+            yield return Wait(RetryHoldBlack);
+            yield return DeathFadeTransition.RevealCheckpointSlowly(RetryRevealSeconds);
+            yield return Wait(RetryBreath);
+        }
+        else
+        {
+            StartCoroutine(overlay.Letterbox(true, .4f));
+            StartCoroutine(FadeHud(false));
+            yield return cam.Hold(middle, .6f);
+        }
         volt.TacticPlay("Reload", true);
         PlayAt(boltSound, 1f, .9f);
         yield return Wait(.6f);
@@ -556,12 +597,16 @@ public sealed class ForestVoltDirector : MonoBehaviour
 
     /// <summary>The skill slots, HP / MP bars and quick slots fade out for the cutscene and back in after it (they stick
     /// out past the letterbox bars).</summary>
-    private IEnumerator FadeHud(bool visible)
+    public bool HudHidden { get; private set; }
+
+    private IEnumerator FadeHud(bool visible) => FadeHud(visible, HudFadeSeconds);
+
+    private IEnumerator FadeHud(bool visible, float seconds)
     {
+        HudHidden = !visible;
         if (hudGroups.Count == 0)
         {
-            var hud = GameObject.Find("InGame_Canvas");
-            if (hud != null)
+            foreach (var hud in InGameHudLookup.FindAll()) // the field HUD and a continued game's rig HUD
                 foreach (string path in HudPaths)
                 {
                     var slot = hud.transform.Find(path);
@@ -574,9 +619,9 @@ public sealed class ForestVoltDirector : MonoBehaviour
         int id = ++hudFadeId; // a newer fade takes over
         float to = visible ? 1f : 0f;
         float from = hudGroups.Count > 0 && hudGroups[0] != null ? hudGroups[0].alpha : to;
-        for (float t = 0f; t < HudFadeSeconds && id == hudFadeId; t += Time.unscaledDeltaTime)
+        for (float t = 0f; t < seconds && id == hudFadeId; t += Time.unscaledDeltaTime)
         {
-            SetHudAlpha(Mathf.Lerp(from, to, Mathf.SmoothStep(0f, 1f, t / HudFadeSeconds)));
+            SetHudAlpha(Mathf.Lerp(from, to, Mathf.SmoothStep(0f, 1f, t / seconds)));
             yield return null;
         }
         if (id == hudFadeId) SetHudAlpha(to);
@@ -801,7 +846,28 @@ public sealed class ForestVoltDirector : MonoBehaviour
     }
 
     private bool musicHeld;
-    private AudioSource stepSource;
+    private Animator holsterAnimator;   // switched off while the holster frames are shown by hand; OnDestroy turns it back on
+
+    // Aim -> idle: the rifle spun in his front hand and swung onto his back (GangLieutenant_Holster, 4 frames,
+    // Tools/GangLieutenantArt/lieutenant_holster.py), drawn frame by frame with his Animator paused.
+    private static readonly float[] HolsterHold = { .09f, .08f, .07f, .16f };
+    private IEnumerator Holster()
+    {
+        var frames = Resources.LoadAll<Sprite>(MonsterRifleTactics.FxPath + "GangLieutenant_Holster")
+            .OrderBy(s => int.TryParse(s.name.Substring(s.name.LastIndexOf('_') + 1), out int n) ? n : 0).ToArray();
+        var animator = volt != null ? volt.GetComponent<Animator>() : null;
+        if (frames.Length == 0 || animator == null || voltBody == null) yield break;
+        holsterAnimator = animator;
+        animator.enabled = false;
+        DarkSoundCues.PlayCue("Volt_Holster", .9f);
+        for (int i = 0; i < frames.Length; i++)
+        {
+            voltBody.sprite = frames[i];
+            yield return Wait(HolsterHold[Mathf.Min(i, HolsterHold.Length - 1)]);
+        }
+        animator.enabled = true;
+        holsterAnimator = null;
+    }
 
     private void ReleaseMusic()
     {
@@ -810,16 +876,30 @@ public sealed class ForestVoltDirector : MonoBehaviour
         GameSoundService.PopEncounterMusic();
     }
 
-    // His steps out of the trees, on the Forest's dirt (the same clips and level as monster footsteps).
-    private void Footstep(float gain)
+    // His heavy boots out of the trees (Volt_Step: lower and louder than the ordinary dirt steps).
+    private static void Footstep(float gain) => DarkSoundCues.PlayCue("Volt_Step", .55f * gain);
+
+    // How many foot contacts the Walk animation has passed since it started (-1 until the Walk state is playing).
+    // Contacts are read once from the clip's OnFootstepContact events, as fractions of the clip; two per loop if missing.
+    private static int WalkContactIndex(Animator animator, ref float[] contacts)
     {
-        if (stepSource == null)
+        if (animator == null) return -1;
+        var state = animator.GetCurrentAnimatorStateInfo(0);
+        if (!state.IsName("Walk")) return -1;
+        if (contacts == null)
         {
-            stepSource = gameObject.AddComponent<AudioSource>();
-            stepSource.playOnAwake = false;
-            stepSource.spatialBlend = 0f;
+            var clips = animator.GetCurrentAnimatorClipInfo(0);
+            var clip = clips.Length > 0 ? clips[0].clip : null;
+            contacts = clip == null || clip.length <= 0f ? Array.Empty<float>()
+                : clip.events.Where(e => e.functionName == "OnFootstepContact").Select(e => e.time / clip.length).OrderBy(t => t).ToArray();
+            if (contacts.Length == 0) contacts = new[] { 0f, .5f };
         }
-        GameSoundService.PlayMonsterFootstep(stepSource, false, gain);
+        float time = Mathf.Max(0f, state.normalizedTime);
+        int loops = Mathf.FloorToInt(time);
+        float within = time - loops;
+        int passed = 0;
+        foreach (float at in contacts) if (within >= at) passed++;
+        return loops * contacts.Length + passed - 1;
     }
 
     private void ReleaseLock()
@@ -838,6 +918,7 @@ public sealed class ForestVoltDirector : MonoBehaviour
     private void OnDestroy()
     {
         if (Active == this) Active = null;
+        if (holsterAnimator != null) holsterAnimator.enabled = true;
         SetSlowMotion(false);
         ReleaseLock();
         ReleaseMusic();

@@ -34,7 +34,8 @@ public sealed class StoryWorldMap
             if (!string.Equals(mapName, "Forest", StringComparison.OrdinalIgnoreCase)
                 && !string.Equals(mapName, "Garbage", StringComparison.OrdinalIgnoreCase)
                 && !string.Equals(mapName, "Market", StringComparison.OrdinalIgnoreCase)
-                && !string.Equals(mapName, "Neighborhood", StringComparison.OrdinalIgnoreCase)) continue;
+                && !string.Equals(mapName, "Neighborhood", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(mapName, RustMillScene.SceneName, StringComparison.OrdinalIgnoreCase)) continue;
             var map = new StoryWorldMap { Id = id, Root = root };
             map.Lights = root.GetComponentsInChildren<Transform>(true)
                 .FirstOrDefault(t => t != root && IsLightGroup(t.name, mapName));
@@ -58,7 +59,9 @@ public sealed class StoryWorldMap
                 Debug.LogWarning("[World Map] Artwork layers do not overlap in " + name + ".", root);
                 continue;
             }
-            float baseline = string.Equals(scene.name, "Forest", StringComparison.OrdinalIgnoreCase) ? .6f : .65f;
+            // RustMill is built on the Forest map prefab's layout, so it shares the Forest baseline.
+            float baseline = string.Equals(scene.name, "Forest", StringComparison.OrdinalIgnoreCase)
+                || scene.name == RustMillScene.SceneName ? .6f : .65f;
             map.VerticalOffset = root.position.y - baseline;
             map.expectedFloorCenter = -4.23f + map.VerticalOffset;
             map.FloorTop = map.expectedFloorCenter + .5f;
@@ -210,4 +213,4 @@ public sealed class StoryWorldMap
         }
         return collider.bounds;
     }
-}
+}

@@ -3,6 +3,15 @@ using BehindTheGear.HideOut;
 /// <summary>Field routes that open after the first base treatment tutorial.</summary>
 public static class StoryWorldNetwork
 {
+    // #8: 녹슨 제재소 (RustMill), its own scene off #6 숲's east portal (#5 east -> #6 -> #8). 볼트 waits there.
+    public const int RustMillMap = RustMillScene.MapId;
+
+    /// <summary>Field scenes run StorySceneFlow, own their EventSystem and keep room drops.</summary>
+    public static bool IsFieldScene(string sceneName) => sceneName == "Forest" || sceneName == "Market" || sceneName == RustMillScene.SceneName;
+
+    public static string ScenePath(int map) =>
+        map == RustMillMap ? RustMillScene.ScenePath : "Assets/Scenes/Main/" + SceneName(map) + ".unity";
+
     public sealed class Link
     {
         public int From, To;
@@ -33,8 +42,10 @@ public static class StoryWorldNetwork
         new Link(6, 4, "Portal (2)", "Portal", 0),
         new Link(5, 6, "Portal (2)", "Portal (1)", 1),
         new Link(6, 5, "Portal (1)", "Portal (2)", -1),
-        new Link(6, 7, "Portal", "Portal", 1),
-        new Link(7, 6, "Portal", "Portal", -1),
+        // #6's east portal leads to 녹슨 제재소 (#8) instead of #7; it opens once #6's monsters are down
+        // (StorySceneFlow.GuardRustMillEntry). The mill's only exit comes back here. #7 is no longer on the route.
+        new Link(6, RustMillMap, RustMillScene.EntryMarker, RustMillScene.GateMarker, 1),
+        new Link(RustMillMap, 6, RustMillScene.GateMarker, RustMillScene.EntryMarker, -1),
     };
 
     public static string SceneName(int map)
@@ -50,6 +61,8 @@ public static class StoryWorldNetwork
             case 3:
             case 5:
                 return "Market";
+            case RustMillMap:
+                return RustMillScene.SceneName;
             default:
                 return string.Empty;
         }
@@ -66,6 +79,7 @@ public static class StoryWorldNetwork
             case 5: return "#5_Neighborhood";
             case 6: return "#6_Forest";
             case 7: return "#7_Forest";
+            case RustMillMap: return RustMillScene.MapRootName;
             default: return string.Empty;
         }
     }

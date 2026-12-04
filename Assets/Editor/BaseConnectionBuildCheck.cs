@@ -33,7 +33,7 @@ using UnityEngine.SceneManagement;
  if(dialogue!=null){if(dialogue.IsChoosing)typeof(ConversationDialogue).GetMethod("SelectChoice",Flags).Invoke(dialogue,new object[]{true});else typeof(ConversationDialogue).GetMethod("RequestAdvance",Flags).Invoke(dialogue,null);next=EditorApplication.timeSinceStartup+.25;return;}
  Check(bridge.State.baseTutorialComplete&&bridge.State.selenaRecruited,"Arrival dialogue completes and unlocks clinic");
  Check(!(bool)typeof(HideOutScene).GetMethod("IsLocked",Flags).Invoke(view,new object[]{Facility.Clinic}),"Clinic available through facility UI");
- bridge.Change(s=>{s.coins=100000;s.actionPoints=100000;HideOutModel.Add(s.inventory,"hideout_scrap",100,view.settings);return "isolated build check";});
+ bridge.Change(s=>{s.coins=100000;s.actionPoints=100000;HideOutModel.Add(s.inventory,"hideout_scrap",50,view.settings);HideOutModel.Add(s.inventory,"red_cloth",50,view.settings);return "isolated build check";});
  stage=5;next=EditorApplication.timeSinceStartup+.3;return;}
 if(stage==5){int level=bridge.State.levels[(int)Facility.Clinic];bridge.Upgrade(Facility.Clinic);
  Check(bridge.State.levels[(int)Facility.Clinic]==level+1,"Clinic upgrade applies: "+bridge.Message);

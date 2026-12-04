@@ -20,18 +20,24 @@ public sealed partial class StorySceneFlow
     }
     private static WorldTravel pendingWorldTravel;
     private static bool replayOpeningStory;
-    public static void ResetWorldNetworkSession() { pendingWorldTravel = null; replayOpeningStory = false; }
+    public static void ResetWorldNetworkSession() { pendingWorldTravel = null; replayOpeningStory = false; rustMillEntryOpened = false; retryWorldMap = 0; }
     public int CurrentWorldMapId => worldMapId;
 
     // Also called after returning from the additive base: there is no scene-loaded event then.
     public bool TryActivatePostClinicNetwork(FieldReturnState saved, bool fromBaseExit = false)
     {
-        if (RestartAtCombat) replayOpeningStory = true;
+        // RustMill has no opening story of its own: it always runs as network map #8.
+        bool rustMill = IsRustMill;
+        // A death in #6 reloads this scene straight back into #6 (TryBeginWorldMapRetry): it was already unlocked.
+        int retryMap = ConsumeWorldMapRetry(gameObject.scene.name);
+        if (RestartAtCombat && retryMap == 0) replayOpeningStory = true;
         if (fromBaseExit) replayOpeningStory = false;
-        if (replayOpeningStory) return false;
+        if (replayOpeningStory && !rustMill && retryMap == 0) return false;
         if (player == null) player = FindFirstObjectByType<PlayerMovement2D>();
         var bridge = player != null ? player.GetComponent<HideOutPlayerBridge>() : null;
-        if (!StoryWorldNetwork.IsUnlocked(bridge != null ? bridge.State : null)) return false;
+        if (!rustMill && retryMap == 0 && !StoryWorldNetwork.IsUnlocked(bridge != null ? bridge.State : null)) return false;
+        // 볼트 waits in RustMill now: his progress comes back with the field state (base visit, bed save).
+        if (saved?.story != null) ForestVoltEncounter.RestoreProgress(saved.story.rustMillVoltEngaged, saved.story.rustMillVoltDefeated);
         worldMaps ??= StoryWorldMap.Discover(gameObject.scene);
         if (worldMaps.Count == 0) throw new InvalidOperationException("[World Network] No authored maps in " + gameObject.scene.path);
         var request = pendingWorldTravel;
@@ -41,6 +47,8 @@ public sealed partial class StorySceneFlow
             id = saved.story.chapter == 2 ? 5 : saved.story.chapter == 1 ? 4
                 : gameObject.scene.name == "Market" ? (saved.story.marketMap ? 3 : 2) : 1;
         if (id == 0) id = gameObject.scene.name == "Forest" ? 4 : 5;
+        if (rustMill) id = RustMillScene.MapId;
+        if (retryMap != 0) id = retryMap;
         if (!worldMaps.Any(m => m.Id == id)) throw new InvalidOperationException("[World Network] Map is not in this scene: " + id);
 
         if (locationHud == null)
@@ -64,7 +72,8 @@ public sealed partial class StorySceneFlow
             controlTutorial.ClearPresentation();
             Destroy(controlTutorial); controlTutorial = null;
         }
-        SelectWorldMap(id, arriving ? request.Link.ArrivalMarker : null, arriving ? null : saved);
+        SelectWorldMap(id, arriving ? request.Link.ArrivalMarker : retryMap != 0 ? ForestSixRetryMarker : null, arriving || retryMap != 0 ? null : saved);
+        if (retryMap != 0) ReviveForWorldMapRetry();
         if (arriving)
         {
             PortalDeparture.ResumeCameraForArrival(player);
@@ -74,6 +83,8 @@ public sealed partial class StorySceneFlow
             else player.SetCinematicWalking(false);
             request.Ready = true;
         }
+        if (rustMill) StartCoroutine(RustMillFlow());
+        else if (!rustMillEntryGuarded) { rustMillEntryGuarded = true; StartCoroutine(GuardRustMillEntry()); }
         return true;
     }
 
@@ -225,14 +236,15 @@ public sealed partial class StorySceneFlow
             camera.SetStoryBounds(map.Bounds);
         }
         RoomDropCache.SetCurrent(WorldRoom(id));
-        locationHud?.SetLocation(id == 2 ? "쓰레기장" : id == 3 ? "마켓" : id == 5 ? "거주구역" : "포레스트");
+        locationHud?.SetLocation(id == 2 ? "쓰레기장" : id == 3 ? "마켓" : id == 5 ? "거주구역"
+            : id == RustMillScene.MapId ? RustMillScene.LocationName : "포레스트");
     }
 
-    private static string WorldRoom(int id) => "Assets/Scenes/Main/" + StoryWorldNetwork.SceneName(id) + ".unity#world" + id;
+    private static string WorldRoom(int id) => StoryWorldNetwork.ScenePath(id) + "#world" + id;
     public static string PendingWorldRoom(string scene)
     {
         var route = pendingWorldTravel?.Link;
-        return route != null && (scene == StoryWorldNetwork.SceneName(route.To) || scene == "Assets/Scenes/Main/" + StoryWorldNetwork.SceneName(route.To) + ".unity") ? WorldRoom(route.To) : null;
+        return route != null && (scene == StoryWorldNetwork.SceneName(route.To) || scene == StoryWorldNetwork.ScenePath(route.To)) ? WorldRoom(route.To) : null;
     }
     public static string CurrentWorldRoom(Scene scene)
     {

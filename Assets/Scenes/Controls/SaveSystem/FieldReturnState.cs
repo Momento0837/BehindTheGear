@@ -81,6 +81,9 @@ public sealed class StoryFieldState
     public FieldMonsterState[] monsters;
     // Forest gang lieutenant "볼트" (ForestVoltEncounter). Missing in older saves -> false (he appears with his cutscene).
     public bool voltEngaged, voltDefeated;
+    // 볼트 in 녹슨 제재소 (RustMill), where he waits now. Kept apart from the Forest fields above, which are no longer
+    // written or read. Missing in older saves -> false (he waits there with his full cutscene).
+    public bool rustMillVoltEngaged, rustMillVoltDefeated;
 }
 
 [Serializable]

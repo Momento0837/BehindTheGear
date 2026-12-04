@@ -5,13 +5,14 @@ using UnityEngine.InputSystem.LowLevel;
 
 /// <summary>
 /// Editor-only test key while in Play Mode (never part of a build), next to GangLieutenantDevShortcut (F3):
-///   F4  Forest: clear the field and play the gang lieutenant "볼트" entrance cutscene right away, then his fight.
-/// Also under Tools/Monster. Use it in the Forest's first chapter (new game). Plan: Docs/ForestVoltEntrance_Music_Sfx_Plan.md §A.3.
+///   F4  녹슨 제재소 (RustMill): play the gang lieutenant "볼트" entrance cutscene (once you walk in), then his fight.
+///   F5  Go to 녹슨 제재소 from any field scene, the way the neighborhood's east portal does.
+/// Also under Tools/Monster and Tools/Scenes. Plan: Docs/RustMill_VoltScene_Plan.md §4.4.
 /// </summary>
 [InitializeOnLoad]
 public static class ForestVoltDevShortcut
 {
-    private static bool held;
+    private static bool held, heldGo;
 
     static ForestVoltDevShortcut()
     {
@@ -30,9 +31,19 @@ public static class ForestVoltDevShortcut
         bool pressed = now && !held;
         held = now;
         if (pressed) Play();
+        bool go = keyboard[Key.F5].isPressed;
+        if (go && !heldGo) GoToRustMill();
+        heldGo = go;
     }
 
-    [MenuItem("Tools/Monster/Play Forest Volt Entrance (F4)")]
+    [MenuItem("Tools/Scenes/Go To RustMill (F5)")]
+    private static void GoToRustMill()
+    {
+        if (!Application.isPlaying) { Debug.LogWarning("[RustMill] Enter Play Mode first."); return; }
+        Notify(StorySceneFlow.DevGoToRustMill());
+    }
+
+    [MenuItem("Tools/Monster/Play RustMill Volt Entrance (F4)")]
     private static void Play()
     {
         if (!Application.isPlaying) { Debug.LogWarning("[Volt] Enter Play Mode first."); return; }

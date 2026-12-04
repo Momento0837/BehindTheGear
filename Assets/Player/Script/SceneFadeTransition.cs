@@ -189,7 +189,7 @@ public sealed class SceneFadeTransition : MonoBehaviour
             while (!load.isDone) yield return null;
             // Let scene startup finish before replacing authored room drops.
             yield return null; yield return null;
-            if (sceneName == "Forest" || sceneName == "Market") RoomDropCache.Commit(dropTransition, SceneManager.GetActiveScene());
+            if (StoryWorldNetwork.IsFieldScene(sceneName)) RoomDropCache.Commit(dropTransition, SceneManager.GetActiveScene());
             PrepareOverlay();
             yield return HoldOpaqueFrame();
             if (readyToReveal != null)

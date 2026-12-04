@@ -3,8 +3,9 @@ using System.Linq;
 using UnityEngine;
 
 /// <summary>
-/// Forest: the gang lieutenant "볼트" entrance and 1:1 fight (ForestVoltEncounter), run between the end of the gang
-/// fight and the closing monologue. Plan: Docs/ForestVoltEntrance_Music_Sfx_Plan.md §A.
+/// The gang lieutenant "볼트" entrance and 1:1 fight (ForestVoltEncounter). He used to wait in Forest #1 after the gang
+/// fight; he now waits in his own scene, 녹슨 제재소 (Assets/Scenes/RustMill, RustMillSceneFlow.cs). Forest #1 goes
+/// straight from the gang fight to the closing monologue. Plan: Docs/RustMill_VoltScene_Plan.md §4.1.
 /// </summary>
 public sealed partial class StorySceneFlow
 {
@@ -13,15 +14,11 @@ public sealed partial class StorySceneFlow
     // A gang monster he is cloned from when he has to be built later (retry, old saves). It may be hidden by then.
     private MonsterFollowController voltTemplate;
 
+    // Forest #1 no longer stops for him after the gang fight: he waits in RustMill (RustMillFlow).
     private IEnumerator RunVoltEncounter()
     {
-        if (gameObject.scene.name != "Forest" || currentChapter != StoryArrival.None) yield break;
-        if (voltTemplate == null) voltTemplate = monsters?.FirstOrDefault(m => m != null && !GangLieutenantSpawner.IsLieutenant(m));
-        yield return ForestVoltEncounter.Run(new ForestVoltEncounter.Context
-        {
-            Player = player, Dialogue = dialogue, Template = voltTemplate, Volt = hiddenVolt, Loot = sceneLoot, Scene = gameObject.scene
-        });
         hiddenVolt = null;
+        yield break;
     }
 
     /// <summary>
@@ -36,8 +33,8 @@ public sealed partial class StorySceneFlow
             foreach (var monster in monsters) monster.gameObject.SetActive(false);
             return true;
         }
-        ForestVoltEncounter.ResetProgress(); // a fresh Forest run meets him again
-        hiddenVolt = ForestVoltEncounter.PrepareHidden(monsters, player.transform, sceneLoot);
+        ForestVoltEncounter.ResetProgress(); // a fresh Forest run meets him again (in RustMill)
+        hiddenVolt = null;                   // he is no longer built in the Forest
         return false;
     }
 
@@ -49,43 +46,9 @@ public sealed partial class StorySceneFlow
     private void RestoreForestVolt(StoryFieldState state, MonsterFollowController template, MonsterFollowController lieutenant,
         bool gangRemaining)
     {
-        ForestVoltEncounter.RestoreProgress(state.voltEngaged, state.voltDefeated);
+        // His progress is kept apart from the Forest now (StoryFieldState.rustMillVolt*, restored with the network);
+        // the old Forest fields are ignored and an old Forest save that still holds him just drops him here.
         voltTemplate = template;
-        if (state.voltDefeated || state.ready)
-        {
-            if (lieutenant != null) lieutenant.gameObject.SetActive(false);
-            return;
-        }
-        if (lieutenant != null)
-        {
-            lieutenant.enabled = false;
-            if (!ForestVoltEncounter.Engaged) lieutenant.gameObject.SetActive(false);
-            hiddenVolt = lieutenant;
-            return;
-        }
-        if (!ForestVoltEncounter.Engaged && gangRemaining && template != null)
-            hiddenVolt = ForestVoltEncounter.PrepareHidden(new[] { template }, player.transform, sceneLoot);
+        if (lieutenant != null) lieutenant.gameObject.SetActive(false);
     }
-
-#if UNITY_EDITOR
-    /// <summary>Editor shortcut (Assets/Editor/ForestVoltDevShortcut.cs): clears the field and plays the full entrance now.</summary>
-    public static string DevPlayVoltCutscene()
-    {
-        var flow = FindObjectsByType<StorySceneFlow>(FindObjectsSortMode.None).FirstOrDefault(f => f.gameObject.scene.name == "Forest");
-        if (flow == null || flow.player == null || flow.portal == null) return "Forest 스토리 흐름이 없습니다 (Forest를 새 게임으로 시작한 뒤 사용)";
-        if (ForestVoltEncounter.Running) return "볼트 연출·전투가 이미 진행 중입니다";
-        if (flow.currentChapter != StoryArrival.None) return "Forest 첫 장에서만 쓸 수 있습니다";
-        flow.StopAllCoroutines();
-        // A start guide still open would keep time paused (its own OnDisable gives time and controls back).
-        foreach (var guide in flow.GetComponents<GameStartGuide>()) Destroy(guide);
-        if (flow.voltTemplate == null) flow.voltTemplate = flow.monsters?.FirstOrDefault(m => m != null && !GangLieutenantSpawner.IsLieutenant(m));
-        foreach (var monster in FindObjectsByType<MonsterFollowController>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-            if (monster.gameObject.scene == flow.gameObject.scene && monster.gameObject.activeInHierarchy && monster != flow.hiddenVolt && !monster.IsDevelopmentSpawn)
-                monster.gameObject.SetActive(false);
-        ForestVoltEncounter.ResetProgress();
-        flow.ready = false; flow.busy = false; flow.forestCombatCompletionRunning = false;
-        flow.StartCoroutine(flow.FinishForestCombat());
-        return "볼트 등장 컷씬 시작";
-    }
-#endif
 }

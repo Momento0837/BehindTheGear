@@ -60,7 +60,7 @@ public sealed class WorldMotionEffectsFeature : ScriptableRendererFeature
         pass.storyPanBlurPixels = Application.isPlaying && camera == Camera.main
             ? Mathf.Clamp(PrototypeScreenEffects.StoryPanBlurPixels, 0f, 64f) : 0f;
         bool gameplay = Application.isPlaying && player != null && camera == Camera.main
-            && (camera.gameObject.scene.name == "Forest" || camera.gameObject.scene.name == "Market");
+            && StoryWorldNetwork.IsFieldScene(camera.gameObject.scene.name);
         float sceneHazeOpacity = hazeOpacity * (camera.gameObject.scene.name == "Forest" ? forestHazeOpacityMultiplier : 1f);
         pass.haze = new Vector4(hazeThreshold, gameplay ? sceneHazeOpacity : 0f, hazeBlurPixels, hazeSpreadPixels);
         pass.rippleBar = pass.rippleParameters = Vector4.zero;
@@ -74,7 +74,7 @@ public sealed class WorldMotionEffectsFeature : ScriptableRendererFeature
         string sceneName = camera.gameObject.scene.name;
         if (sceneName == "DontDestroyOnLoad")
             sceneName = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
-        return sceneName == "Forest" || sceneName == "Market" || sceneName == "Base_Test"
+        return StoryWorldNetwork.IsFieldScene(sceneName) || sceneName == "Base_Test"
             || sceneName == "HideOutSystemScene" || sceneName == "TreatmentScene" || sceneName == "ScareCrowScene";
     }
 
