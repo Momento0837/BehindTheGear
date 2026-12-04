@@ -10,7 +10,7 @@ namespace BehindTheGear.HideOut
 {
     // Treatment booth screen entered from the base when the clinic is selected (same fade-through travel as the
     // ScareCrow training room). Visual-novel style: the player is frozen and hidden with the base's own
-    // SuspendPlayer policy, Selena's portrait hangs in a brass frame on the left, the clinic chart (cooldown, heal,
+    // SuspendPlayer policy, Selena's animated portrait appears behind the UI on the left, the clinic chart (cooldown, heal,
     // upgrade dials) is clipped on the right and she answers each event with one line (ITreatmentDialogueSource).
     // Heal / cooldown / upgrade stay owned by HideOutPlayerBridge + HideOutModel; this screen only calls them.
     // The UI is built at runtime (like HideOutScene); shapes (chamfered panels, gear dials) are generated here,
@@ -34,7 +34,7 @@ namespace BehindTheGear.HideOut
         [Header("Selena (replaceable)")]
         [Tooltip("Portrait shown in the frame. Empty = Resources/Dialogue/Portraits selena sprite.")]
         public Sprite selenaPortrait;
-        [Tooltip("Optional animated portrait (e.g. Live2D) instantiated into the frame instead of the sprite.")]
+        [Tooltip("Optional UI portrait prefab in the 1600x900 screen. Empty = UI/Treatment/SelenaLive2D.")]
         public GameObject portraitPrefab;
         public string speakerName = "Selena";
         [Tooltip("MonoBehaviour implementing ITreatmentDialogueSource (SLM bridge). Empty = Selena line pool (+ rule-based fallback).")]
@@ -837,10 +837,18 @@ namespace BehindTheGear.HideOut
             portraitGroup = group.GetComponent<CanvasGroup>(); portraitGroup.blocksRaycasts = false;
             group.gameObject.SetActive(SelenaPresent);
 
+            // Keep the animated portrait below the back button, chart, HUD and dialogue.
+            // Its prefab owns the tall layout and native video motion; no square crop or extra breathing.
+            var animated = portraitPrefab != null ? portraitPrefab : Resources.Load<GameObject>("UI/Treatment/SelenaLive2D");
+            if (animated != null)
+            {
+                Instantiate(animated, group, false);
+                return;
+            }
+
             var frame = Box(group, "Brass frame", 64, 88, 556, 556, brassColor); frame.sprite = chamfer; frame.type = Image.Type.Sliced;
             var window = Box(group, "Portrait window - replaceable", 70, 94, 544, 544, deepSageColor);
             window.gameObject.AddComponent<RectMask2D>();
-            if (portraitPrefab != null) { Instantiate(portraitPrefab, window.transform, false); return; }
 
             var sprite = selenaPortrait;
             if (sprite == null)

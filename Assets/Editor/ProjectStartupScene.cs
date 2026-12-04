@@ -13,6 +13,7 @@ public static class ProjectStartupScene
     private const string UiTestPath = "Assets/UI/UITest.unity";
     private const string HideOutTestPath = "Assets/Scenes/HideOutSystemScene/HideOutSystemScene.unity";
     private const string SpriteBaseTestPath = "Assets/!UI/Base/Base_Test.unity";
+    private const string SelenaLive2DTestPath = "Assets/!Animation/Selena/Selena_Live2D/TestScene.unity";
 
     // Temporary direct-play switch for HideOut development.
     // Set to false to use control selection for HideOut development too.
@@ -41,6 +42,7 @@ public static class ProjectStartupScene
 
         if (activeScenePath == InventoryTestPath
             || activeScenePath == UiTestPath
+            || activeScenePath == SelenaLive2DTestPath
             || (AllowHideOutDirectPlay && (activeScenePath == HideOutTestPath || activeScenePath == SpriteBaseTestPath)))
         {
             EditorSceneManager.playModeStartScene = null;
