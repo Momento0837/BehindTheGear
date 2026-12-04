@@ -13,7 +13,7 @@ using UnityEngine.SceneManagement;
 public sealed partial class StorySceneFlow
 {
     // Internal: the development scene shortcuts work out the EXP of this fight from them (StoryCheckpoint).
-    internal const int ForestSixWildcats = 10, ForestSixGang = 2;
+    internal const int ForestSixWildcats = 5, ForestSixGang = 2;
     /// <summary>Forest #1's gang (the scene's monster plus two copies, see Forest()).</summary>
     internal const int ForestOneGang = 3;
     private const float ForestSixPackFromEast = 4f, ForestSixPackSpread = 9f; // wildcats: east edge - 4 .. - 13
