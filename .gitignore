@@ -26,3 +26,6 @@
 *.VC.db
 .DS_Store
 Thumbs.db
+
+# Selena local model (about 1.2 GB, from the GitHub Releases zip; checked against selena_model_manifest.json)
+/[Ss]elena[Mm]odel/

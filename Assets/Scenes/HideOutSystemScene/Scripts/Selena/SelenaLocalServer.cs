@@ -17,8 +17,10 @@ namespace BehindTheGear.HideOut
     // Runs Selena's language model inside the player's PC, with no Python and no separate setup:
     //     <folder>/llama-server.exe (+ its DLLs)   llama.cpp, MIT licence
     //     <folder>/model.gguf                      Qwen3-1.7B + Selena 7g LoRA, merged and quantized (Q5_K_M)
-    // folder = StreamingAssets/Selena in a build (copied there by SelenaLocalModelBuild), or the folder chosen with
-    // Tools > HideOut > Selena local model folder... in the Editor (the files are never put under Assets/).
+    // folder = StreamingAssets/Selena in a build (copied there by SelenaLocalModelBuild). In the Editor: the folder
+    // chosen with Tools > HideOut > Selena local model > Choose folder..., otherwise <project>/SelenaModel (next to
+    // Assets/, ignored by git; teammates unzip the model release there). The files are never put under Assets/.
+    // Before anything in the folder is run, SelenaModelCheck compares it with the manifest kept in git.
     //
     // The server is started the first time Selena needs a line, listens on 127.0.0.1 at a free port only, and is
     // stopped when the game (or Play mode) ends. It is also tied to the game process with a Windows job object, so
@@ -33,6 +35,8 @@ namespace BehindTheGear.HideOut
 
         public const string FolderName = "Selena", ServerFile = "llama-server.exe", ModelFile = "model.gguf";
         public const string EditorFolderPref = "Selena.LocalModelFolder";
+        public const string ProjectFolderName = "SelenaModel"; // <project>/SelenaModel, the Editor's default folder
+        public const string PythonServerPref = "off";            // EditorFolderPref value: no local model, Python server
         private const int Candidates = 4;             // One batch, as the trained setup (serve_selena.py --candidates 4).
         // Someone is looking at the screen: fewer candidates finish sooner. Measured on the CPU, 99 states (7g):
         // 2 candidates 2.1 s median / 2.6 s p90 with a line 95-99% of the time; 4 candidates 3.0 s / 3.6 s, 99%.
@@ -51,6 +55,9 @@ namespace BehindTheGear.HideOut
         private static HttpClient http;
         private static bool hooked;
         private static readonly System.Random random = new();
+        private static readonly object gate = new();
+        private static List<FileStream> heldFiles;   // The checked files, kept read-only until the server stops.
+        private static int startId;                  // Bumped by Stop: a check still running for an old start gives up.
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetState()
@@ -80,12 +87,18 @@ namespace BehindTheGear.HideOut
             get
             {
 #if UNITY_EDITOR
-                return UnityEditor.EditorPrefs.GetString(EditorFolderPref, string.Empty);
+                string chosen = UnityEditor.EditorPrefs.GetString(EditorFolderPref, string.Empty);
+                if (chosen == PythonServerPref) return string.Empty;
+                return string.IsNullOrEmpty(chosen) ? ProjectFolder : chosen;
 #else
                 return Path.Combine(Application.streamingAssetsPath, FolderName);
 #endif
             }
         }
+
+#if UNITY_EDITOR
+        public static string ProjectFolder => Path.GetFullPath(Path.Combine(Application.dataPath, "..", ProjectFolderName));
+#endif
 
         public static bool FilesPresent(string folder)
             => !string.IsNullOrEmpty(folder) && File.Exists(Path.Combine(folder, ServerFile)) && File.Exists(Path.Combine(folder, ModelFile));
@@ -104,17 +117,39 @@ namespace BehindTheGear.HideOut
 
         // ---------- Process ----------
 
-        // Starts the server once. Returns at once; State tells how far it got.
+        // Starts the server once. Returns at once; State tells how far it got. The file check (about a second for
+        // the model) and the start run on a worker thread, so the game never waits for them.
         public static void EnsureStarted()
         {
             if (State != Status.Off || !Available) return;
+            var manifest = SelenaModelCheck.Load();
+            if (manifest == null) { Fail("has no file list (selena_model_manifest) to check the model against"); return; }
             string folder = Folder;
+            int threads = Mathf.Clamp(SystemInfo.processorCount / 2, 2, 8);
+            string log = Path.Combine(Application.persistentDataPath, "selena_server.log");
+            if (!hooked) { Application.quitting += Stop; hooked = true; }
+            http ??= new HttpClient(new HttpClientHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(60) };
+            State = Status.Starting;
+            int id;
+            lock (gate) id = ++startId;
+            _ = Task.Run(() => CheckAndStart(id, folder, manifest, threads, log));
+        }
+
+        private static async Task CheckAndStart(int id, string folder, SelenaModelCheck.Manifest manifest, int threads, string log)
+        {
+            var held = new List<FileStream>();
             try
             {
+                var clock = Stopwatch.StartNew();
+                string problem = SelenaModelCheck.Verify(folder, manifest, held);
+                if (problem != null)
+                {
+                    lock (gate) if (id != startId) return;
+                    Fail($"files do not match the expected Selena model ({problem}); nothing in {folder} was run");
+                    return;
+                }
+                long checkedMs = clock.ElapsedMilliseconds;
                 int port = FreePort();
-                baseUrl = "http://127.0.0.1:" + port;
-                int threads = Mathf.Clamp(SystemInfo.processorCount / 2, 2, 8);
-                string log = Path.Combine(Application.persistentDataPath, "selena_server.log");
                 var args = new StringBuilder();
                 args.Append("-m \"").Append(Path.Combine(folder, ModelFile)).Append('"');
                 args.Append(" --host 127.0.0.1 --port ").Append(port);
@@ -125,17 +160,29 @@ namespace BehindTheGear.HideOut
                     UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = folder,
                     RedirectStandardOutput = false, RedirectStandardError = false,
                 };
-                process = Process.Start(info);
-                if (process == null) throw new Exception("process did not start");
-                TieToThisProcess(process);
-                KeepFullSpeed(process);
-                if (!hooked) { Application.quitting += Stop; hooked = true; }
-                http ??= new HttpClient(new HttpClientHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(60) };
-                State = Status.Starting;
-                Debug.Log($"[Selena] Local model server starting ({threads} threads, port {port}).");
-                _ = WaitReady(process);
+                Process started;
+                lock (gate)
+                {
+                    if (id != startId || State != Status.Starting) return; // Stopped while checking.
+                    started = Process.Start(info);
+                    if (started == null) throw new Exception("process did not start");
+                    process = started;
+                    heldFiles = held;
+                    held = null;
+                    baseUrl = "http://127.0.0.1:" + port;
+                    TieToThisProcess(started);
+                }
+                KeepFullSpeed(started);
+                Debug.Log($"[Selena] Model files checked ({manifest.files.Length} files, {checkedMs} ms). Local model server starting ({threads} threads, port {port}).");
+                await WaitReady(started).ConfigureAwait(false);
             }
-            catch (Exception e) { Fail("could not start: " + e.Message); }
+            catch (Exception e)
+            {
+                bool current;
+                lock (gate) current = id == startId;
+                if (current) Fail("could not start: " + e.Message);
+            }
+            finally { SelenaModelCheck.Release(held); } // Only when the server did not take them over.
         }
 
         private static async Task WaitReady(Process started)
@@ -171,17 +218,20 @@ namespace BehindTheGear.HideOut
 
         public static void Stop()
         {
+            lock (gate) startId++;
             Kill();
             if (State != Status.Failed) State = Status.Off;
         }
 
         private static void Kill()
         {
-            var p = process;
-            process = null;
+            Process p;
+            List<FileStream> files;
+            lock (gate) { p = process; process = null; files = heldFiles; heldFiles = null; }
             try { if (p != null && !p.HasExited) { p.Kill(); p.WaitForExit(3000); } }
             catch (Exception) { /* Already gone. */ }
             try { p?.Dispose(); } catch (Exception) { }
+            SelenaModelCheck.Release(files);
             if (job != IntPtr.Zero) { CloseHandle(job); job = IntPtr.Zero; }
         }
 
@@ -213,6 +263,18 @@ namespace BehindTheGear.HideOut
             var rules = SelenaLineRules.Shared;
             var slot = rules?.Resolve(raw);
             if (slot == null || State != Status.Ready) return null;
+            Process running;
+            lock (gate) running = process;
+            string ended = null;
+            try { if (running != null && running.HasExited) ended = $"exited on its own (code {running.ExitCode})"; }
+            catch (Exception) { /* Stopped and disposed in the meantime. */ }
+            if (running == null) return null; // Being stopped.
+            if (ended != null)
+            {
+                // The server ended by itself (crash, or a virus scanner removed it): say so once and use the pool.
+                if (State == Status.Ready) Fail(ended);
+                return null;
+            }
             var st = rules.Model(raw, slot);
             var recent = SelenaLineRules.CleanRecent(recentLines);
             string prompt = rules.Prompt(st, recent);
@@ -297,16 +359,19 @@ namespace BehindTheGear.HideOut
         }
 
         // Streams the candidates of one request and stops as soon as a finished one passes (generator.early_stop):
-        // leaving the method closes the connection, which makes the server drop the candidates still being written.
+        // cancelling aborts the connection, which makes the server drop the candidates still being written.
+        // (Only disposing an unfinished response is not enough on Mono: the connection stays taken, and after two of
+        // them every later request waited - seen in the smoke test.)
         // A candidate already past the length limit is ignored. Returns the finished candidates only.
         private static async Task<List<string>> StreamBatch(string prompt, Func<string, bool> accept)
         {
             var finished = new List<string>();
+            using var cancel = new CancellationTokenSource();
             try
             {
                 using var request = new HttpRequestMessage(HttpMethod.Post, baseUrl + "/completion")
                 { Content = new StringContent(Body(prompt, true, WaitingCandidates), Encoding.UTF8, "application/json") };
-                using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
+                using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel.Token).ConfigureAwait(false);
                 if (!response.IsSuccessStatusCode) return finished;
                 using var stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
                 using var reader = new StreamReader(stream, Encoding.UTF8);
@@ -329,7 +394,7 @@ namespace BehindTheGear.HideOut
                         if (tooLong[i]) continue;
                         string done = texts[i].ToString().Trim();
                         finished.Add(done);
-                        if (accept(done)) break;
+                        if (accept(done)) { cancel.Cancel(); break; }
                         continue;
                     }
                     steps[i]++;

@@ -181,7 +181,7 @@ namespace BehindTheGear.HideOut
             int hp = bridge.Health.CurrentHealth, max = bridge.Health.MaxHealth;
             if (hp <= 0 || hp >= max) return null;
             var state = Collect(bridge, SelenaEvent.AfterHeal);
-            state.health = HealthBand(hp + Math.Min(max - hp, HideOutModel.Healing(bridge.State, bridge.Settings.rules)), max);
+            state.health = HealthBand(hp + Math.Min(max - hp, HideOutModel.Healing(bridge.State, bridge.Settings.rules) * PlayerHealth.HealthScale), max);
             state.clinicReady = false; // The heal starts the cooldown.
             return state;
         }

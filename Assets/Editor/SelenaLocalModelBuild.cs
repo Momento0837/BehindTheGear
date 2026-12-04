@@ -14,12 +14,18 @@ using UnityEngine;
 using Debug = UnityEngine.Debug;
 
 // Selena's local model (SelenaLocalServer) in the Editor and in Windows builds.
-//   Tools > HideOut > Selena local model > Choose folder...   folder with llama-server.exe (+ DLLs) and model.gguf.
-//                                                            Saved per PC (EditorPrefs), never under Assets/ or in git.
-//   Tools > HideOut > Selena local model > Smoke test        starts the server outside Play mode, asks for a few lines,
-//                                                            reports times and stops it (Logs/SelenaLocalModel/smoke.txt).
-//   Build: when a folder is chosen, its files are copied to <Game>_Data/StreamingAssets/Selena after a Windows build.
-//          No folder chosen: builds are exactly as before (Selena uses the line pool).
+//   Default folder: <project>/SelenaModel (next to Assets/, ignored by git). Unzip the model release there; nothing
+//   else to set up. Every file is checked against Resources/Dialogue/Selena/selena_model_manifest.json before use.
+//   Tools > HideOut > Selena local model > Check model files      checks the current folder, says what is wrong.
+//   Tools > HideOut > Selena local model > Choose folder...       another folder (saved per PC in EditorPrefs).
+//   Tools > HideOut > Selena local model > Use the project folder (SelenaModel)   back to the default.
+//   Tools > HideOut > Selena local model > Use the Python server instead          no local model on this PC.
+//   Tools > HideOut > Selena local model > Smoke test             starts the server outside Play mode, asks for a few
+//                                                                 lines, reports times, stops it (Logs/SelenaLocalModel/smoke.txt).
+//   Tools > HideOut > Selena local model > Update file list from this folder   after a NEW model only: rewrites the
+//                                                                 manifest from the current folder (review the git diff).
+//   Build: when the folder passes the check, its listed files are copied to <Game>_Data/StreamingAssets/Selena after
+//          a Windows build. Otherwise the build has no model (warning) and Selena uses the line pool.
 public sealed class SelenaLocalModelBuild : IPostprocessBuildWithReport
 {
     private const string Menu = "Tools/HideOut/Selena local model/";
@@ -30,12 +36,58 @@ public sealed class SelenaLocalModelBuild : IPostprocessBuildWithReport
     {
         string folder = EditorUtility.OpenFolderPanel("Folder with llama-server.exe and model.gguf", SelenaLocalServer.Folder, "");
         if (string.IsNullOrEmpty(folder)) return;
-        if (!SelenaLocalServer.FilesPresent(folder))
+        string problem = Check(folder);
+        if (problem != null)
         {
-            Debug.LogWarning($"[Selena] {folder} needs {SelenaLocalServer.ServerFile} and {SelenaLocalServer.ModelFile}. Nothing changed.");
+            Debug.LogWarning($"[Selena] {folder} is not the expected Selena model ({problem}). Nothing changed.");
             return;
         }
         SetFolder(folder);
+    }
+
+    [MenuItem(Menu + "Use the project folder (SelenaModel)")]
+    private static void UseProjectFolder()
+    {
+        EditorPrefs.DeleteKey(SelenaLocalServer.EditorFolderPref);
+        Debug.Log("[Selena] Local model folder: " + SelenaLocalServer.ProjectFolder + (SelenaLocalServer.FilesPresent(SelenaLocalServer.ProjectFolder) ? "" : " (empty: unzip the model release there)"));
+    }
+
+    [MenuItem(Menu + "Check model files")]
+    private static void CheckMenu()
+    {
+        string folder = SelenaLocalServer.Folder;
+        if (string.IsNullOrEmpty(folder)) { Debug.Log("[Selena] No local model on this PC (Python server mode)."); return; }
+        string problem = Check(folder);
+        if (problem == null) Debug.Log($"[Selena] Model files OK: {folder}");
+        else Debug.LogWarning($"[Selena] Model files NOT usable: {folder} ({problem}). Selena uses the line pool.");
+    }
+
+    // null = the folder is exactly the model in the manifest. Holds nothing afterwards.
+    private static string Check(string folder)
+    {
+        var held = new List<FileStream>();
+        try { return SelenaModelCheck.Verify(folder, SelenaModelCheck.Load(), held); }
+        finally { SelenaModelCheck.Release(held); }
+    }
+
+    [MenuItem(Menu + "Update file list from this folder (new model only)")]
+    private static void UpdateManifest()
+    {
+        string folder = SelenaLocalServer.Folder;
+        if (!SelenaLocalServer.FilesPresent(folder)) { Debug.LogWarning("[Selena] The current folder has no llama-server.exe / model.gguf. Nothing changed."); return; }
+        var entries = new List<SelenaModelCheck.Entry>();
+        foreach (string file in Directory.GetFiles(folder))
+        {
+            using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
+            entries.Add(new SelenaModelCheck.Entry { name = Path.GetFileName(file), size = stream.Length, sha256 = SelenaModelCheck.Sha256(stream) });
+        }
+        entries.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
+        var old = SelenaModelCheck.Load();
+        var manifest = new SelenaModelCheck.Manifest { model = old?.model ?? "Selena model", files = entries.ToArray() };
+        const string path = "Assets/Resources/Dialogue/Selena/selena_model_manifest.json";
+        File.WriteAllText(path, JsonUtility.ToJson(manifest, true) + "\n", new UTF8Encoding(false));
+        AssetDatabase.ImportAsset(path);
+        Debug.LogWarning($"[Selena] File list rewritten from {folder} ({entries.Count} files). Edit its \"model\" line and review the git diff before committing.");
     }
 
     public static void SetFolder(string folder)
@@ -44,28 +96,36 @@ public sealed class SelenaLocalModelBuild : IPostprocessBuildWithReport
         Debug.Log("[Selena] Local model folder: " + folder);
     }
 
-    [MenuItem(Menu + "Use the Python server instead (clear folder)")]
+    [MenuItem(Menu + "Use the Python server instead")]
     private static void Clear()
     {
-        EditorPrefs.DeleteKey(SelenaLocalServer.EditorFolderPref);
-        Debug.Log("[Selena] Local model folder cleared: lines come from the Python server (or the pool) as before.");
+        EditorPrefs.SetString(SelenaLocalServer.EditorFolderPref, SelenaLocalServer.PythonServerPref);
+        Debug.Log("[Selena] No local model on this PC: lines come from the Python server (or the pool) as before.");
     }
 
     public void OnPostprocessBuild(BuildReport report)
     {
         if (report.summary.platform != BuildTarget.StandaloneWindows64 && report.summary.platform != BuildTarget.StandaloneWindows) return;
         string folder = SelenaLocalServer.Folder;
-        if (!SelenaLocalServer.FilesPresent(folder)) { Debug.Log("[Selena] No local model folder chosen: build without the model."); return; }
+        // Easy to miss on a teammate's PC (the model is not in git): such a build only uses the reviewed line pool.
+        string problem = SelenaLocalServer.FilesPresent(folder) ? Check(folder) : "no model files in " + (string.IsNullOrEmpty(folder) ? "(Python server mode)" : folder);
+        if (problem != null)
+        {
+            Debug.LogWarning($"[Selena] This build has NO Selena model ({problem}): Selena uses only the reviewed line pool. "
+                + $"To include it, unzip the model release into {SelenaLocalServer.ProjectFolderName}/ next to Assets/ (or Tools > HideOut > Selena local model > Choose folder...), then build again.");
+            return;
+        }
         string output = report.summary.outputPath;
         string data = Path.Combine(Path.GetDirectoryName(output), Path.GetFileNameWithoutExtension(output) + "_Data", "StreamingAssets", SelenaLocalServer.FolderName);
         Directory.CreateDirectory(data);
         long bytes = 0;
-        foreach (string file in Directory.GetFiles(folder))
+        foreach (var entry in SelenaModelCheck.Load().files) // Only the checked files, nothing else from the folder.
         {
-            File.Copy(file, Path.Combine(data, Path.GetFileName(file)), true);
+            string file = Path.Combine(folder, entry.name);
+            File.Copy(file, Path.Combine(data, entry.name), true);
             bytes += new FileInfo(file).Length;
         }
-        Debug.Log($"[Selena] Local model copied into the build: {data} ({bytes / 1048576} MB).");
+        Debug.Log($"[Selena] Local model copied into the build: {data} ({bytes / 1048576} MB, checked).");
     }
 
     // ---------- Smoke test (no Play mode) ----------
