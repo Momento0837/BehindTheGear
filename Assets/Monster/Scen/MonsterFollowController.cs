@@ -111,6 +111,12 @@ public sealed class MonsterFollowController : MonoBehaviour
         actionUntil = 0f;
         Attack();
     }
+    // He braces against button mashing: a flinch or knife wind-up in progress is dropped.
+    public void TacticInterruptAction()
+    {
+        actionUntil = 0f;
+        attackPending = false;
+    }
     public void TacticMove(float velocityX)
     {
         body.linearVelocity = new Vector2(velocityX, body.linearVelocity.y);
@@ -139,6 +145,7 @@ public sealed class MonsterFollowController : MonoBehaviour
                 || profile.animatorController != wildcatProfile.animatorController);
         tutorialProtected = false;
         rank = profile.rank;
+        miscLoot = profile.miscLoot;
         soundSet = profile.soundSet;
         maxHealth = Mathf.Max(1, profile.maxHealth);
         attackPower = Mathf.Max(1, profile.attackPower);
@@ -180,7 +187,10 @@ public sealed class MonsterFollowController : MonoBehaviour
     private bool tutorialProtected;
     private bool impactHitInProgress; // set by TakeMeleeDamage so TakeDamage can tell direct hits from poison ticks
     private MonsterSoundSet soundSet; // from the profile; scene monsters without one are gang
+    /// <summary>Base damage (HP) of a gang melee hit, before the player's defense; PlayerHealth.TakeBaseDamage.</summary>
+    public const int GangBaseDamage = 2;
     private InventoryItemDefinition[] loot = System.Array.Empty<InventoryItemDefinition>();
+    private MonsterLootEntry[] miscLoot; // 잡화 this kind drops (from the profile); none = 붉은 천조각
     public void ConfigureLoot(InventoryItemDefinition[] items) => loot = items ?? System.Array.Empty<InventoryItemDefinition>();
     public void SetTutorialProtection(bool value)
     {
@@ -496,9 +506,14 @@ public sealed class MonsterFollowController : MonoBehaviour
         if (attackSensor == null || !attackSensor.HasPlayer || playerHealth == null
             || playerHealth.IsDead || PlayerSkills.IsHiddenFromMonsters(playerHealth)
             || Time.time < skillStaggerUntil || IsSightBlocked()) return;
-        int damage = Mathf.Max(1, attackPower - playerHealth.Defense);
-        playerHealth.TakeDamage(attackPower);
-        Debug.Log($"[Monster] {name} attacked {player.name}: {damage} damage", this);
+        // The gang hits for a fixed base 2 HP (defense then applies); wildcats and 볼트 keep attack power - player defense.
+        bool gang = soundSet == MonsterSoundSet.Gang && rifle == null;
+        if (gang) playerHealth.TakeBaseDamage(GangBaseDamage);
+        else playerHealth.TakeDamage(attackPower);
+#if UNITY_EDITOR // per-hit logs: editor only (in a build each one formats a string and writes Player.log with a stack trace)
+        int damage = gang ? GangBaseDamage : Mathf.Max(1, attackPower - playerHealth.Defense);
+        Debug.Log($"[Monster] {name} attacked {player.name}: base {damage} damage", this);
+#endif
     }
 
     public void TakeDamage(int damage)
@@ -508,7 +523,9 @@ public sealed class MonsterFollowController : MonoBehaviour
         MonsterDamageNumbers.Show(this, damage, !impactHitInProgress);
 
         CurrentHealth = tutorialProtected ? 999 : Mathf.Max(0, CurrentHealth - damage);
+#if UNITY_EDITOR
         Debug.Log($"[Monster] {name} HP: {CurrentHealth} / {maxHealth}", this);
+#endif
         if (CurrentHealth > 0) DarkSoundCues.PlayMonsterHit(soundSet, transform.position, this, !impactHitInProgress);
         if (CurrentHealth == 0) Die();
         else if (!IsAttacking && (rifle == null || !rifle.AbsorbHit(CurrentHealth, maxHealth)))
@@ -752,16 +769,11 @@ public sealed class MonsterFollowController : MonoBehaviour
 
     private void CreateDrops()
     {
-        // The basic drop is independent of scene loot and always awards one cloth.
-        var cloth = Resources.Load<InventoryItemDefinition>("Story/RedCloth");
-        if (cloth != null) CreateDrop(cloth, 0f);
-        else Debug.LogError("Missing monster drop: Resources/Story/RedCloth", this);
-
-        // Preserve the existing 1% bonus equipment chance; potions are not monster loot.
-        if (Random.Range(0, 100) != 0) return;
-        var pool = loot.Where(item => item != null && item.IsEquipment
-            && item.Effect == InventoryItemDefinition.ConsumableEffect.None).ToArray();
-        if (pool.Length > 0) CreateDrop(pool[Random.Range(0, pool.Length)], .4f);
+        // 잡화 only for now (design sheet: monster 잡화 1-2 at 60%, boss 5-8 at 50%), by kind of monster: the gang drops
+        // 붉은 천조각, 살쾡이 털뭉치·가죽. These are the facility upgrade materials. The sheet's consumable and equipment
+        // shares are not dropped yet, so the old "always one cloth + 1% equipment" is gone; `loot` (scene equipment)
+        // stays configured for when equipment drops return.
+        MonsterRewards.DropMisc(transform.position, rank, miscLoot);
     }
 
     private void CreateDrop(InventoryItemDefinition item, float offsetX)

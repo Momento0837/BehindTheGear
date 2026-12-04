@@ -23,6 +23,10 @@ using UnityEngine;
 /// Before he notices the player he does not shoot at all.
 /// Guard: while engaged and free, he may block a player melee swing from the front with the upright rifle (no damage),
 /// then counters with the knife. Never while aiming, firing or reloading (the reload stays the opening).
+/// Shield wall: once braceAfterHits swings in a row have landed (button mashing), he braces and blocks every further
+/// swing of the combo (even mid-flinch). After a few blocks he shoves the player away with the rifle: the player flies
+/// back, dazed (PlayerStun, stars above the head), and he raises the scope at once. The reticle freezes when the stun
+/// ends and the shot follows shoveShotDodgeSeconds later, so jumping right away dodges it.
 /// Plan: Docs/문서정리/클로드용작업파일/GangLieutenantPlan.md §3.2, §8.1.
 /// </summary>
 [RequireComponent(typeof(MonsterFollowController))]
@@ -32,7 +36,7 @@ public sealed class MonsterRifleTactics : MonoBehaviour
     public const string FxPath = "Monsters/GangLieutenantFx/";
     public const string SoundPath = "Audio/Lieutenant/";   // temporary synthesized sounds (Tools/GangLieutenantArt/lieutenant_audio.py)
 
-    private enum Phase { None, Aim, Track, Lock, Fire, Reload, Guard }
+    private enum Phase { None, Aim, Track, Lock, Fire, Reload, Guard, Brace, Shove }
 
     private static readonly Color Red = new(158f / 255f, 0f, 0f);         // #9e0000 armband red
     private static readonly Color RedShade = new(118f / 255f, 0f, 0f);    // #760000
@@ -49,6 +53,11 @@ public sealed class MonsterRifleTactics : MonoBehaviour
     private float breakoutUntil, nextBreakoutTime, breakoutDirection;
     private PlayerMapBounds2D mapBounds;
     private float aimDirection;
+    private float lockSeconds;    // Lock phase length: the snipe's, or the longer dodge window after a shove
+    // Shield wall: consecutive player swings that reached him, blocks while braced, the shove's stun.
+    private float lastSwingAt = float.NegativeInfinity;
+    private int swingCombo, braceBlocks, blocksBeforeShove;
+    private float shoveStunEndsAt;
     private Vector2 aimVector;    // normal shot: fixed when the aim starts
     private Vector2 reticle, lockPoint;
     private Sprite[] reticleFrames, glintFrames, impactFrames;
@@ -128,7 +137,7 @@ public sealed class MonsterRifleTactics : MonoBehaviour
                 owner.TacticFace(dx);
                 FollowReticle(TargetPoint(target));
                 DrawSnipe(now, false);
-                if (now >= phaseEnd) { phase = Phase.Lock; phaseStart = now; phaseEnd = now + profile.snipeLockSeconds; lockPoint = reticle; PlayAt(lockSound, .8f, lockPoint); }
+                if (now >= phaseEnd) { phase = Phase.Lock; phaseStart = now; phaseEnd = now + lockSeconds; lockPoint = reticle; PlayAt(lockSound, .8f, lockPoint); }
                 return true;
             case Phase.Lock:
                 owner.TacticStop();
@@ -150,6 +159,24 @@ public sealed class MonsterRifleTactics : MonoBehaviour
                 phase = Phase.None;
                 if (distance <= profile.counterRange) { owner.TacticFace(dx); owner.TacticAttackNow(); }   // counter
                 else owner.TacticPlay("Idle");
+                return true;
+            case Phase.Brace:
+                owner.TacticStop();
+                owner.TacticFace(dx);
+                owner.TacticPlay("Guard");
+                if (now - lastSwingAt < profile.braceDropSeconds) return true;
+                // The player stopped swinging: lower the rifle (knife counter if he is still close).
+                phase = Phase.None;
+                swingCombo = 0;
+                if (distance <= profile.counterRange) owner.TacticAttackNow();
+                else owner.TacticPlay("Idle");
+                return true;
+            case Phase.Shove:
+                owner.TacticFace(dx);
+                if (now < phaseEnd) { owner.TacticStop(); return true; }
+                // Pushed away and dazed: raise the scope at once. The reticle stays on him while he cannot move and
+                // freezes when the stun ends.
+                StartSnipe(target, dx, Mathf.Max(.05f, shoveStunEndsAt - now), profile.shoveShotDodgeSeconds);
                 return true;
         }
 
@@ -195,7 +222,7 @@ public sealed class MonsterRifleTactics : MonoBehaviour
         // Snipe has no range limit once engaged: every cooldown, from wherever he is.
         if (now >= nextShotTime && now >= nextSnipeTime && distance >= profile.snipeMinDistance && owner.CanSeeTarget())
         {
-            StartSnipe(target, dx);
+            StartSnipe(target, dx, profile.snipeTrackSeconds, profile.snipeLockSeconds);
             return true;
         }
         // Ordinary shots only from on screen: off screen he keeps coming (the snipe above is the only off-screen attack).
@@ -204,7 +231,7 @@ public sealed class MonsterRifleTactics : MonoBehaviour
         bool ready = now >= nextShotTime;
         if (ready && distance >= profile.aimMinDistance)
         {
-            if (now >= nextSnipeTime && distance >= profile.snipeMinDistance) StartSnipe(target, dx);
+            if (now >= nextSnipeTime && distance >= profile.snipeMinDistance) StartSnipe(target, dx, profile.snipeTrackSeconds, profile.snipeLockSeconds);
             else StartAim(target, dx);
             return true;
         }
@@ -233,7 +260,7 @@ public sealed class MonsterRifleTactics : MonoBehaviour
         }
         switch (phase)
         {
-            case Phase.Aim: case Phase.Track: case Phase.Lock: case Phase.Fire: return true;
+            case Phase.Aim: case Phase.Track: case Phase.Lock: case Phase.Fire: case Phase.Brace: case Phase.Shove: return true;
             case Phase.Reload: phaseEnd += profile.reloadHitExtra; return true;
             default: return false;
         }
@@ -263,14 +290,22 @@ public sealed class MonsterRifleTactics : MonoBehaviour
     public bool TryGuard(float hitDirection)
     {
         float now = Time.time;
+        // Every swing that reaches him counts toward the combo, blocked or not.
+        swingCombo = now - lastSwingAt <= profile.comboGap ? swingCombo + 1 : 1;
+        lastSwingAt = now;
+        if (phase == Phase.Shove) return true;                       // mid-shove: swings glance off
+        if (phase == Phase.Brace) { BraceBlock(now); return true; }
         if (phase == Phase.Guard && now < phaseEnd) { Blocked(); return true; }
-        if (!engaged || phase != Phase.None || owner.TacticBusy || now < nextGuardTime) return false;
+        if (!engaged || phase != Phase.None) return false;
         Transform target = owner.Target;
         if (target == null) return false;
         float toPlayer = target.position.x - owner.BodyPosition.x;
         // hitDirection pushes the monster away from the player; a hit from behind pushes the way he faces.
         bool facingRight = body != null && body.flipX;
         if (Mathf.Abs(toPlayer) > profile.counterRange + 1f || (toPlayer > 0f) != facingRight && Mathf.Abs(toPlayer) > .3f) return false;
+        // Button mashing: after braceAfterHits swings in a row have landed he braces, even in the middle of a flinch.
+        if (swingCombo > profile.braceAfterHits) { StartBrace(now); return true; }
+        if (owner.TacticBusy || now < nextGuardTime) return false;
         if (Random.value > profile.guardChance) return false;
         phase = Phase.Guard;
         phaseStart = now;
@@ -280,6 +315,44 @@ public sealed class MonsterRifleTactics : MonoBehaviour
         owner.TacticStop();
         Blocked();
         return true;
+    }
+
+    private void StartBrace(float now)
+    {
+        owner.TacticInterruptAction();                               // drop the flinch / knife wind-up
+        HideFx();
+        owner.TacticStop();
+        phase = Phase.Brace;
+        phaseStart = now;
+        braceBlocks = 0;
+        blocksBeforeShove = Random.Range(profile.shoveAfterBlocksMin, Mathf.Max(profile.shoveAfterBlocksMin, profile.shoveAfterBlocksMax) + 1);
+        BraceBlock(now);
+    }
+
+    private void BraceBlock(float now)
+    {
+        Blocked();
+        if (++braceBlocks < blocksBeforeShove) return;
+        Transform target = owner.Target;
+        PlayerHealth health = owner.TargetHealth;
+        if (target == null || health == null || health.IsDead || Mathf.Abs(target.position.x - owner.BodyPosition.x) > profile.shoveRange) return;
+        Shove(now, target, health);
+    }
+
+    // The rifle held across his body slams the player away; he is dazed and the scope comes up (see Phase.Shove).
+    private void Shove(float now, Transform target, PlayerHealth health)
+    {
+        float away = target.position.x >= owner.BodyPosition.x ? 1f : -1f;
+        owner.TacticFace(away);
+        owner.TacticPlay("Guard", true);
+        DarkSoundCues.PlayCue("Volt_Shove");
+        var stun = PlayerStun.Apply(health, away * profile.shovePushSpeed, profile.shoveHop, profile.shovePushSeconds, profile.shoveStunSeconds);
+        shoveStunEndsAt = stun != null ? stun.StunEndsAt : now + profile.shovePushSeconds + profile.shoveStunSeconds;
+        phase = Phase.Shove;
+        phaseStart = now;
+        phaseEnd = now + profile.shovePushSeconds;
+        swingCombo = 0;
+        nextGuardTime = now + profile.guardCooldown;
     }
 
     private void Blocked()
@@ -318,9 +391,10 @@ public sealed class MonsterRifleTactics : MonoBehaviour
         PlaySound(aimSound, .7f);
     }
 
-    private void StartSnipe(Transform target, float dx)
+    private void StartSnipe(Transform target, float dx, float trackSeconds, float lockFor)
     {
         currentIsSnipe = true;
+        lockSeconds = lockFor;
         aimDirection = dx < 0f ? -1f : 1f;
         owner.TacticStop();
         owner.TacticFace(aimDirection);
@@ -328,7 +402,7 @@ public sealed class MonsterRifleTactics : MonoBehaviour
         reticle = TargetPoint(target);
         phase = Phase.Track;
         phaseStart = Time.time;
-        phaseEnd = phaseStart + profile.snipeTrackSeconds;
+        phaseEnd = phaseStart + trackSeconds;
         PlaySound(aimSound, .7f);
     }
 
@@ -478,7 +552,7 @@ public sealed class MonsterRifleTactics : MonoBehaviour
         }
         else
         {
-            float k = Mathf.Clamp01((now - phaseStart) / Mathf.Max(.01f, profile.snipeLockSeconds));
+            float k = Mathf.Clamp01((now - phaseStart) / Mathf.Max(.01f, lockSeconds));
             bool final = k >= .67f;
             line.Draw(muzzle, point, i => final ? White : (((i - phaseShift) % 6 + 6) % 6 == 0 ? White : Red), 7f);
             ShowAt(reticleRenderer, reticleFrames, 2 + Mathf.Min(2, Mathf.FloorToInt(k * 3f)), point);

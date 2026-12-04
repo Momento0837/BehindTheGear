@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 853963c76e2244c4494f551c23fd3f9a, type: 3}
   m_Name: GangLieutenantRifle
   m_EditorClassIdentifier: Assembly-CSharp::MonsterRifleProfile
-  knifeRange: 2.2
+  knifeRange: 3.4
   keepAwayDistance: 4.5
   aimMinDistance: 4.5
   aimMaxDistance: 11
@@ -20,24 +20,27 @@ MonoBehaviour:
   retreatSpeed: 3.4
   retreatAfterStabSeconds: 0.25
   retreatAfterStabSpeed: 4.8
-  aimSeconds: 1
+  aimSeconds: 0.85
   aimWarningSeconds: 0.2
   aimBlinkInterval: 0.25
   aimFastBlinkInterval: 0.06
   bulletSpeed: 16
-  bulletPower: 14
+  bulletPower: 15
   bulletHitSize: {x: 0.4, y: 0.2}
-  snipeCooldown: 9
-  firstSnipeDelay: 4
+  snipeCooldown: 7
+  firstSnipeDelay: 3
   snipeMinDistance: 6
   snipeTrackSeconds: 1.5
   snipeLockSeconds: 0.3
   reticleFollowSharpness: 9
   snipeBulletSpeed: 36
-  snipePower: 15
-  reloadSeconds: 1.2
+  snipePower: 16
+  reloadSeconds: 1
   reloadHitExtra: 0.3
-  cooldownAfterShot: 1.5
+  cooldownAfterShot: 1.1
+  chaseSpeed: 4.6
+  guardChance: 0.45
+  guardCooldown: 2.5
   muzzlePixel: {x: 6, y: 17}
   scopePixel: {x: 19, y: 16}
   effectSortingOffset: 40

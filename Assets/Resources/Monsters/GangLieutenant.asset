@@ -16,10 +16,10 @@ MonoBehaviour:
   rank: 1
   soundSet: 2
   maxHealth: 80
-  playerHitsToKill: 8
-  attackPower: 13
-  moveSpeed: 4.2
-  attackRecovery: 0.8
+  playerHitsToKill: 12
+  attackPower: 14
+  moveSpeed: 4.6
+  attackRecovery: 0.6
   lunge: 0
   lungeTriggerDistance: 4.5
   lungeSpeed: 12
@@ -36,7 +36,7 @@ MonoBehaviour:
   spacing: 1.6
   bodySize: {x: 4.0253906, y: 4}
   bodyOffset: {x: 0, y: 0}
-  attackRangeSize: {x: 4.9, y: 4}
+  attackRangeSize: {x: 7.6, y: 4}
   attackRangeOffset: {x: 0, y: 0}
   fieldCount: 0
   fieldSpread: 3

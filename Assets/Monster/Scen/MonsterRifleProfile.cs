@@ -91,6 +91,29 @@ public sealed class MonsterRifleProfile : ScriptableObject
     [Tooltip("Counter with the knife after the guard if the player is still this close (horizontal units).")]
     [Min(0f)] public float counterRange = 3f;
 
+    [Header("Shield wall against button mashing (player melee only)")]
+    [Tooltip("Player swings that reach him no more than this far apart count as one combo (seconds).")]
+    [Min(.1f)] public float comboGap = .8f;
+    [Tooltip("After this many swings in a row have landed, every further swing of the combo is blocked (he braces).")]
+    [Min(1)] public int braceAfterHits = 2;
+    [Tooltip("While braced he blocks this many swings (random between min and max), then shoves the player away.")]
+    [Min(1)] public int shoveAfterBlocksMin = 2;
+    [Min(1)] public int shoveAfterBlocksMax = 4;
+    [Tooltip("The brace drops when the player stops swinging for this long (then the knife counter if close).")]
+    [Min(.1f)] public float braceDropSeconds = .7f;
+    [Tooltip("He only shoves a player this close (horizontal units); farther, the brace just drops.")]
+    [Min(0f)] public float shoveRange = 4f;
+    [Tooltip("The player is pushed away at this speed for shovePushSeconds (about 15 x 0.32 = 5 units).")]
+    [Min(0f)] public float shovePushSpeed = 15f;
+    [Min(0f)] public float shovePushSeconds = .32f;
+    [Tooltip("Small upward hop at the start of the push.")]
+    [Min(0f)] public float shoveHop = 3.5f;
+    [Tooltip("Dazed after the push (stars above the head); controls come back when it ends.")]
+    [Min(0f)] public float shoveStunSeconds = .55f;
+    [Tooltip("The scope shot after the shove: the reticle freezes when the stun ends and fires this much later. "
+        + "The player's chance to jump out of it.")]
+    [Min(.05f)] public float shoveShotDodgeSeconds = .5f;
+
     [Header("Sprite pixels (72x56 frame, from the top-left)")]
     public Vector2Int muzzlePixel = new(6, 17);
     public Vector2Int scopePixel = new(19, 16);
