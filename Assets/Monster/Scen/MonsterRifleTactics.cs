@@ -486,7 +486,7 @@ public sealed class MonsterRifleTactics : MonoBehaviour
         source.spatialBlend = 0f;
         source.dopplerLevel = 0f;
         source.priority = 100;
-        source.PlayOneShot(clip, Mathf.Clamp01(volume * gain));
+        source.PlayOneShot(clip, Mathf.Clamp01(volume * gain) * GameSettings.SfxVolume);
         Destroy(go, clip.length + .1f);
     }
 

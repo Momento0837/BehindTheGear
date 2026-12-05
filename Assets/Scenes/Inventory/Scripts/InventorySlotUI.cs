@@ -81,21 +81,8 @@ public sealed class InventorySlotUI : MonoBehaviour, IBeginDragHandler, IDragHan
     public void PlayRegistrationFlash()
     {
         if (icon == null || !icon.enabled || icon.sprite == null) return;
-        if (registrationFlashMaterial == null)
-        {
-            Shader shader = Shader.Find("BehindTheGear/UI/HotbarItemFlash");
-            if (shader == null)
-            {
-                Debug.LogWarning("[InventoryUI] Registration flash shader is missing.", this);
-                return;
-            }
-            registrationFlashMaterial = new Material(shader) { name = "Inventory Item Registration Flash" };
-        }
-        if (!registrationFlashing) originalIconMaterial = icon.material;
-        icon.material = registrationFlashMaterial;
-        registrationFlashStartedAt = Time.unscaledTime;
-        registrationFlashing = true;
-        SetRegistrationFlashAmount(1f);
+        // Gold rim + halo flare on the slot (InventoryGoldHighlight) instead of the former white icon flash.
+        InventoryGoldHighlight.On(this).Ping();
     }
 
     private void LateUpdate()
@@ -215,6 +202,7 @@ public sealed class InventorySlotUI : MonoBehaviour, IBeginDragHandler, IDragHan
     {
         if (locked) return;
         owner.SetHoveredSlot(index, true);
+        if (data.dragging == false) DarkSoundCues.PlaySlotHover(); // a soft tick as the pointer sweeps over the slots
         background.color = Hover;
         owner.ShowDetails(index);
     }

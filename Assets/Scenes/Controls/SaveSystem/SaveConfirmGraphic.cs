@@ -20,6 +20,15 @@ public sealed class SaveConfirmGraphic : MaskableGraphic
     private Tone tone;
     private bool focused, pressed, confirmAction;
     private float introStart = -1f;
+    private float headerGap = 34f;
+
+    /// <summary>Half-width of the gap the panel's header rules leave in the middle. Default 34: room for the small
+    /// gear seal. A panel that puts a title between the rules widens it to fit the text.</summary>
+    public float HeaderGap
+    {
+        get => headerGap;
+        set { value = Mathf.Max(0f, value); if (Mathf.Approximately(headerGap, value)) return; headerGap = value; SetVerticesDirty(); }
+    }
     private const float IntroSeconds = .16f;
 
     public static Color AccentFor(Tone value) => value == Tone.Danger ? DangerAccent : CautionAccent;
@@ -104,8 +113,8 @@ public sealed class SaveConfirmGraphic : MaskableGraphic
         // Header rules flanking the gear seal (seal itself is an Image child).
         float ruleY = Mathf.Round(face.yMax - 36);
         float cx = Mathf.Round(face.center.x);
-        Rule(mesh, face.xMin + 34, cx - 34, ruleY, accent);
-        Rule(mesh, cx + 34, face.xMax - 34, ruleY, accent);
+        Rule(mesh, face.xMin + 34, cx - headerGap, ruleY, accent);
+        Rule(mesh, cx + headerGap, face.xMax - 34, ruleY, accent);
 
         // Divider above the action row.
         Quad(mesh, new Rect(face.xMin + 40, Mathf.Round(face.yMin + 96), face.width - 80, 1), Mul(accent, .32f, .9f));

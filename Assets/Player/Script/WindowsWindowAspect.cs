@@ -41,6 +41,8 @@ public sealed class WindowsWindowAspect : MonoBehaviour
             installed = SetWindowSubclass(window, Callback, SubclassId, UIntPtr.Zero);
             if (!installed) return;
         }
+        // 설정 > 화면 > 전체화면 (or Alt+Enter): there is no window frame to hold at 16:9.
+        if (GameSettings.Fullscreen || Screen.fullScreen) return;
         if (IsIconic(window)) return;
         // Maximize / Windows Snap do not send WM_SIZING. Fit a normal 16:9 window to this monitor.
         if (IsZoomed(window))

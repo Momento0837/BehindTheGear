@@ -52,7 +52,7 @@ public sealed class GameMouseCursor : MonoBehaviour
         bool cutsceneVisible = CutsceneVideoSequence.IsAnyVisible;
         bool dialogueVisible = DialoguePresentation.IsActive || cutsceneVisible;
         bool choicesVisible = !cutsceneVisible && DialoguePresentation.HasChoices;
-        bool visible = hasPlayer && !inventoryOpen && !dialogueVisible && pointerInGame;
+        bool visible = hasPlayer && !inventoryOpen && !dialogueVisible && pointerInGame && GameSettings.UseGameCursor;
         icon.enabled = visible;
         SetSystemCursorHidden(pointerInGame && !choicesVisible && (visible || dialogueVisible));
         if (choicesVisible || (inventoryOpen && !dialogueVisible)) Cursor.visible = true;

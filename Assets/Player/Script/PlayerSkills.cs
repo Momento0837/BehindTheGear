@@ -48,7 +48,7 @@ public sealed class PlayerSkills : MonoBehaviour
     public int StealthManaCost => Mathf.Max(1, Mathf.CeilToInt((mana != null ? mana.MaxMana : 100) * StealthDrainPercent / 100f));
     public int StealthAttackBonus => stealthAttackBonus;
     public int ShockwaveManaCost => shockwaveManaCost;
-    public int ShockwaveDamage => Mathf.Max(1, Mathf.RoundToInt((melee != null ? melee.ResolvedDamage : 10) * shockwaveDamageMultiplier));
+    public int ShockwaveDamage => Mathf.Max(1, Mathf.RoundToInt((melee != null ? melee.SkillBaseDamage : 10) * shockwaveDamageMultiplier));
     public bool CanUseSkills => isActiveAndEnabled && input != null && input.isActiveAndEnabled
         && health != null && !health.IsDead && controlLock != null && !controlLock.IsLocked
         && body != null && body.simulated && (movement == null || movement.isActiveAndEnabled)

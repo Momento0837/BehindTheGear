@@ -233,7 +233,7 @@ public sealed class ControlSchemeSelectScene : MonoBehaviour
     {
         RemoveIntroCover();
         if (music == null || mainBgm == null) return;
-        music.volume = 1;
+        GameAudioVolume.Bind(music, GameAudioVolume.Channel.Music).Level = 1f;
         if (!music.isPlaying) music.Play();
     }
 

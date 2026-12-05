@@ -695,7 +695,8 @@ public sealed class ConversationDialogue : MonoBehaviour
                 break;
 
             characterTimer += Time.unscaledDeltaTime;
-            while (characterTimer >= characterInterval && character < fullText.Length)
+            float interval = characterInterval * GameSettings.DialogueIntervalScale;
+            while (characterTimer >= interval && character < fullText.Length)
             {
                 int spaceEnd = character;
                 while (spaceEnd < fullText.Length && fullText[spaceEnd] == ' ') spaceEnd++;
@@ -710,7 +711,7 @@ public sealed class ConversationDialogue : MonoBehaviour
                 if (bodyText != null) bodyText.text += revealedCharacter;
                 CharacterRevealed?.Invoke(revealedCharacter);
                 character++;
-                characterTimer -= characterInterval;
+                characterTimer -= interval;
             }
             yield return null;
         }

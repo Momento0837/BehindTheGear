@@ -58,7 +58,7 @@ public static class MonsterProfileAudio
         source.spatialBlend = 0f;
         source.dopplerLevel = 0f;
         source.pitch = pitch * Random.Range(.95f, 1.05f);
-        source.PlayOneShot(pool[index], Mathf.Clamp01(gain * attenuation * Random.Range(.9f, 1.1f)));
+        source.PlayOneShot(pool[index], Mathf.Clamp01(gain * attenuation * Random.Range(.9f, 1.1f)) * GameSettings.SfxVolume);
         Object.Destroy(host, pool[index].length / Mathf.Max(.01f, source.pitch) + .1f);
     }
 }

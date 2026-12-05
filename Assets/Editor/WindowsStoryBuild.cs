@@ -52,7 +52,7 @@ public static class WindowsStoryBuild
                 "BehindTheGear - Windows 10/11 (64-bit)\r\n"
                 + "Run BehindTheGear.exe. Keep all files and BehindTheGear_Data together.\r\n"
                 + "Startup: ControlSchemeSelect. All enabled story, HideOut and training scenes are included.\r\n"
-                + "Hold Esc for 2 seconds to quit.\r\n");
+                + "During gameplay, press Esc to pause, change settings, or quit.\r\n");
             Debug.Log("WINDOWS_STORY_BUILD_SUCCEEDED: " + folder);
         }
         catch (Exception exception)

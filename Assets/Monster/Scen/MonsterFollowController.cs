@@ -517,6 +517,7 @@ public sealed class MonsterFollowController : MonoBehaviour
     {
         if (damage <= 0 || CurrentHealth <= 0) return;
         lungeUntil = 0f; // any hit cancels a lunge in progress
+        MonsterDamageNumbers.Show(this, damage, !impactHitInProgress);
 
         CurrentHealth = tutorialProtected ? 999 : Mathf.Max(0, CurrentHealth - damage);
 #if UNITY_EDITOR

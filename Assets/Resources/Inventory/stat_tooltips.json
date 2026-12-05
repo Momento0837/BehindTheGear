@@ -3,27 +3,27 @@
     {
       "Stat_Name_Kor": "회피",
       "Stat_Name_Eng": "(Eva)",
-      "Stat_Desc": "회피회피회피회피회피회피회피회피회피회피회피회피회피"
+      "Stat_Desc": "몬스터 공격 무시율, 1 당 0.5% 증가."
     },
     {
       "Stat_Name_Kor": "은신",
       "Stat_Name_Eng": "(Ste)",
-      "Stat_Desc": "은신은신은신은신은신은신은신은신은신은신은신은신은신"
+      "Stat_Desc": "추후 구현 예정 · 아직 효과가 없습니다."
     },
     {
       "Stat_Name_Kor": "공격",
       "Stat_Name_Eng": "(Atk)",
-      "Stat_Desc": "공격공격공격공격공격공격공격공격공격공격공격공격공격"
+      "Stat_Desc": "플레이어 공격력 증가, 1 당 1 증가."
     },
     {
       "Stat_Name_Kor": "방어",
       "Stat_Name_Eng": "(Def)",
-      "Stat_Desc": "방어방어방어방어방어방어방어방어방어방어방어방어방어"
+      "Stat_Desc": "방어 2부터 피해 경감 수치가 적용됩니다. 방어 1당 0.5% 증가합니다."
     },
     {
       "Stat_Name_Kor": "설득",
       "Stat_Name_Eng": "(Pers)",
-      "Stat_Desc": "설득설득설득설득설득설득설득설득설득설득설득설득설득"
+      "Stat_Desc": "추후 구현 예정 · 아직 효과가 없습니다."
     }
   ]
 }

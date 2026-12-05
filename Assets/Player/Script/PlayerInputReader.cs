@@ -65,7 +65,10 @@ public sealed class PlayerInputReader : MonoBehaviour
             return;
         }
 
-        WalkHeld = keyboard.leftCtrlKey.isPressed || keyboard.rightCtrlKey.isPressed;
+        // 설정 > 조작 > 걷기: hold Ctrl (default), or press it once to switch walking on and off.
+        if (!GameSettings.WalkToggle) walkToggled = false;
+        else if (keyboard.leftCtrlKey.wasPressedThisFrame || keyboard.rightCtrlKey.wasPressedThisFrame) walkToggled = !walkToggled;
+        WalkHeld = GameSettings.WalkToggle ? walkToggled : keyboard.leftCtrlKey.isPressed || keyboard.rightCtrlKey.isPressed;
 
         float nextHorizontal = (keyboard.dKey.isPressed ? 1f : 0f) - (keyboard.aKey.isPressed ? 1f : 0f);
         SetHorizontal(nextHorizontal);
@@ -104,9 +107,9 @@ public sealed class PlayerInputReader : MonoBehaviour
                 }
             }
 
-            if (keyboard.qKey.wasPressedThisFrame) SkillOnePressed?.Invoke();
+            if (GameSettings.WasPressed(keyboard, GameKeyAction.SkillOne)) SkillOnePressed?.Invoke();
         }
-        bool throwHeld = keyboard.eKey.isPressed;
+        bool throwHeld = GameSettings.IsPressed(keyboard, GameKeyAction.SkillTwo);
         if (throwHeld && !throwWasHeld) SkillTwoPressed?.Invoke();
         if (!throwHeld && throwWasHeld) SkillTwoReleased?.Invoke();
         throwWasHeld = throwHeld;
@@ -117,6 +120,7 @@ public sealed class PlayerInputReader : MonoBehaviour
     private void OnDisable()
     {
         WalkHeld = false;
+        walkToggled = false;
         var keyboard = Keyboard.current;
         dashHeld = keyboard != null && (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed);
         throwWasHeld = IsThrowHeld(keyboard);
@@ -125,7 +129,8 @@ public sealed class PlayerInputReader : MonoBehaviour
     }
 
     private bool throwWasHeld;
-    private static bool IsThrowHeld(Keyboard keyboard) => keyboard != null && keyboard.eKey.isPressed;
+    private bool walkToggled;
+    private static bool IsThrowHeld(Keyboard keyboard) => GameSettings.IsPressed(keyboard, GameKeyAction.SkillTwo);
 
     private void SetHorizontal(float value)
     {

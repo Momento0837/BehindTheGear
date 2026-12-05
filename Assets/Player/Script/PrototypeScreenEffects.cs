@@ -8,7 +8,7 @@ public static class PrototypeScreenEffects
     public const float DamageFlashDuration = .35f;
     private static float damageFlashStarted = float.NegativeInfinity;
     public static void TriggerDamageFlash() => damageFlashStarted = Time.unscaledTime;
-    public static float DamageFlashOpacity => PlayerTargetRegistry.Current == null ? 0f
+    public static float DamageFlashOpacity => PlayerTargetRegistry.Current == null || !GameSettings.ScreenEffects ? 0f
         : .1f * Mathf.Clamp01(1f - (Time.unscaledTime - damageFlashStarted) / DamageFlashDuration);
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void Reset()
@@ -24,6 +24,7 @@ public static class PrototypeScreenEffects
     {
         get
         {
+            if (!GameSettings.ScreenEffects) return Vector4.zero; // 설정 > 게임플레이 > 피격 · 저체력 화면 효과
             var target = PlayerTargetRegistry.Current;
             var health = target != null ? target.GetComponent<PlayerHealth>() : null;
             return health != null ? HealthEffect((float)health.CurrentHealth / Mathf.Max(1, health.MaxHealth)) : Vector4.zero;

@@ -76,6 +76,8 @@ public sealed class SaveSlotButtonStyle : MonoBehaviour, IPointerEnterHandler, I
         Apply(true);
     }
 
+    public void SetCornerRadius(float radius) { if (plate != null) plate.CornerRadius = radius; }
+
     public void SetPrimary(bool value) { IsPrimary = value && !destructive && !account; Apply(true); }
     private void LateUpdate() => Apply(false);
 

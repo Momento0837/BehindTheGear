@@ -46,6 +46,9 @@ public sealed class PlayerMeleeAttack : MonoBehaviour
         }
     }
 
+    /// <summary>Skill scaling uses weapon damage without the personal bonus to basic melee attacks.</summary>
+    public int SkillBaseDamage => Mathf.Max(1, ResolvedDamage - (TryGetComponent(out PlayerStats stats) ? stats.AttackPowerBonus : 0));
+
     // Targeted training uses exactly the same damage and cooldown as normal melee attacks.
     public bool TryAttackTarget(IMeleeDamageReceiver target)
     {

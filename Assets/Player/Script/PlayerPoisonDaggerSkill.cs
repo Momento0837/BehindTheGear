@@ -34,7 +34,7 @@ public sealed class PlayerPoisonDaggerSkill : MonoBehaviour
         direction.Normalize();
         Vector2 center = ownerCollider != null ? ownerCollider.bounds.center : transform.position;
         Vector2 origin = center + direction * settings.spawnOffset;
-        int attack = melee != null ? melee.ResolvedDamage : 10;
+        int attack = melee != null ? melee.SkillBaseDamage : 10;
         int direct = Snapshot(attack, settings.hitDamageMultiplier), poison = Snapshot(attack, settings.poisonDamageMultiplier);
         readyAt = Time.unscaledTime + Mathf.Max(0, settings.cooldown);
         skills.BreakStealth();

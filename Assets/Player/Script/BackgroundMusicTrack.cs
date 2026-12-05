@@ -9,6 +9,7 @@ public sealed class BackgroundMusicTrack : MonoBehaviour
     private static readonly HashSet<BackgroundMusicTrack> Tracks = new();
     private static readonly HashSet<ScreenFadeLease> ActiveFades = new();
     private AudioSource source;
+    private GameAudioVolume mix;
     private Coroutine fadeIn;
     private bool pendingStart;
 
@@ -34,6 +35,7 @@ public sealed class BackgroundMusicTrack : MonoBehaviour
         }
         var track = audioSource.gameObject.AddComponent<BackgroundMusicTrack>();
         track.source = audioSource;
+        track.mix = GameAudioVolume.Bind(audioSource, GameAudioVolume.Channel.Music);
         Tracks.Add(track);
         return track;
     }
@@ -51,7 +53,7 @@ public sealed class BackgroundMusicTrack : MonoBehaviour
         source.clip = clip;
         source.loop = true;
         source.playOnAwake = false;
-        source.volume = 0f;
+        mix.Level = 0f;
         pendingStart = true;
         fadeIn = StartCoroutine(PlayWhenLoaded(clip, fadeInSeconds, Mathf.Clamp01(targetVolume)));
     }
@@ -72,10 +74,10 @@ public sealed class BackgroundMusicTrack : MonoBehaviour
         for (float elapsed = 0f; elapsed < safeDuration; elapsed += Time.unscaledDeltaTime)
         {
             if (source == null) yield break;
-            source.volume = volume * Mathf.SmoothStep(0f, 1f, elapsed / safeDuration);
+            mix.Level = volume * Mathf.SmoothStep(0f, 1f, elapsed / safeDuration);
             yield return null;
         }
-        if (source != null) source.volume = volume;
+        if (source != null) mix.Level = volume;
         fadeIn = null;
     }
 
@@ -90,7 +92,7 @@ public sealed class BackgroundMusicTrack : MonoBehaviour
     {
         CancelFadeIn();
         if (source == null) return;
-        source.volume = 0f;
+        mix.Level = 0f;
         source.Stop();
     }
 
@@ -99,7 +101,7 @@ public sealed class BackgroundMusicTrack : MonoBehaviour
     /// <summary>Owns the outgoing music until the screen transition has finished.</summary>
     public sealed class ScreenFadeLease : IDisposable
     {
-        private readonly List<AudioSource> sources = new();
+        private readonly List<BackgroundMusicTrack> sources = new();
         private readonly List<float> startVolumes = new();
         private bool disposed;
 
@@ -109,8 +111,8 @@ public sealed class BackgroundMusicTrack : MonoBehaviour
             foreach (var track in Tracks)
             {
                 track.CancelFadeIn();
-                sources.Add(track.source);
-                startVolumes.Add(track.source.volume);
+                sources.Add(track);
+                startVolumes.Add(track.mix.Level);
             }
             ActiveFades.Add(this);
         }
@@ -121,10 +123,10 @@ public sealed class BackgroundMusicTrack : MonoBehaviour
             float remaining = 1f - Mathf.Clamp01(progress);
             for (int i = 0; i < sources.Count; i++)
             {
-                var audioSource = sources[i];
-                if (audioSource == null) continue;
-                audioSource.volume = startVolumes[i] * remaining;
-                if (remaining <= 0f) audioSource.Stop();
+                var track = sources[i];
+                if (track == null) continue;
+                track.mix.Level = startVolumes[i] * remaining;
+                if (remaining <= 0f) track.source.Stop();
             }
         }
 

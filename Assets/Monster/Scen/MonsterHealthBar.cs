@@ -131,7 +131,7 @@ public sealed class MonsterHealthBar : MonoBehaviour
             return;
         }
         // Hidden while the monster's AI is switched off (story cutscenes / tutorial holds disable it).
-        bool visible = monster.enabled;
+        bool visible = monster.enabled && GameSettings.ShowMonsterHealthBars;
         if (root.gameObject.activeSelf != visible) root.gameObject.SetActive(visible);
         if (!visible) return;
 

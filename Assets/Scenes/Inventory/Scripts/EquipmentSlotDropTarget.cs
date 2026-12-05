@@ -15,6 +15,7 @@ public sealed class EquipmentSlotDropTarget : MonoBehaviour, IDropHandler, IPoin
     private Material highlightMaterial;
     private float strength;
     private bool emphasized;
+    private InventoryGoldHighlight gold;
     public void Bind(InventoryUI ui, int slotIndex)
     {
         owner = ui;
@@ -32,7 +33,11 @@ public sealed class EquipmentSlotDropTarget : MonoBehaviour, IDropHandler, IPoin
         }
     }
     public void SetEmphasized(bool value) => emphasized = value;
-    public void OnPointerEnter(PointerEventData data) => owner?.SetEquipmentHovered(index, true);
+    public void OnPointerEnter(PointerEventData data)
+    {
+        owner?.SetEquipmentHovered(index, true);
+        if (owner != null && !data.dragging) DarkSoundCues.PlaySlotHover(); // same tick as the bag slots
+    }
     public void OnPointerExit(PointerEventData data) => owner?.SetEquipmentHovered(index, false);
     public void OnDrop(PointerEventData data)
     {
@@ -49,12 +54,9 @@ public sealed class EquipmentSlotDropTarget : MonoBehaviour, IDropHandler, IPoin
         // Compensate non-centred authored pivots without modifying the prefab layout.
         Vector3 centre = Vector3.Scale((Vector3)rect.rect.center, scale);
         rect.localPosition = position + rect.localRotation * (centre * (1f - factor));
-        if (frame == null || highlightMaterial == null) return;
-        frame.material = strength > 0f ? highlightMaterial : originalMaterial;
-        highlightMaterial.SetFloat("_FlashAmount", .16f * strength);
-        var rendered = frame.materialForRendering;
-        if (strength > 0f && rendered != null && rendered.HasProperty("_FlashAmount"))
-            rendered.SetFloat("_FlashAmount", .16f * strength);
+        // Gold rim + breathing gold halo (InventoryGoldHighlight) instead of the former white flash.
+        if (gold == null) gold = InventoryGoldHighlight.On(this);
+        gold.SetTarget(emphasized ? 1f : 0f);
     }
     private void OnDisable()
     {

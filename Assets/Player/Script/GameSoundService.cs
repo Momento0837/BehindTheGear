@@ -79,7 +79,7 @@ public sealed class GameSoundService : MonoBehaviour
         playerDamageSource = CreateSource("Player Damage", 80, false);
         attackSource = CreateSource("Attack Swings", 80, false);
         openingQuestSource = CreateSource("Opening Quest", 64, true);
-        musicTrack = BackgroundMusicTrack.Attach(CreateSource("Background Music", 160, false));
+        musicTrack = BackgroundMusicTrack.Attach(CreateSource("Background Music", 160, false, GameAudioVolume.Channel.Music));
         SceneManager.sceneUnloaded += ForgetSceneMusic;
         // Warm the short cues before input is enabled, without changing WAV import settings.
         var clips = new HashSet<AudioClip> { library.mainButton, library.inventoryOpen, library.inventorySlide,
@@ -96,7 +96,7 @@ public sealed class GameSoundService : MonoBehaviour
         UIEchoClip(library.inventorySlide);
     }
 
-    private AudioSource CreateSource(string label, int priority, bool ignorePause)
+    private AudioSource CreateSource(string label, int priority, bool ignorePause, GameAudioVolume.Channel channel = GameAudioVolume.Channel.Effects)
     {
         var child = new GameObject(label);
         child.transform.SetParent(transform, false);
@@ -105,6 +105,7 @@ public sealed class GameSoundService : MonoBehaviour
         source.spatialBlend = 0;
         source.priority = priority;
         source.ignoreListenerPause = ignorePause;
+        GameAudioVolume.Bind(source, channel);
         return source;
     }
 
@@ -237,9 +238,9 @@ public sealed class GameSoundService : MonoBehaviour
             if (clip == null || clip.loadState == AudioDataLoadState.Failed) continue;
             // Reuse a playing layer on a rapid return instead of restarting its loop.
             if (ambienceSources.Exists(s => s != null && s.clip == clip)) continue;
-            var source = CreateSource("Ambience " + clip.name, 180, false);
+            var source = CreateSource("Ambience " + clip.name, 180, false, GameAudioVolume.Channel.Ambience);
             source.clip = clip;
-            source.volume = 0;
+            source.GetComponent<GameAudioVolume>().Level = 0f;
             source.loop = true;
             ambienceSources.Add(source);
             source.PlayScheduled(start);
@@ -254,13 +255,15 @@ public sealed class GameSoundService : MonoBehaviour
     private IEnumerator FadeBackground(AudioClip[] retained, float targetVolume, float duration)
     {
         var sources = ambienceSources.ToArray();
+        var levels = new GameAudioVolume[sources.Length];
         var from = new float[sources.Length];
         var to = new float[sources.Length];
         var targets = new HashSet<AudioClip>(retained);
         for (int i = 0; i < sources.Length; i++)
         {
             if (sources[i] == null) continue;
-            from[i] = sources[i].volume;
+            levels[i] = sources[i].GetComponent<GameAudioVolume>();
+            from[i] = levels[i].Level;
             to[i] = targets.Contains(sources[i].clip) ? targetVolume : 0;
         }
         duration = Mathf.Max(.01f, duration);
@@ -268,10 +271,10 @@ public sealed class GameSoundService : MonoBehaviour
         {
             float blend = Mathf.SmoothStep(0, 1, elapsed / duration);
             for (int i = 0; i < sources.Length; i++)
-                if (sources[i] != null) sources[i].volume = Mathf.Lerp(from[i], to[i], blend);
+                if (levels[i] != null) levels[i].Level = Mathf.Lerp(from[i], to[i], blend);
             yield return null;
         }
-        for (int i = 0; i < sources.Length; i++) if (sources[i] != null) sources[i].volume = to[i];
+        for (int i = 0; i < sources.Length; i++) if (levels[i] != null) levels[i].Level = to[i];
     }
 
     private void RetainBackground(AudioClip[] retained)
@@ -293,7 +296,7 @@ public sealed class GameSoundService : MonoBehaviour
         var clip = service.library.Footstep(CurrentMap);
         if (clip == null) return null;
         service.footstepSource.clip = clip;
-        service.footstepSource.volume = service.library.footstepsVolume;
+        service.footstepSource.GetComponent<GameAudioVolume>().Level = service.library.footstepsVolume;
         service.footstepSource.Play();
         return clip;
     }
@@ -334,7 +337,7 @@ public sealed class GameSoundService : MonoBehaviour
         var service = Ensure();
         if (service == null || service.library == null) return;
         var clip = loose ? service.library.LooseFootstep(CurrentMap) : service.library.Footstep(CurrentMap);
-        if (clip != null) source.PlayOneShot(clip, service.library.footstepsVolume * .5f * Mathf.Clamp01(distanceGain));
+        if (clip != null) source.PlayOneShot(clip, service.library.footstepsVolume * .5f * Mathf.Clamp01(distanceGain) * GameSettings.SfxVolume);
     }
 
     public static void PlayDeathLanding(float volume)
@@ -393,7 +396,7 @@ public sealed class GameSoundService : MonoBehaviour
         source.Stop();
         source.clip = clip;
         source.pitch = service.library.OpeningQuestPitch * service.library.openingQuest.frequency / clip.frequency;
-        source.volume = service.library.openingQuestVolume;
+        source.GetComponent<GameAudioVolume>().Level = service.library.openingQuestVolume;
         source.timeSamples = 0;
         // Keep the quiet beginning intact. The glyph waits for the audible attack,
         // accounting for the shorter lead-in produced by the higher pitch.
