@@ -507,7 +507,7 @@ public sealed class MonsterFollowController : MonoBehaviour
         if (usesGangBAnimationSounds) GameSoundService.PlayGangBAttack();
         if (attackSensor == null || !attackSensor.HasPlayer || playerHealth == null
             || playerHealth.IsDead || PlayerSkills.IsHiddenFromMonsters(playerHealth)
-            || Time.time < skillStaggerUntil || IsSightBlocked()) return;
+            || Time.time < skillStaggerUntil || IsSightBlocked() || !PlayerInFront()) return;
         int damage = Mathf.Max(1, attackPower - playerHealth.Defense);
         playerHealth.TakeDamage(attackPower);
         Debug.Log($"[Monster] {name} attacked {player.name}: {damage} damage", this);
@@ -672,6 +672,14 @@ public sealed class MonsterFollowController : MonoBehaviour
         if (!restart && animationState == state) return;
         animator.Play("Base Layer." + state, 0, 0f);
         animationState = state;
+    }
+
+    // Recheck facing on the impact frame: a player can move behind the swing during its wind-up.
+    private bool PlayerInFront()
+    {
+        if (player == null || spriteRenderer == null) return true;
+        float facing = spriteRenderer.flipX ? 1f : -1f;
+        return (player.position.x - body.position.x) * facing > -.25f;
     }
 
     private void Face(float direction)

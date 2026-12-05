@@ -126,4 +126,5 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   clip: {fileID: 32900000, guid: 46452fb6b50124846b2a77944caa805f, type: 3}
+  poster: {fileID: 2800000, guid: 8bc07734a71f4f4db1a9754f4efd4b96, type: 3}
   renderTextureTemplate: {fileID: 8400000, guid: 9c7be7615a72b1944b861fb7ff34f5f7, type: 2}

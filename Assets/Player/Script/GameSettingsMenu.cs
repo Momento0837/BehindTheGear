@@ -313,7 +313,7 @@ public sealed class GameSettingsMenu : MonoBehaviour
         for (int i = 0; i < limits.Length; i++) limits[i] = GameSettings.FrameLimits[i] > 0 ? GameSettings.FrameLimits[i] + " FPS" : "제한 없음";
         ChoiceRow(page, 3, "프레임 제한", limits, () => GameSettings.FrameLimitIndex, GameSettings.SetFrameLimitIndex);
         tabNotes[1] = GameSettings.DisplayApplies
-            ? "해상도는 16:9 비율만 지원합니다. 수직동기화를 켜면 프레임 제한은 적용되지 않습니다."
+            ? "창 크기는 자유롭게 조절할 수 있으며 전체화면은 16:9로 표시됩니다. 수직동기화를 켜면 프레임 제한은 적용되지 않습니다."
             : "";
     }
 

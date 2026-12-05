@@ -11,7 +11,7 @@ using UnityEngine;
 ///                                        Aim 1 s with no aim line (only the muzzle flashes white at the end),
 ///                                        fired toward where the player was when the aim started (moving or jumping dodges it)
 ///                                        -> Fire -> Reload 1.2 s (no defence: the opening) -> 1.5 s cooldown
-///   every snipeCooldown once engaged  -> targeting snipe at ANY distance (even from off-screen, across the map): a reticle
+///   every snipeCooldown once engaged  -> targeting snipe inside rifle range while the boss is on screen: a reticle
 ///                                        follows the player for 1.5 s, freezes for 0.3 s (white flash, scope glint) and the
 ///                                        shot goes to the frozen point. Its sounds play at the reticle so the player hears them
 ///
@@ -216,16 +216,10 @@ public sealed class MonsterRifleTactics : MonoBehaviour
         bool inRange = distance <= profile.aimMaxDistance && Mathf.Abs(target.position.y - me.y) <= profile.maxHeightDifference;
         bool seen = inRange && owner.CanSeeTarget();
         // Noticing: only while he is on screen and the player is close enough (or he was hit, see AbsorbHit).
-        // Until then he does not shoot at all; afterwards the snipe below works at any distance.
+        // Until then he does not shoot at all.
         if (!engaged && distance <= profile.noticeDistance && OnScreen() && owner.CanSeeTarget()) Engage(now);
         if (!engaged) return false;                   // not noticed yet: ordinary patrol / chase
-        // Snipe has no range limit once engaged: every cooldown, from wherever he is.
-        if (now >= nextShotTime && now >= nextSnipeTime && distance >= profile.snipeMinDistance && owner.CanSeeTarget())
-        {
-            StartSnipe(target, dx, profile.snipeTrackSeconds, profile.snipeLockSeconds);
-            return true;
-        }
-        // Ordinary shots only from on screen: off screen he keeps coming (the snipe above is the only off-screen attack).
+        // Both aimed shots and scoped shots start in sight and within rifle range.
         if (!seen || !OnScreen()) return Chase(dx);
 
         bool ready = now >= nextShotTime;

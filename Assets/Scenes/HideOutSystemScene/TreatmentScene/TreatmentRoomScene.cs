@@ -839,7 +839,7 @@ namespace BehindTheGear.HideOut
             var group = new GameObject("Selena portrait", typeof(RectTransform), typeof(CanvasGroup)).GetComponent<RectTransform>();
             group.SetParent(t, false); Stretch(group);
             portraitGroup = group.GetComponent<CanvasGroup>(); portraitGroup.blocksRaycasts = false;
-            group.gameObject.SetActive(SelenaPresent);
+            // The clinic portrait is visible on entry, including before recruitment. Dialogue still follows story state.
 
             // Keep the animated portrait below the back button, chart, HUD and dialogue.
             // Its prefab owns the tall layout and native video motion; no square crop or extra breathing.

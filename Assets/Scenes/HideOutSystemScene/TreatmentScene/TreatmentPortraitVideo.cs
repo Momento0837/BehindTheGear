@@ -10,6 +10,7 @@ namespace BehindTheGear.HideOut
     public sealed class TreatmentPortraitVideo : MonoBehaviour
     {
         public VideoClip clip;
+        [SerializeField] private Texture2D poster;
         [Tooltip("Settings are copied at runtime; the TestScene texture itself is never written to.")]
         public RenderTexture renderTextureTemplate;
 
@@ -22,7 +23,7 @@ namespace BehindTheGear.HideOut
             if (!Application.isPlaying) return;
             image = GetComponent<RawImage>();
             image.raycastTarget = false;
-            image.enabled = false;
+            ShowPoster();
             if (clip == null) return;
 
             var aspect = GetComponent<AspectRatioFitter>();
@@ -36,7 +37,6 @@ namespace BehindTheGear.HideOut
             var previous = RenderTexture.active;
             try { RenderTexture.active = target; GL.Clear(true, true, Color.clear); }
             finally { RenderTexture.active = previous; }
-            image.texture = target;
 
             if (player == null) player = gameObject.AddComponent<VideoPlayer>();
             player.playOnAwake = false;
@@ -66,13 +66,20 @@ namespace BehindTheGear.HideOut
         private void OnFirstFrame(VideoPlayer video, long frame)
         {
             if (!isActiveAndEnabled || target == null || frame < 0) return;
+            image.texture = target;
             image.enabled = true;
             video.sendFrameReadyEvents = false;
         }
 
+        private void ShowPoster()
+        {
+            image.texture = poster;
+            image.enabled = poster != null;
+        }
+
         private void OnError(VideoPlayer video, string message)
         {
-            if (image != null) image.enabled = false;
+            ShowPoster();
             Debug.LogWarning("[Treatment portrait] " + message, this);
         }
 

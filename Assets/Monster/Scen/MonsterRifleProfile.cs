@@ -10,7 +10,7 @@ public sealed class MonsterRifleProfile : ScriptableObject
 {
     [Header("Distances")]
     [Tooltip("Closer than this the rifle stays slung: the knife (normal melee attack) takes over.")]
-    [Min(0f)] public float knifeRange = 2.2f;
+    [Min(0f)] public float knifeRange = 2.6f;
     [Tooltip("Closer than this he backs away from the player before shooting.")]
     [Min(0f)] public float keepAwayDistance = 4.5f;
     [Tooltip("Aimed shots only from at least this far.")]
@@ -65,7 +65,7 @@ public sealed class MonsterRifleProfile : ScriptableObject
 
     [Header("Pursuit (once he has seen or been hit by the player)")]
     [Tooltip("He notices the player (starts the hunt) when he is on screen and the player is visible within this "
-        + "distance, or when the player hits him. Before that he does not attack at all; after it the snipe has no range limit.")]
+        + "distance, or when the player hits him. He pursues until in rifle range and on screen before aiming.")]
     [Min(0f)] public float noticeDistance = 11f;
     [Tooltip("Keeps chasing at any distance until the player hides (Q) or dies; walks at this speed to get back in range.")]
     [Min(0f)] public float chaseSpeed = 4.2f;

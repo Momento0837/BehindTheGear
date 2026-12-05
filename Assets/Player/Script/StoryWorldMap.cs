@@ -22,9 +22,9 @@ public sealed class StoryWorldMap
         var result = new List<StoryWorldMap>();
         if (!scene.IsValid() || !scene.isLoaded) return result;
         var roots = scene.GetRootGameObjects();
-        for (int i = 0; i < roots.Length; i++)
+        foreach (var rootObject in roots)
         {
-            Transform root = roots[i].transform;
+            Transform root = rootObject.transform;
             string name = root.name;
             int separator = name.IndexOf('_');
             if (!name.StartsWith("#", StringComparison.Ordinal) || separator <= 1
@@ -38,12 +38,17 @@ public sealed class StoryWorldMap
             var map = new StoryWorldMap { Id = id, Root = root };
             map.Lights = root.GetComponentsInChildren<Transform>(true)
                 .FirstOrDefault(t => t != root && IsLightGroup(t.name, mapName));
-            if (map.Lights == null && i + 1 < roots.Length
-                && roots[i + 1].name.TrimStart('@').StartsWith("Lights", StringComparison.OrdinalIgnoreCase))
-                map.Lights = roots[i + 1].transform;
+            // Player builds can enumerate root objects in a different order than the editor.
+            // A standalone light group belongs to its named map, regardless of root order.
             if (map.Lights == null)
-                map.Lights = roots.Select(go => go.transform)
-                    .FirstOrDefault(t => string.Equals(t.name.TrimStart('@'), mapName + "_Lamps", StringComparison.OrdinalIgnoreCase));
+            {
+                string groupName = name + "_Lamps";
+                map.Lights = roots.Select(go => go.transform).FirstOrDefault(t =>
+                    string.Equals(t.name.TrimStart('@'), groupName, StringComparison.OrdinalIgnoreCase));
+            }
+            if (map.Lights == null)
+                map.Lights = roots.Select(go => go.transform).FirstOrDefault(t =>
+                    string.Equals(t.name.TrimStart('@'), mapName + "_Lamps", StringComparison.OrdinalIgnoreCase));
 
             var artwork = root.GetComponentsInChildren<SpriteRenderer>(true)
                 .Where(r => r.sprite != null && r.bounds.size.x > 10f).ToArray();

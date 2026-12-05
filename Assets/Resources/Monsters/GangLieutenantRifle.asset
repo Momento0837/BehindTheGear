@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 853963c76e2244c4494f551c23fd3f9a, type: 3}
   m_Name: GangLieutenantRifle
   m_EditorClassIdentifier: Assembly-CSharp::MonsterRifleProfile
-  knifeRange: 3.4
+  knifeRange: 2.6
   keepAwayDistance: 4.5
   aimMinDistance: 4.5
   aimMaxDistance: 11

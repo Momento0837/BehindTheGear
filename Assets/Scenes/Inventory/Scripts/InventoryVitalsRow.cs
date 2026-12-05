@@ -61,23 +61,6 @@ public sealed class InventoryVitalsRow : MonoBehaviour
     };
 
     private TMP_Text health, attack, defense, points;
-    private Image attackIcon, defenseIcon, pointsIcon;
-
-    /// <summary>The AP cell (shard icon + number), for the stat point guide (GameStartGuide.PlayStatPoints).</summary>
-    public bool TryGetPointsCell(out RectTransform icon, out RectTransform value)
-    {
-        icon = pointsIcon != null ? pointsIcon.rectTransform : null;
-        value = points != null ? points.rectTransform : null;
-        return icon != null && value != null;
-    }
-
-    /// <summary>The sword / shield cell of this row (for the stat upgrade flourish); false for other stats.</summary>
-    public bool TryGetCell(PersonalStatType type, out Image icon, out TMP_Text value)
-    {
-        icon = type == PersonalStatType.Attack ? attackIcon : type == PersonalStatType.Defense ? defenseIcon : null;
-        value = type == PersonalStatType.Attack ? attack : type == PersonalStatType.Defense ? defense : null;
-        return icon != null && value != null;
-    }
     private PlayerInventory owner;
     private float nextOwnerSearch;
 
@@ -123,11 +106,8 @@ public sealed class InventoryVitalsRow : MonoBehaviour
         float x = -width * .5f;
         health = Cell(rect, style, MakeIcon(Heart), ref x, width * share[0]);
         attack = Cell(rect, style, MakeIcon(Sword), ref x, width * share[1]);
-        attackIcon = rect.GetChild(rect.childCount - 2).GetComponent<Image>(); // the cell's icon, created just before its text
         defense = Cell(rect, style, MakeIcon(Shield), ref x, width * share[2]);
-        defenseIcon = rect.GetChild(rect.childCount - 2).GetComponent<Image>();
         points = Cell(rect, style, MakeIcon(ApShard), ref x, width * share[3]);
-        pointsIcon = rect.GetChild(rect.childCount - 2).GetComponent<Image>();
     }
 
     private static TMP_Text Cell(RectTransform row, TMP_Text style, Sprite icon, ref float x, float width)

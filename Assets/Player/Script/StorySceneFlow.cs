@@ -322,11 +322,7 @@ public sealed partial class StorySceneFlow : MonoBehaviour
         if (!resumeCollected)
         {
             AdvanceGuide("equipment_tutorial");
-            var inventoryUi = player.GetComponent<InventoryUI>();
-            inventoryUi?.SetTutorialInventoryUnlocked(true);
-            yield return null;
-            yield return GameStartGuide.PlayInventory(gameObject, player);
-            inventoryUi?.BeginEquipmentHint(tutorialGear);
+            player.GetComponent<InventoryUI>()?.BeginEquipmentHint(tutorialGear);
         }
         while (BehindTheGear.HideOut.HideOutTravel.IsVisiting || inventory.GetEquipped(tutorialGear.Slot) != tutorialGear)
             yield return null;

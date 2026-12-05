@@ -28,6 +28,7 @@ public static class GameSettings
     private static float baseListenerVolume = 1f;
     private static int resolutionIndex, frameLimitIndex, dialogueSpeed = 1;
     private static bool fullscreen, vSync, defaultVSync, walkToggle;
+    private static Vector2Int windowSizeBeforeFullscreen;
     private static bool damageNumbers = true, monsterHealthBars = true, screenEffects = true, gameCursor = true;
     private static readonly Key[] keys = new Key[DefaultKeys.Length];
 
@@ -40,7 +41,7 @@ public static class GameSettings
 #endif
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetStatics() { loaded = false; Changed = null; }
+    private static void ResetStatics() { loaded = false; Changed = null; windowSizeBeforeFullscreen = default; }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void Boot()
@@ -78,15 +79,27 @@ public static class GameSettings
         EnsureLoaded();
         value = Mathf.Clamp(value, 0, Resolutions.Length - 1);
         if (!IsResolutionAvailable(value)) return;
-        resolutionIndex = value; PlayerPrefs.SetInt(Prefix + "Resolution", value); ApplyDisplay(); Notify();
+        windowSizeBeforeFullscreen = default;
+        resolutionIndex = value; PlayerPrefs.SetInt(Prefix + "Resolution", value); ApplyResolution(); Notify();
     }
-    public static void SetFullscreen(bool value) { EnsureLoaded(); fullscreen = value; SetBool("Fullscreen", value); ApplyDisplay(); Notify(); }
-    public static void SetVSync(bool value) { EnsureLoaded(); vSync = value; SetBool("VSync", value); ApplyDisplay(); Notify(); }
+    public static void SetFullscreen(bool value)
+    {
+        EnsureLoaded();
+        if (fullscreen == value) return;
+        if (DisplayApplies && value && !Screen.fullScreen && Screen.width > 0 && Screen.height > 0)
+            windowSizeBeforeFullscreen = new Vector2Int(Screen.width, Screen.height);
+        fullscreen = value;
+        SetBool("Fullscreen", value);
+        ApplyResolution();
+        Notify();
+    }
+
+    public static void SetVSync(bool value) { EnsureLoaded(); vSync = value; SetBool("VSync", value); ApplyFramePacing(); Notify(); }
     public static void SetFrameLimitIndex(int value)
     {
         EnsureLoaded();
         frameLimitIndex = Mathf.Clamp(value, 0, FrameLimits.Length - 1);
-        PlayerPrefs.SetInt(Prefix + "FrameLimit", frameLimitIndex); ApplyDisplay(); Notify();
+        PlayerPrefs.SetInt(Prefix + "FrameLimit", frameLimitIndex); ApplyFramePacing(); Notify();
     }
     public static void SetWalkToggle(bool value) { EnsureLoaded(); walkToggle = value; SetBool("WalkToggle", value); Notify(); }
     public static void SetDialogueSpeed(int value)
@@ -109,11 +122,37 @@ public static class GameSettings
     {
         if (index <= 0) return index == 0;
         if (index >= Resolutions.Length) return false;
-        var display = Display.main;
-        return Resolutions[index].x <= display.systemWidth && Resolutions[index].y <= display.systemHeight;
+        var monitor = MonitorSize();
+        return Resolutions[index].x <= monitor.x && Resolutions[index].y <= monitor.y;
     }
 
-    /// <summary>False when the player dragged the window to another size (the 16:9 window can still be resized).</summary>
+    private static Vector2Int MonitorSize()
+    {
+#if UNITY_STANDALONE && !UNITY_EDITOR
+        var monitor = Screen.mainWindowDisplayInfo;
+        if (monitor.width > 0 && monitor.height > 0) return new Vector2Int(monitor.width, monitor.height);
+#endif
+        return new Vector2Int(Display.main.systemWidth, Display.main.systemHeight);
+    }
+
+    // Request a 16:9 back buffer. Unity scales it uniformly into the full desktop window,
+    // including overlay canvases and the input coordinate system. A 1024x768 display can use 1024x576.
+    internal static Vector2Int FullscreenRenderSize(Vector2Int preferred, Vector2Int monitor)
+    {
+        int units = Mathf.Min(preferred.x / 16, preferred.y / 9);
+        if (monitor.x >= 16 && monitor.y >= 9)
+            units = Mathf.Min(units, Mathf.Min(monitor.x / 16, monitor.y / 9));
+        return new Vector2Int(16 * units, 9 * units);
+    }
+
+    internal static void EnforceFullscreenResolution()
+    {
+        var size = FullscreenRenderSize(Resolutions[ResolutionIndex], MonitorSize());
+        if (Screen.fullScreenMode != FullScreenMode.FullScreenWindow || Screen.width != size.x || Screen.height != size.y)
+            Screen.SetResolution(size.x, size.y, FullScreenMode.FullScreenWindow);
+    }
+
+    /// <summary>False when a manually resized window differs from the selected preset.</summary>
     public static bool WindowMatchesResolution
     {
         get
@@ -129,9 +168,25 @@ public static class GameSettings
     public static void ApplyDisplay()
     {
         EnsureLoaded();
+        ApplyResolution();
+        ApplyFramePacing();
+    }
+
+    private static void ApplyResolution()
+    {
 #if UNITY_STANDALONE && !UNITY_EDITOR
-        var size = Resolutions[resolutionIndex];
-        Screen.SetResolution(size.x, size.y, fullscreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed);
+        if (fullscreen) EnforceFullscreenResolution();
+        else
+        {
+            var size = windowSizeBeforeFullscreen.x > 0 ? windowSizeBeforeFullscreen : Resolutions[resolutionIndex];
+            Screen.SetResolution(size.x, size.y, FullScreenMode.Windowed);
+        }
+#endif
+    }
+
+    private static void ApplyFramePacing()
+    {
+#if UNITY_STANDALONE && !UNITY_EDITOR
         QualitySettings.vSyncCount = vSync ? 1 : 0;
         Application.targetFrameRate = FrameLimits[frameLimitIndex] > 0 ? FrameLimits[frameLimitIndex] : -1;
 #endif
@@ -204,6 +259,7 @@ public static class GameSettings
     {
         EnsureLoaded();
         foreach (string name in new[] { "Resolution", "Fullscreen", "VSync", "FrameLimit" }) PlayerPrefs.DeleteKey(Prefix + name);
+        windowSizeBeforeFullscreen = default;
         resolutionIndex = 0; fullscreen = false; frameLimitIndex = 0; vSync = defaultVSync;
         ApplyDisplay(); Notify();
     }

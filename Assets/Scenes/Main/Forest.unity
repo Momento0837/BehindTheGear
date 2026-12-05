@@ -1513,7 +1513,7 @@ GameObject:
   m_Component:
   - component: {fileID: 203416675}
   m_Layer: 0
-  m_Name: '@Lights'
+  m_Name: '@#1_Forest_Lamps'
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -3580,7 +3580,7 @@ GameObject:
   m_Component:
   - component: {fileID: 546578111}
   m_Layer: 0
-  m_Name: '@Lights (1)'
+  m_Name: '@#4_Forest_Lamps'
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -7450,7 +7450,7 @@ GameObject:
   m_Component:
   - component: {fileID: 966078880}
   m_Layer: 0
-  m_Name: '@Lights (2)'
+  m_Name: '@#6_Forest_Lamps'
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -11272,7 +11272,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1327937411}
   m_Layer: 0
-  m_Name: '@Lights (3)'
+  m_Name: '@#7_Forest_Lamps'
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

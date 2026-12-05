@@ -107,13 +107,10 @@ public sealed class InventoryUI : MonoBehaviour
         {
             if (stats == null) return;
             var type = GetUiStatType(index);
-            string before = StatUpgradePreview.Describe(stats, type);
             if (!stats.TryDowngrade(type, out string message)) return;
             DarkSoundCues.PlayStatDown();
             SetStatMessage(message);
             Refresh();
-            // Same flourish as "+", in red, rolling down (12 -> 11) with falling notes (StatUpgradePreview).
-            StatUpgradePreview.Show(button, type, before, StatUpgradePreview.Describe(stats, type));
         });
     }
     private readonly System.Collections.Generic.Dictionary<TMP_Text, string> authoredText = new();
@@ -551,7 +548,7 @@ public sealed class InventoryUI : MonoBehaviour
         }
         UpdateEquipmentHint();
         SetInventoryModal(window != null && window.activeInHierarchy);
-        bool inputBlocked = GameStartGuide.IsShowing || GamePauseMenu.IsOpen || GameSettingsMenu.IsOpen || GameSettingsMenu.EscapeHandledThisFrame;
+        bool inputBlocked = GamePauseMenu.IsOpen || GameSettingsMenu.IsOpen || GameSettingsMenu.EscapeHandledThisFrame;
         if (!inputBlocked && Keyboard.current?.iKey.wasPressedThisFrame == true) ToggleInventory();
         if (!inputBlocked && Keyboard.current?.escapeKey.wasPressedThisFrame == true && IsAnyWindowOpen())
         {
@@ -618,24 +615,6 @@ public sealed class InventoryUI : MonoBehaviour
             var entrance = window.GetComponent<InventoryEntranceAnimation>() ?? window.AddComponent<InventoryEntranceAnimation>();
             entrance.Play();
         }
-        // First opening with AP to spend (none spent yet): the AP guide over the window (GameStartGuide).
-        if (GameStartGuide.ShouldShowStatPoints(stats))
-            StartCoroutine(GameStartGuide.PlayStatPoints(gameObject, GetComponent<PlayerMovement2D>(), this, stats));
-    }
-
-    /// <summary>The "+" / "-" buttons of a stat row (for the AP guide).</summary>
-    public bool TryGetStatButtons(PersonalStatType type, out Button plus, out Button minus)
-    {
-        plus = minus = null;
-        if (statUpgradeButtons == null) return false;
-        for (int i = 0; i < statUpgradeButtons.Length; i++)
-            if (statUpgradeButtons[i] != null && GetUiStatType(i) == type)
-            {
-                plus = statUpgradeButtons[i];
-                minus = i < statMinusButtons.Length ? statMinusButtons[i] : null;
-                break;
-            }
-        return plus != null && minus != null;
     }
 
     private void ToggleEquipmentStats()
@@ -1521,16 +1500,10 @@ public sealed class InventoryUI : MonoBehaviour
             return;
         }
 
-        string before = StatUpgradePreview.Describe(stats, type);
         bool upgraded = stats.TryUpgrade(type, out string message);
         if (upgraded) DarkSoundCues.PlayStatUp();
         SetStatMessage(message);
         Refresh();
-        // The changed value flies above Ethan, counts up with ticks and a chime, and returns (StatUpgradePreview).
-        if (upgraded && statUpgradeButtons != null)
-            for (int i = 0; i < statUpgradeButtons.Length; i++)
-                if (statUpgradeButtons[i] != null && GetUiStatType(i) == type)
-                    StatUpgradePreview.Show(statUpgradeButtons[i], type, before, StatUpgradePreview.Describe(stats, type));
     }
 
     private void Unequip(InventoryItemDefinition.EquipmentSlot slot)
