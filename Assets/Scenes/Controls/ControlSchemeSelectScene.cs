@@ -59,7 +59,7 @@ public sealed class ControlSchemeSelectScene : MonoBehaviour
         mainMenu = Instantiate(mainMenuPrefab);
         mainMenu.StartRequested += ShowControls;
         mainMenu.QuitRequested += StopMusic;
-        if (mainBgm != null) music.Play();
+        if (mainBgm != null && !music.isPlaying) music.Play();
     }
 
     private IEnumerator PlayStartup(bool playIntro)
@@ -250,12 +250,25 @@ public sealed class ControlSchemeSelectScene : MonoBehaviour
             RemoveIntroCover();
             if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
             mainMenu.gameObject.SetActive(false);
+            Destroy(mainMenu.gameObject);
+            showingMainMenu = false;
             var saveMenu = GetComponent<ManualSaveMenu>();
             if (saveMenu != null) saveMenu.SetVisible(true);
         }, fadeDuration, fadeMusic: false);
-        showingMainMenu = false;
-        Destroy(mainMenu.gameObject);
         if (GetComponent<ManualSaveMenu>() == null) StartNewGame();
+    }
+
+    public void ReturnFromSaveMenu()
+    {
+        if (showingMainMenu || selecting) return;
+        showingMainMenu = true;
+        StartCoroutine(SceneFadeTransition.FadeThrough(() =>
+        {
+            GetComponent<ManualSaveMenu>().SetVisible(false);
+            if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
+            ShowMainMenu();
+            mainMenu.SelectStartButton();
+        }, fadeDuration, fadeMusic: false));
     }
 
     public void ShowControlsForNewGame() => StartNewGame();

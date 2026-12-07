@@ -4,6 +4,7 @@ using BehindTheGear.HideOut;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 /// <summary>One-slot menu on the existing control-selection entry scene.</summary>
@@ -68,6 +69,17 @@ public sealed class ManualSaveMenu : MonoBehaviour
         panel.SetActive(visible);
         if (visible) SelectPreferredButton();
     }
+    private void Update()
+    {
+        if (!visible || departing || ChoosingControls || panel == null || !panel.activeInHierarchy
+            || Keyboard.current?.escapeKey.wasPressedThisFrame != true) return;
+
+        WindowsQuitOnEscape.ConsumeCurrentPress();
+        if (cloudPanel != null && cloudPanel.IsOpen) cloudPanel.Close();
+        else if (confirmation.activeSelf) Cancel();
+        else GetComponent<ControlSchemeSelectScene>()?.ReturnFromSaveMenu();
+    }
+
     private void CreateTitle(Transform parent)
     {
         if (titleSprite == null)

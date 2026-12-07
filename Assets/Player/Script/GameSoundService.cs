@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 
 /// <summary>Persistent 2D sound playback; UI echoes survive menu and scene changes.</summary>
@@ -21,6 +22,7 @@ public sealed class GameSoundService : MonoBehaviour
     private readonly List<AudioSource> ambienceSources = new();
     private BackgroundMusicTrack musicTrack;
     private readonly HashSet<int> marketMusicScenes = new();
+    private (int sceneHandle, string room)? forestMusicLocation;
     private GameSoundMap currentMap;
     private bool currentBase;
     private bool cutsceneRoutingHeld;
@@ -32,6 +34,7 @@ public sealed class GameSoundService : MonoBehaviour
     private int inventoryGeneration;
     private double menuEchoEndsAt;
     private bool quitRequested;
+    public static bool IsQuittingFromMenu => instance != null && instance.quitRequested;
 
     public static GameSoundMap CurrentMap
     {
@@ -150,6 +153,20 @@ public sealed class GameSoundService : MonoBehaviour
         service.UpdateMusic(false);
     }
 
+    public static void PrepareForestMusic()
+    {
+        var service = Ensure();
+        if (service != null && service.library != null) Load(service.library.forestBgm);
+    }
+
+    public static void StartForestMusic()
+    {
+        var service = Ensure();
+        if (service == null || service.library == null) return;
+        service.forestMusicLocation = (SceneManager.GetActiveScene().handle, RoomDropCache.CurrentRoom);
+        service.UpdateMusic(false);
+    }
+
     public static void PrepareOpeningForestAmbience()
     {
         var service = Ensure();
@@ -161,6 +178,7 @@ public sealed class GameSoundService : MonoBehaviour
     private void ForgetSceneMusic(Scene scene)
     {
         marketMusicScenes.Remove(scene.handle);
+        if (forestMusicLocation?.sceneHandle == scene.handle) forestMusicLocation = null;
         if (openingForestAmbienceScene == scene.handle) openingForestAmbienceScene = null;
     }
 
@@ -169,17 +187,19 @@ public sealed class GameSoundService : MonoBehaviour
         // A departing song is owned by the screen fade until reveal finishes. This also
         // prevents a base room change from restarting its song under the black cover.
         if (SceneFadeTransition.IsRunning || BackgroundMusicTrack.IsTransitionActive) return;
-        AudioClip wanted = null;
+        (AudioClip clip, float fade, float volume) music = default;
         if (!CutsceneVideoSequence.IsAnyVisible && !cutsceneRoutingHeld)
         {
-            if (baseArea) wanted = library.baseBgm;
-            else if (IsCurrentMarketRoom() && marketMusicScenes.Contains(SceneManager.GetActiveScene().handle))
-                wanted = library.marketBgm;
+            int handle = SceneManager.GetActiveScene().handle;
+            if (baseArea)
+                music = (library.baseBgm, library.baseMusicFadeDuration, library.baseMusicVolume);
+            else if (forestMusicLocation == (handle, RoomDropCache.CurrentRoom))
+                music = (library.forestBgm, library.forestMusicFadeDuration, library.forestMusicVolume);
+            else if (IsCurrentMarketRoom() && marketMusicScenes.Contains(handle))
+                music = (library.marketBgm, library.marketMusicFadeDuration, library.marketMusicVolume);
         }
-        if (wanted == null) { musicTrack.Stop(); return; }
-        if (musicTrack.Clip == wanted && musicTrack.IsPlaying) return;
-        musicTrack.PlayLoop(wanted, baseArea ? library.baseMusicFadeDuration : library.marketMusicFadeDuration,
-            baseArea ? library.baseMusicVolume : library.marketMusicVolume);
+        if (music.clip == null) musicTrack.Stop();
+        else musicTrack.PlayLoop(music.clip, music.fade, music.volume);
     }
 
     private void Update()
@@ -331,12 +351,15 @@ public sealed class GameSoundService : MonoBehaviour
         if (clip != null) service.landingSource.PlayOneShot(clip, service.library.footstepsVolume);
     }
 
-    public static void PlayMonsterFootstep(AudioSource source, bool loose, float distanceGain)
+    public static void PlayMonsterFootstep(AudioSource source, bool loose, float distanceGain) =>
+        PlayMonsterFootstep(source, loose, distanceGain, CurrentMap);
+
+    public static void PlayMonsterFootstep(AudioSource source, bool loose, float distanceGain, GameSoundMap map)
     {
         if (source == null || distanceGain <= 0f) return;
         var service = Ensure();
         if (service == null || service.library == null) return;
-        var clip = loose ? service.library.LooseFootstep(CurrentMap) : service.library.Footstep(CurrentMap);
+        var clip = loose ? service.library.LooseFootstep(map) : service.library.Footstep(map);
         if (clip != null) source.PlayOneShot(clip, service.library.footstepsVolume * .5f * Mathf.Clamp01(distanceGain) * GameSettings.SfxVolume);
     }
 
@@ -540,16 +563,21 @@ public sealed class GameSoundService : MonoBehaviour
     public static void QuitAfterMenuSound()
     {
         var service = Ensure();
-        if (service == null) { Application.Quit(); return; }
-        if (!service.quitRequested) { service.quitRequested = true; service.StartCoroutine(service.QuitWhenQuiet()); }
+        if (service == null || service.quitRequested) return;
+        service.quitRequested = true;
+        if (EventSystem.current != null) EventSystem.current.sendNavigationEvents = false;
+        service.StartCoroutine(SceneFadeTransition.FadeThrough(service.QuitWhenQuiet()));
     }
 
     private IEnumerator QuitWhenQuiet()
     {
-        // Button.OnSubmit may dispatch before MenuButtonSound.OnSubmit on this object.
-        yield return null;
+        // The transition has presented a fully black frame; keep it black for any remaining click echo.
         while (Time.realtimeSinceStartupAsDouble < menuEchoEndsAt) yield return null;
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
         Application.Quit();
+#endif
     }
 
     private void OnDestroy()

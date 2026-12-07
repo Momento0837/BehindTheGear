@@ -16,7 +16,7 @@ public sealed class PlayerStats : MonoBehaviour, IMeleeDamageModifier
     public static bool IsActiveInPrototype(PersonalStatType type) =>
         type != PersonalStatType.Stealth && type != PersonalStatType.Persuasion;
 
-    [SerializeField, Min(0)] private int availablePoints = 5;
+    [SerializeField, Min(0)] private int availablePoints;
     [SerializeField, Min(0)] private int evasion;
     [SerializeField, Min(0)] private int stealth;
     [SerializeField, Min(0)] private int attack;

@@ -23,6 +23,7 @@ public sealed class PlayerMeleeAttack : MonoBehaviour
     private readonly HashSet<IMeleeDamageReceiver> hitReceivers = new();
     private ContactFilter2D monsterFilter;
     private float facingDirection = 1f;
+    internal float SwingDirection => facingDirection;
     private float nextAttackTime;
     private bool comboHitPending;
     private bool comboSoundPending;
@@ -193,7 +194,8 @@ public sealed class PlayerMeleeAttack : MonoBehaviour
             float offset = Mouse.current.position.ReadValue().x - camera.WorldToScreenPoint(transform.position).x;
             if (Mathf.Abs(offset) > .01f) facingDirection = Mathf.Sign(offset);
         }
-        GetComponent<PlayerSpriteFacing>()?.FaceAttack(facingDirection);
+        if (movement == null || !movement.IsDashing)
+            GetComponent<PlayerSpriteFacing>()?.FaceAttack(facingDirection);
     }
 
     private Vector2 GetAttackCenter()

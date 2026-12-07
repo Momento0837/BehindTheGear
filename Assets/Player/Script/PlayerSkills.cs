@@ -12,7 +12,7 @@ public sealed class PlayerSkills : MonoBehaviour
     [SerializeField, Min(0)] private int stealthAttackBonus = 10;
     [SerializeField, Min(.1f)] private float stealthCooldown = 12f;
     [SerializeField, Min(1)] private int stealthManaCost = 15;
-    [SerializeField, Range(.05f, 1f)] private float stealthOpacity = .28f;
+    [SerializeField, Range(.05f, 1f)] private float stealthOpacity = .35f;
     [Header("Archived - Shockwave (not bound to E/V)")]
     [SerializeField, Min(.1f)] private float shockwaveCooldown = 8f;
     [SerializeField, Min(1)] private int shockwaveManaCost = 25;

@@ -651,7 +651,6 @@ public sealed class InventoryUI : MonoBehaviour
                 if (!entrance.IsClosing)
                     closingDimmerAlpha = inventoryDimmer != null ? inventoryDimmer.color.a : 0f;
                 CancelDrag(); ShowDetails(-1);
-                InventoryHoverReveal.HideAll(window);
                 entrance.PlayClose(CloseInventory);
                 return;
             }

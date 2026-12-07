@@ -25,7 +25,9 @@ public sealed class PlayerInputReader : MonoBehaviour
     private int gameplaySuppressedFrame = -1;
     public void SuppressGameplayForCurrentFrame() => gameplaySuppressedFrame = Time.frameCount;
 
+    private PlayerMovement2D movement;
     private float horizontal;
+    private float requestedHorizontal;
     private bool crouching;
     private bool dashHeld;
     private readonly List<RaycastResult> uiHits = new();
@@ -35,6 +37,7 @@ public sealed class PlayerInputReader : MonoBehaviour
 
     private void OnEnable()
     {
+        movement = GetComponent<PlayerMovement2D>();
         // A key pressed while controls were disabled must be released before it can dash.
         var keyboard = Keyboard.current;
         dashHeld = keyboard != null && (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed);
@@ -70,16 +73,16 @@ public sealed class PlayerInputReader : MonoBehaviour
         else if (keyboard.leftCtrlKey.wasPressedThisFrame || keyboard.rightCtrlKey.wasPressedThisFrame) walkToggled = !walkToggled;
         WalkHeld = GameSettings.WalkToggle ? walkToggled : keyboard.leftCtrlKey.isPressed || keyboard.rightCtrlKey.isPressed;
 
+        // A simultaneous turn and dash launches from the facing already shown on screen.
+        if (dashPressed) DashPressed?.Invoke();
         float nextHorizontal = (keyboard.dKey.isPressed ? 1f : 0f) - (keyboard.aKey.isPressed ? 1f : 0f);
         SetHorizontal(nextHorizontal);
         float verticalAim = (keyboard.wKey.isPressed ? 1f : 0f) - (keyboard.sKey.isPressed ? 1f : 0f);
-        var aim = new Vector2(nextHorizontal, verticalAim);
+        var aim = new Vector2(horizontal, verticalAim);
         if (aim.sqrMagnitude > 0) AimDirection = aim.normalized;
 
         bool nextCrouching = keyboard.sKey.isPressed;
         SetCrouching(nextCrouching);
-
-        if (dashPressed) DashPressed?.Invoke();
 
         if (keyboard.wKey.wasPressedThisFrame)
         {
@@ -132,8 +135,12 @@ public sealed class PlayerInputReader : MonoBehaviour
     private bool walkToggled;
     private static bool IsThrowHeld(Keyboard keyboard) => GameSettings.IsPressed(keyboard, GameKeyAction.SkillTwo);
 
+    internal void ResumeHorizontalAfterDash() => SetHorizontal(requestedHorizontal);
+
     private void SetHorizontal(float value)
     {
+        requestedHorizontal = value;
+        if (movement != null && movement.IsDashing && value != 0f) value = movement.DashDirection;
         if (!Mathf.Approximately(horizontal, value))
         {
             horizontal = value;

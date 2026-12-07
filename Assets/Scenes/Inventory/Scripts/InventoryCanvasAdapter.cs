@@ -432,6 +432,9 @@ public sealed class InventoryHoverReveal : MonoBehaviour, IPointerEnterHandler, 
 
     private void SetVisible(bool visible)
     {
+        // Sprite-based hit areas also receive OnMouseEnter outside the UI raycaster.
+        if (visible && (!isActiveAndEnabled || target == null || target.GetComponentInParent<InventoryEntranceAnimation>(true)?.IsClosing == true))
+            return;
         if (visible && requiredIcon != null
             && (!requiredIcon.enabled || requiredIcon.sprite == null || !requiredIcon.gameObject.activeInHierarchy))
             visible = false;

@@ -7,6 +7,7 @@ using UnityEngine.UI;
 public sealed class GameMouseCursor : MonoBehaviour
 {
     private Image icon;
+    private Vector2 referencePixelSize;
     private bool previousVisibility;
     private Texture2D hiddenCursor;
     private bool hidingSystemCursor;
@@ -30,6 +31,7 @@ public sealed class GameMouseCursor : MonoBehaviour
         cursor.icon.sprite = style.sprite;
         cursor.icon.preserveAspect = true;
         cursor.icon.raycastTarget = false;
+        cursor.referencePixelSize = style.size;
         cursor.icon.rectTransform.sizeDelta = style.size;
         cursor.icon.enabled = false;
     }
@@ -49,6 +51,12 @@ public sealed class GameMouseCursor : MonoBehaviour
         var hoveredWindow = UnityEditor.EditorWindow.mouseOverWindow;
         pointerInGame &= hoveredWindow != null && hoveredWindow.GetType().Name == "GameView";
 #endif
+        if (GameSoundService.IsQuittingFromMenu)
+        {
+            icon.enabled = false;
+            SetSystemCursorHidden(pointerInGame);
+            return;
+        }
         bool cutsceneVisible = CutsceneVideoSequence.IsAnyVisible;
         bool dialogueVisible = DialoguePresentation.IsActive || cutsceneVisible;
         bool choicesVisible = !cutsceneVisible && DialoguePresentation.HasChoices;
@@ -56,7 +64,22 @@ public sealed class GameMouseCursor : MonoBehaviour
         icon.enabled = visible;
         SetSystemCursorHidden(pointerInGame && !choicesVisible && (visible || dialogueVisible));
         if (choicesVisible || (inventoryOpen && !dialogueVisible)) Cursor.visible = true;
-        if (visible) icon.rectTransform.position = pointer;
+        if (visible)
+        {
+            var rect = icon.rectTransform;
+            var renderSize = referencePixelSize;
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            if (Screen.fullScreenMode == FullScreenMode.FullScreenWindow)
+            {
+                // Unity scales the full render buffer uniformly inside the monitor's letterbox.
+                var monitor = Screen.mainWindowDisplayInfo;
+                float scale = Mathf.Min((float)monitor.width / Screen.width, (float)monitor.height / Screen.height);
+                if (scale > 0f) renderSize /= scale;
+            }
+#endif
+            if (rect.sizeDelta != renderSize) rect.sizeDelta = renderSize;
+            rect.position = pointer;
+        }
     }
     private void SetSystemCursorHidden(bool hidden)
     {

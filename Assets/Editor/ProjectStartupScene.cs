@@ -10,6 +10,7 @@ public static class ProjectStartupScene
 {
     private const string StartupPath = "Assets/Scenes/Controls/ControlSchemeSelect.unity";
     private const string InventoryTestPath = "Assets/Scenes/Inventory/InventoryTestScene.unity";
+    private const string MonsterSoundTestPath = "Assets/Monster/Scen/MonsterSoundTest.unity";
     private const string UiTestPath = "Assets/UI/UITest.unity";
     private const string HideOutTestPath = "Assets/Scenes/HideOutSystemScene/HideOutSystemScene.unity";
     private const string SpriteBaseTestPath = "Assets/!UI/Base/Base_Test.unity";
@@ -41,6 +42,7 @@ public static class ProjectStartupScene
         string activeScenePath = EditorSceneManager.GetActiveScene().path;
 
         if (activeScenePath == InventoryTestPath
+            || activeScenePath == MonsterSoundTestPath
             || activeScenePath == UiTestPath
             || activeScenePath == SelenaLive2DTestPath
             || (AllowHideOutDirectPlay && (activeScenePath == HideOutTestPath || activeScenePath == SpriteBaseTestPath)))

@@ -168,7 +168,7 @@ public static class PlayerSkillChecks
         ArmAttack(near); near.ApplyAttackHit();
         Check(health.CurrentHealth == 9, "Visible player can be hit by an armed monster attack");
         Check(skills.TryUseStealth(), "Q can activate");
-        Check(mana.CurrentMana == 85 && skills.IsStealthed && Mathf.Abs(renderer.color.a - .28f) < .01f,
+        Check(mana.CurrentMana == 85 && skills.IsStealthed && Mathf.Abs(renderer.color.a - .35f) < .01f,
             "Q costs 15 MP and makes player translucent");
         Check(skills.StealthCooldownRemaining > 11.8f && skills.StealthRemaining > 2.3f && skills.StealthRemaining <= 2.5f, "Q starts 12-second cooldown and 2.5-second duration");
         Check(!sensor.HasPlayer, "Attack sensor excludes invisible player");

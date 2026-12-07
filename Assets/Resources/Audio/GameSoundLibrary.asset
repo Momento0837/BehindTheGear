@@ -140,6 +140,9 @@ MonoBehaviour:
   inventorySlide: {fileID: 8300000, guid: cd63efb30d14244488d321cf02d4bb8b, type: 3}
   reservedMetallicButton: {fileID: 8300000, guid: 6f2a525bf7269974cb4b1991277a6a90, type: 3}
   baseBgm: {fileID: 8300000, guid: 1e0c3528e1be0ab44b717e0315c4b2bd, type: 3}
+  forestBgm: {fileID: 8300000, guid: 6fb5810dbc55e28438168196b102ec3a, type: 3}
+  forestMusicFadeDuration: 2
+  forestMusicVolume: 1
   marketBgm: {fileID: 8300000, guid: b7168d5eee5fd344889c1b7842162d3a, type: 3}
   marketMusicFadeDuration: 2
   marketMusicVolume: 1

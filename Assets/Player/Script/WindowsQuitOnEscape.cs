@@ -4,17 +4,26 @@ using UnityEngine.InputSystem;
 /// <summary>Allows the standalone Windows player to exit even while gameplay controls are locked.</summary>
 public sealed class WindowsQuitOnEscape : MonoBehaviour
 {
+    public static void ConsumeCurrentPress()
+    {
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+        waitForEscapeRelease = true;
+#endif
+    }
+
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+    private static bool waitForEscapeRelease;
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void Initialize()
     {
+        waitForEscapeRelease = false;
         var root = new GameObject("Windows Exit Shortcut");
         DontDestroyOnLoad(root);
         root.AddComponent<WindowsQuitOnEscape>();
     }
 
     private float held;
-    private bool waitForEscapeRelease;
     private void Update()
     {
         bool escapeHeld = Keyboard.current?.escapeKey.isPressed == true;

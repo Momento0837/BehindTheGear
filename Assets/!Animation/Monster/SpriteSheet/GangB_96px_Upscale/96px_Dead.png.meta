@@ -298,6 +298,8 @@ TextureImporter:
     secondaryTextures:
     - texture: {fileID: 2800000, guid: 3789ba08d97ee5848aec08e8227dd076, type: 3}
       name: _MaskTex
+    - texture: {fileID: 2800000, guid: 06b52f18145c11d49809a92732fbf1f3, type: 3}
+      name: _NormalMap
     spriteCustomMetadata:
       entries:
       - key: SpriteEditor.SliceSettings

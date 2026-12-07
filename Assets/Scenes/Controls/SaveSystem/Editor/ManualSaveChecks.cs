@@ -135,6 +135,7 @@ public static class ManualSaveChecks
         inventory.Add(settings.Find("tutorial_gear"), 1);
         int gearSlot = Enumerable.Range(0, inventory.Capacity).First(i => inventory.GetSlot(i).Item == settings.Find("tutorial_gear"));
         Check(inventory.EquipFromSlot(gearSlot), "actual equipment operation");
+        inventory.Stats.AddPoints(1);
         inventory.Stats.TryUpgrade(PersonalStatType.Attack, out _);
         int expectedCapacity = inventory.Capacity;
         bridge.Change(s => { s.coins = 200; s.actionPoints = 20; HideOutModel.Add(s.inventory, "hideout_scrap", 20, settings); return "test funding"; });

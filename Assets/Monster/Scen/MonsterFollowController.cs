@@ -83,7 +83,6 @@ public sealed class MonsterFollowController : MonoBehaviour
     private float normalAnimatorSpeed;
     private Coroutine hitFeedback;
     private bool deathLandingPlayed;
-    private bool usesGangBAnimationSounds = true;
     private AudioSource movementSoundSource;
     private int lastWalkDirection;
     private int lastFootContactFrame = -1;
@@ -139,15 +138,10 @@ public sealed class MonsterFollowController : MonoBehaviour
     public void ApplyProfile(MonsterProfile profile, float speedMultiplier = 1f)
     {
         if (profile == null) return;
-        // Wildcat shares the attack callback, but must not inherit GangB's swing or movement sounds.
-        var wildcatProfile = Resources.Load<MonsterProfile>(WildcatFieldSpawner.ProfilePath);
-        usesGangBAnimationSounds = profile != wildcatProfile
-            && (wildcatProfile == null || wildcatProfile.animatorController == null
-                || profile.animatorController != wildcatProfile.animatorController);
         tutorialProtected = false;
         rank = profile.rank;
         miscLoot = profile.miscLoot;
-        soundSet = profile.soundSet;
+        soundSet = profile.soundSet == MonsterSoundSet.Wildcat ? MonsterSoundSet.Gang : profile.soundSet;
         maxHealth = Mathf.Max(1, profile.maxHealth);
         attackPower = Mathf.Max(1, profile.attackPower);
         moveSpeed = Mathf.Max(0f, profile.moveSpeed * Mathf.Max(0f, speedMultiplier));
@@ -503,8 +497,8 @@ public sealed class MonsterFollowController : MonoBehaviour
     {
         if (!isActiveAndEnabled || !attackPending || CurrentHealth <= 0 || animationState != "Attack") return;
         attackPending = false;
-        // The frame-34 swing is audible even if the player has moved out of the hit range.
-        if (usesGangBAnimationSounds) GameSoundService.PlayGangBAttack();
+        // Each monster's impact frame uses the same GangB swing, even if the player has moved out of range.
+        GameSoundService.PlayGangBAttack();
         if (attackSensor == null || !attackSensor.HasPlayer || playerHealth == null
             || playerHealth.IsDead || PlayerSkills.IsHiddenFromMonsters(playerHealth)
             || Time.time < skillStaggerUntil || IsSightBlocked() || !PlayerInFront()) return;
@@ -617,17 +611,17 @@ public sealed class MonsterFollowController : MonoBehaviour
         if (soundSet != MonsterSoundSet.Gang) MonsterProfileAudio.PlayMonsterDeath(soundSet, transform.position);
         if (!IsDevelopmentSpawn) QuestJournal.Record("kill", "monster", 1);
         Stop();
-        if (!IsDevelopmentSpawn) CreateDrops();
+        if (!IsDevelopmentSpawn && BaseArrivalTutorial.ClinicUnlocked) CreateDrops();
         foreach (var collider in GetComponentsInChildren<Collider2D>()) collider.enabled = false;
         body.simulated = false;
         StartCoroutine(DeathSequence());
         Died?.Invoke();
     }
 
-    // The GangB body Dead clip calls this at frame 32.
+    // Each body death clip calls this when it reaches the ground.
     public void OnDeathLanding(float volume)
     {
-        if (!usesGangBAnimationSounds || CurrentHealth > 0 || deathLandingPlayed) return;
+        if (CurrentHealth > 0 || deathLandingPlayed) return;
         deathLandingPlayed = true;
         GameSoundService.PlayDeathLanding(volume);
     }
@@ -688,14 +682,17 @@ public sealed class MonsterFollowController : MonoBehaviour
             spriteRenderer.flipX = direction > 0f;
     }
 
-    private bool CanHearWalking => usesGangBAnimationSounds && isActiveAndEnabled && CurrentHealth > 0
+    public GameSoundMap? FootstepMapOverride { get; set; }
+    private GameSoundMap FootstepMap => FootstepMapOverride ?? GameSoundService.CurrentMap;
+
+    private bool CanHearWalking => isActiveAndEnabled && CurrentHealth > 0
         && body != null && body.simulated && Mathf.Abs(body.linearVelocity.y) <= .2f
         && Time.timeScale > 0f && Time.time >= actionUntil && Time.time >= skillStaggerUntil
         && Time.time >= knockbackUntil && Time.unscaledTime >= hitStopUntil
         && !SceneFadeTransition.IsRunning && !CutsceneVideoSequence.IsAnyVisible
-        && GameSoundService.CurrentMap != GameSoundMap.None;
+        && FootstepMap != GameSoundMap.None;
 
-    // GangB Walk.anim invokes this at frames 0 and 42; pauses and speed changes follow the Animator.
+    // Each walk clip emits foot contacts at its own animation timing; pauses and speed changes follow the Animator.
     public void OnFootstepContact()
     {
         if (!CanHearWalking || animationState != "Walk" || Mathf.Abs(body.linearVelocity.x) <= .001f
@@ -731,7 +728,7 @@ public sealed class MonsterFollowController : MonoBehaviour
             movementSoundSource.priority = 128;
         }
         // A per-monster source keeps player StopFootstep() from cutting off these sounds.
-        GameSoundService.PlayMonsterFootstep(movementSoundSource, loose, gain);
+        GameSoundService.PlayMonsterFootstep(movementSoundSource, loose, gain, FootstepMap);
     }
 
     private void BeginPatrolWait()
@@ -774,6 +771,7 @@ public sealed class MonsterFollowController : MonoBehaviour
 
     private void CreateDrops()
     {
+        MonsterRewards.Drop(transform.position, rank);
         // The basic drop is independent of scene loot and always awards one cloth.
         var cloth = Resources.Load<InventoryItemDefinition>("Story/RedCloth");
         if (cloth != null) CreateDrop(cloth, 0f);

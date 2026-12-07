@@ -43,9 +43,16 @@ public sealed class FieldReturnState
         if (hasBounds)
         {
             if (limit == null) limit = player.AddComponent<PlayerMapBounds2D>();
-            limit.SetHorizontalBounds(bounds);
+            Vector2 restoredBounds = bounds;
+            if (story != null && story.chapter == 2 && story.worldMapId == 0)
+            {
+                // Older field saves may contain a right limit from an earlier layout.
+                var neighborhood = StoryWorldMap.Discover(scene).FirstOrDefault(map => map.Id == 5);
+                if (neighborhood != null) restoredBounds.y = neighborhood.Bounds.y;
+            }
+            limit.SetHorizontalBounds(restoredBounds);
             foreach (var camera in scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<PlayerCameraFollow2D>(true)))
-                camera.SetStoryBounds(bounds);
+                camera.SetStoryBounds(restoredBounds);
         }
         player.GetComponent<PlayerSpriteFacing>()?.FaceAttack(facing);
     }

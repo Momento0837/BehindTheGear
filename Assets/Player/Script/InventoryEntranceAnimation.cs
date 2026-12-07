@@ -25,6 +25,7 @@ public sealed class InventoryEntranceAnimation : MonoBehaviour
     public bool IsClosing { get; private set; }
     public float CloseProgress => IsClosing ? Mathf.Clamp01(elapsed / Mathf.Max(.01f, duration)) : 0f;
     System.Action closed;
+    GraphicRaycaster closingRaycaster;
 
     public void PlayClose(System.Action onClosed)
     {
@@ -36,6 +37,12 @@ public sealed class InventoryEntranceAnimation : MonoBehaviour
         closed = onClosed;
         elapsed = 0; duration = DropDuration + 3 * GroupDelay;
         IsClosing = IsPlaying = true;
+        if (TryGetComponent<GraphicRaycaster>(out var raycaster) && raycaster.enabled)
+        {
+            closingRaycaster = raycaster;
+            raycaster.enabled = false;
+        }
+        InventoryHoverReveal.HideAll(gameObject);
     }
 
     public void Play()
@@ -118,6 +125,8 @@ public sealed class InventoryEntranceAnimation : MonoBehaviour
             { layer.rect.anchoredPosition3D = layer.position; layer.rect.localRotation = layer.rotation; }
         foreach (var decoration in decorations)
             if (decoration.graphic != null) decoration.graphic.raycastTarget = decoration.raycast;
+        if (closingRaycaster != null) closingRaycaster.enabled = true;
+        closingRaycaster = null;
         layers.Clear(); decorations.Clear(); duration = 0; IsPlaying = IsClosing = false; closed = null;
     }
     void OnDisable() => Restore();

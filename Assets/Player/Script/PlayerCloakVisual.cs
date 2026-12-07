@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 [DefaultExecutionOrder(10000)]
 public sealed class PlayerCloakVisual : MonoBehaviour
@@ -13,16 +12,6 @@ public sealed class PlayerCloakVisual : MonoBehaviour
     public float OffsetY => cloak != null ? cloak.transform.localPosition.y : 0f;
     private float nextPreviewScan;
 
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-    private static void Register()
-    { SceneManager.sceneLoaded -= Attach; SceneManager.sceneLoaded += Attach; }
-    private static void Attach(Scene scene, LoadSceneMode mode)
-    {
-        foreach (var root in scene.GetRootGameObjects())
-            foreach (var player in root.GetComponentsInChildren<PlayerInventory>(true))
-                if (player.GetComponent<Animator>() != null && player.GetComponent<SpriteRenderer>() != null
-                    && player.GetComponent<PlayerCloakVisual>() == null) player.gameObject.AddComponent<PlayerCloakVisual>();
-    }
     private void Awake()
     {
         library = Resources.Load<PlayerCloakLibrary>("PlayerSkills/PlayerCloakLibrary");
@@ -32,9 +21,9 @@ public sealed class PlayerCloakVisual : MonoBehaviour
         {
             existing = new GameObject("Cloak").transform;
             existing.SetParent(transform, false);
+            existing.gameObject.layer = gameObject.layer;
             existing.localPosition = Vector3.zero;
             cloak = existing.gameObject.AddComponent<SpriteRenderer>();
-            cloak.sortingLayerID = body.sortingLayerID;
             cloak.sharedMaterial = body.sharedMaterial;
         }
         else cloak = existing.GetComponent<SpriteRenderer>();
@@ -44,7 +33,6 @@ public sealed class PlayerCloakVisual : MonoBehaviour
         position.z = 0;
         existing.localPosition = position;
         authoredPosition = position;
-        cloak.sortingOrder = 2;
         follower = existing.GetComponent<Animator>();
         if (follower == null) follower = existing.gameObject.AddComponent<Animator>();
         if (library != null) follower.runtimeAnimatorController = library.controller;
@@ -76,7 +64,10 @@ public sealed class PlayerCloakVisual : MonoBehaviour
             cloak.sprite = library.Frame(body.sprite);
             // Both sprite sets share the same canvas and pivot; no preview offset is needed.
             cloak.transform.localPosition = authoredPosition;
-            cloak.flipX = body.flipX; cloak.flipY = body.flipY; cloak.color = body.color;
+            cloak.flipX = body.flipX; cloak.flipY = body.flipY;
+            cloak.sortingLayerID = body.sortingLayerID;
+            cloak.sortingOrder = body.sortingOrder + 1;
+            cloak.color = body.color;
             cloak.enabled = body.enabled; cloak.forceRenderingOff = body.forceRenderingOff;
         }
         if (Time.unscaledTime < nextPreviewScan) return;

@@ -130,7 +130,7 @@ public sealed class GamePauseMenu : MonoBehaviour
     {
         // Runs after every Update, so ESC already consumed this frame (e.g. closing the inventory) is visible.
         var keyboard = Keyboard.current;
-        if (keyboard == null || !keyboard.escapeKey.wasPressedThisFrame) return;
+        if (keyboard == null || !keyboard.escapeKey.wasPressedThisFrame || GameSoundService.IsQuittingFromMenu) return;
         if (GameSettingsMenu.IsOpen || GameSettingsMenu.EscapeHandledThisFrame) return; // ESC belonged to the settings window
         if (open)
         {
@@ -208,11 +208,7 @@ public sealed class GamePauseMenu : MonoBehaviour
             SaveGameSession.ReturnToMenu();
             return;
         }
-#if UNITY_EDITOR
-        UnityEditor.EditorApplication.isPlaying = false;
-#else
         GameSoundService.QuitAfterMenuSound();
-#endif
     }
 
     private void ShowView(View next)

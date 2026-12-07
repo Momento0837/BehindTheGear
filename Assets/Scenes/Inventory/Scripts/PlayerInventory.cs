@@ -91,6 +91,9 @@ public sealed class PlayerInventory : MonoBehaviour
         if (stats == null) stats = GetComponent<PlayerStats>();
         if (stats == null) stats = gameObject.AddComponent<PlayerStats>();
         EnsureSlots();
+        // Restored rigs can move into the persistent scene before sceneLoaded runs.
+        if (TryGetComponent<Animator>(out _) && TryGetComponent<SpriteRenderer>(out _) && !TryGetComponent<PlayerCloakVisual>(out _))
+            gameObject.AddComponent<PlayerCloakVisual>();
     }
 
     private void OnEnable()

@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -11,6 +12,8 @@ public sealed class PrototypeCompletionScreen : MonoBehaviour
     public const string Message = "프로토타입을 플레이해주셔서 감사합니다.";
     public const float BlackFadeSeconds = .8f;
     public const float TextFadeSeconds = 1.2f;
+    private const double QuitHoldSeconds = 3;
+    private double escapeHeldSince = -1;
     private PlayerControlLock controls;
     private InventoryUI inventory;
     private bool inventoryWasEnabled;
@@ -96,6 +99,33 @@ public sealed class PrototypeCompletionScreen : MonoBehaviour
             yield return null;
         }
         label.color = Color.white;
+        var hint = Instantiate(label, label.transform.parent);
+        hint.name = "Exit Hint";
+        hint.text = "Esc를 3초간 누르면 게임을 종료합니다.";
+        hint.fontSizeMax = hint.fontSize = 22;
+        hint.color = new Color(.75f, .75f, .75f);
+        hint.rectTransform.anchoredPosition = new Vector2(0, -70);
+
+        while (true)
+        {
+            var escape = Keyboard.current?.escapeKey;
+            if (escape == null || !escape.isPressed) escapeHeldSince = -1;
+            else if (escapeHeldSince < 0 || escape.wasReleasedThisFrame)
+                escapeHeldSince = Time.realtimeSinceStartupAsDouble;
+            else if (Time.realtimeSinceStartupAsDouble - escapeHeldSince >= QuitHoldSeconds)
+                break;
+            yield return null;
+        }
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
+        Application.Quit(0);
+#endif
+    }
+
+    private void OnApplicationFocus(bool focused)
+    {
+        if (!focused) escapeHeldSince = -1;
     }
 
     private void OnDisable()

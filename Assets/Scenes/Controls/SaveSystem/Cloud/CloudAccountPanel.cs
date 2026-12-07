@@ -2,7 +2,6 @@ using System;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
-using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 /// <summary>
@@ -234,7 +233,6 @@ public sealed class CloudAccountPanel : MonoBehaviour
     {
         if (flashUntil > 0 && Time.unscaledTime >= flashUntil) { flashUntil = 0; StateChanged(); }
         if (!IsOpen) return;
-        if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) { Close(); return; }
         // Keep keyboard/gamepad focus inside the dialog; the menu behind may re-select its buttons on Refresh().
         var selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
         if (selected != null && selected.activeInHierarchy && selected.transform.IsChildOf(overlay.transform)) { lastDialogSelection = selected; return; }

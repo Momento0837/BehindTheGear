@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>Inventory interaction and stat upgrade sounds.</summary>
+/// <summary>Inventory, stat upgrade, and experience sounds.</summary>
 public sealed class DarkSoundCues : MonoBehaviour
 {
     private const string Folder = "Audio/SFX/Dark";
@@ -11,6 +11,11 @@ public sealed class DarkSoundCues : MonoBehaviour
     private readonly Dictionary<string, int> lastVariant = new();
     private AudioSource[] voices;
     private int nextVoice;
+    private static readonly int[] PickupSemitones = { 0, 2, 3, 5, 7 };
+    private int pickupStep;
+    private float lastPickupAt = -10f;
+    private float levelUpAt = -10f;
+    private AudioSource levelUpSource;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics() => instance = null;
@@ -30,8 +35,8 @@ public sealed class DarkSoundCues : MonoBehaviour
         var byGroup = new Dictionary<string, List<AudioClip>>();
         foreach (var clip in Resources.LoadAll<AudioClip>(Folder))
         {
-            if (!clip.name.StartsWith("UI_", System.StringComparison.Ordinal)) continue;
             string key = GroupOf(clip.name);
+            if (!key.StartsWith("UI_", System.StringComparison.Ordinal) && key != "Exp_Pickup" && key != "Level_Up") continue;
             if (!byGroup.TryGetValue(key, out var list)) byGroup[key] = list = new List<AudioClip>();
             list.Add(clip);
         }
@@ -43,6 +48,7 @@ public sealed class DarkSoundCues : MonoBehaviour
         }
         voices = new AudioSource[Voices];
         for (int i = 0; i < Voices; i++) voices[i] = CreateSource("Voice " + i, 100);
+        levelUpSource = CreateSource("Level Up", 40);
     }
 
     private void OnDestroy()
@@ -67,6 +73,27 @@ public sealed class DarkSoundCues : MonoBehaviour
     {
         int cut = clipName.LastIndexOf('_');
         return cut > 0 && int.TryParse(clipName.Substring(cut + 1), out _) ? clipName.Substring(0, cut) : clipName;
+    }
+
+    public static void PlayExperiencePickup()
+    {
+        var cues = Ensure();
+        if (cues == null) return;
+        float now = Time.unscaledTime;
+        cues.pickupStep = now - cues.lastPickupAt <= .6f ? Mathf.Min(cues.pickupStep + 1, PickupSemitones.Length - 1) : 0;
+        cues.lastPickupAt = now;
+        float pitch = Mathf.Pow(2f, PickupSemitones[cues.pickupStep] / 12f);
+        float volume = Mathf.Lerp(.35f, 1f, (now - cues.levelUpAt) / .9f);
+        cues.Play("Exp_Pickup", .65f * volume, pitch, jitter: false);
+    }
+
+    public static void PlayLevelUp()
+    {
+        var cues = Ensure();
+        if (cues == null || !cues.groups.TryGetValue("Level_Up", out var clips) || clips.Length == 0) return;
+        cues.levelUpAt = Time.unscaledTime;
+        cues.levelUpSource.Stop();
+        cues.levelUpSource.PlayOneShot(clips[0], GameSettings.SfxVolume);
     }
 
     // Inventory window (Tools/Audio/synth_sfx_ui.py): stat "+" / "-", equipping, and the upgrade count-up.

@@ -9,9 +9,7 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>
-/// 설정 window: 소리 · 화면 · 조작 · 게임플레이. Opened by the HUD gear (GameSettingsHudButton) and by the pause
-/// menu's 설정 button; both show this same window. Built at runtime like the pause and save menus (no scene or
-/// prefab changes), with their panel (SaveConfirmGraphic), plate buttons (SaveSlotButtonStyle) and font (UIFontTheme).
+/// Settings for sound, display, controls, and gameplay, accessible from the pause menu.
 /// Values live in GameSettings; this class only draws and edits them.
 /// </summary>
 [DefaultExecutionOrder(-600)] // Before the pause menu and player input, so a consumed ESC never reaches them.

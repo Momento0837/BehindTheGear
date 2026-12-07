@@ -15,6 +15,12 @@ namespace BehindTheGear.HideOut
         void RestoreJson(string json);
     }
 
+    /// <summary>Supplies initial values when loading a legacy slot without this extension.</summary>
+    public interface IHideOutSaveDefault
+    {
+        void RestoreDefault();
+    }
+
     [DisallowMultipleComponent]
     public sealed class HideOutPlayerBridge : MonoBehaviour, IMeleeDamageModifier
     {
@@ -83,6 +89,7 @@ namespace BehindTheGear.HideOut
             settings.ValidateCatalog();
             Inventory = GetComponent<PlayerInventory>(); Health = GetComponent<PlayerHealth>(); Melee = GetComponent<PlayerMeleeAttack>();
             if (Inventory == null || Health == null) throw new InvalidOperationException("PlayerInventory and PlayerHealth are required on the player.");
+            PlayerLevel.EnsureOn(gameObject);
             State = new HideOutSave { baseMana = settings.rules.baseMana, mana = settings.rules.baseMana };
             Capture(State); HideOutModel.Normalize(State, settings.rules);
             // Initialization never reads a disk slot. Continue owns production loading.
@@ -403,7 +410,11 @@ namespace BehindTheGear.HideOut
             s.mana = Mathf.Clamp(s.mana, 0, MaxMana);
             foreach (var component in GetComponents<MonoBehaviour>())
                 if (component is IHideOutSaveParticipant participant)
-                { var entry = s.extensions.Find(x => x.key == participant.SaveKey); if (entry != null) participant.RestoreJson(entry.json); }
+                {
+                    var entry = s.extensions.Find(x => x.key == participant.SaveKey);
+                    if (entry != null) participant.RestoreJson(entry.json);
+                    else if (participant is IHideOutSaveDefault defaults) defaults.RestoreDefault();
+                }
         }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         public void GrantTestResources()

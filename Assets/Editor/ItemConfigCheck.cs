@@ -82,6 +82,7 @@ public static class ItemConfigCheck
         int original = stats.GetBaseValue(PersonalStatType.Evasion);
         while (stats.GetBaseValue(PersonalStatType.Evasion) > 0) stats.TryDowngrade(PersonalStatType.Evasion, out _);
         Require(!buttons[0].interactable, "Minus disabled at zero");
+        stats.AddPoints(1);
         int points = stats.AvailablePoints;
         Require(stats.TryUpgrade(PersonalStatType.Evasion, out _), "Increase stat");
         Require(buttons[0].interactable, "Minus enabled at one");

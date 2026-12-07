@@ -19,6 +19,8 @@ public sealed class MainMenuController : MonoBehaviour
         quitButton.onClick.AddListener(QuitGame);
     }
 
+    public void SelectStartButton() => startButton.Select();
+
     public void StartGame()
     {
         if (starting || StartRequested == null) return;
@@ -30,11 +32,9 @@ public sealed class MainMenuController : MonoBehaviour
 
     public void QuitGame()
     {
-        if (starting) return;
+        if (starting || GameSoundService.IsQuittingFromMenu) return;
         QuitRequested?.Invoke();
-#if !UNITY_EDITOR
         GameSoundService.QuitAfterMenuSound();
-#endif
     }
 
     private void OnDestroy()

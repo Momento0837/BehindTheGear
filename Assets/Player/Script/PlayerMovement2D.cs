@@ -56,6 +56,7 @@ public sealed class PlayerMovement2D : MonoBehaviour
     private float dashDirection, dashSpeed, dashTimeRemaining, dashReadyAt, nextAfterimageAt;
     private CollisionDetectionMode2D collisionModeBeforeDash;
     public bool IsDashing { get; private set; }
+    public float DashDirection => dashDirection;
     public float DashCooldownRemaining => Mathf.Max(0f, dashReadyAt - Time.time);
     private int lastKnownHealth;
     [SerializeField, Range(0f, 1f)] private float meleeImpactNormalizedTime = .48f;
@@ -181,8 +182,8 @@ public sealed class PlayerMovement2D : MonoBehaviour
             || !body.simulated || IsDashing || DashCooldownRemaining > 0f || dashDistance <= 0f
             || playerHealth != null && playerHealth.IsDead || controlLock != null && controlLock.IsLocked
             || hitStopped || InventoryUI.GameplayInputSuppressedThisFrame || SceneFadeTransition.IsRunning || Time.timeScale <= 0f) return false;
-        dashDirection = spriteFacing != null ? spriteFacing.FacingDirection
-            : spriteRenderer != null ? (spriteRenderer.flipX ? -1f : 1f) : (horizontalInput < 0f ? -1f : 1f);
+        dashDirection = spriteRenderer != null ? (spriteRenderer.flipX ? -1f : 1f)
+            : spriteFacing != null ? spriteFacing.FacingDirection : (horizontalInput < 0f ? -1f : 1f);
         dashTimeRemaining = Mathf.Max(.01f, dashDuration);
         dashSpeed = dashDistance / dashTimeRemaining;
         dashReadyAt = Time.time + Mathf.Max(0f, dashCooldown);
@@ -203,7 +204,9 @@ public sealed class PlayerMovement2D : MonoBehaviour
             body.collisionDetectionMode = collisionModeBeforeDash;
             body.linearVelocity = new Vector2(0f, body.linearVelocity.y);
         }
-        spriteFacing?.RefreshFacingFromInput();
+        playerInput?.ResumeHorizontalAfterDash();
+        if (IsAttacking && meleeAttack != null) spriteFacing?.FaceAttack(meleeAttack.SwingDirection);
+        else spriteFacing?.RefreshFacingFromInput();
     }
 
     private void EmitAfterimage()

@@ -5,6 +5,8 @@ namespace BehindTheGear.HideOut
     public sealed partial class HideOutScene
     {
         private TutorialButtonHighlight treatmentTutorialHint;
+        private Button exitButton;
+        private bool highlightExitAfterSave;
 
         private void UpdateTreatmentTutorialHint()
         {
@@ -14,7 +16,9 @@ namespace BehindTheGear.HideOut
                 && !SceneFadeTransition.IsRunning && !trainingTransitionPending
                 && !TreatmentRoomScene.IsActive && !PotionRoomScene.IsActive
                 && (cameraController == null || !cameraController.IsMoving);
-            if (available && player.State.baseTutorialComplete)
+            if (available && highlightExitAfterSave && (!hasSelection || selected == Facility.Bed))
+                target = exitButton;
+            else if (available && player.State.baseTutorialComplete)
             {
                 Facility? next = !player.State.baseFirstTreatmentComplete ? Facility.Clinic
                     : player.State.baseTreatmentDialogueComplete && !player.State.baseFirstPotionReceived ? Facility.Potions

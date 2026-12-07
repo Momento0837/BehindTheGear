@@ -111,6 +111,7 @@ namespace BehindTheGear.HideOut
             foreach (var entry in view.actions)
             {
                 if (entry.button == null) continue;
+                if (entry.action == HideOutCanvasView.Action.Exit) exitButton = entry.button;
                 var action = ResolveCanvasAction(entry.action);
                 if (action != null) entry.button.onClick.AddListener(action);
             }

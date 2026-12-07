@@ -21,6 +21,7 @@ public sealed partial class StorySceneFlow : MonoBehaviour
     private LocationHUD locationHud;
     private MarketNpcBubble marketBubble;
     private bool marketNpcSpoken;
+    private bool marketReminderShownInRange;
     public static bool RestartAtCombat { get; set; }
     private InventoryItemDefinition[] sceneLoot;
     private ControlTutorialUI controlTutorial;
@@ -200,8 +201,6 @@ public sealed partial class StorySceneFlow : MonoBehaviour
     private IEnumerator Forest()
     {
         player.GetComponent<InventoryUI>()?.SetTutorialInventoryUnlocked(false);
-        PlacePlayer(new Vector3(-4.44f, -.36f, 0));
-        ShowGuide("forest_combat");
         portal.GetComponent<ScenePortal2D>().SetArea(-26.5f, -20.5f);
         portal.SetActive(false);
         // Preserve the supplied monster; add two instances to match the three map markers.
@@ -214,6 +213,11 @@ public sealed partial class StorySceneFlow : MonoBehaviour
             foreach (var monster in monsters) monster.BindPlayer(player.transform);
         }
         foreach (var monster in monsters) monster.enabled = false;
+        const float openingSpawnDistance = 4f;
+        float spawnX = monsters.Length > 0 ? monsters.Max(monster => monster.transform.position.x) - openingSpawnDistance : player.transform.position.x;
+        PlacePlayer(new Vector3(spawnX, -.36f, 0f));
+        player.GetComponent<PlayerSpriteFacing>()?.FaceAttack(1f);
+        ShowGuide("forest_combat");
         var questHud = FindObjectsByType<InGameQuestHUD>(FindObjectsInactive.Include, FindObjectsSortMode.None)
             .FirstOrDefault(hud => hud.CanPresentOpening);
         if (cutscene != null && questHud != null)
@@ -338,7 +342,7 @@ public sealed partial class StorySceneFlow : MonoBehaviour
         if (busy || interactor != player.gameObject || dialogue.IsPlaying || (marketBubble != null && marketBubble.IsPresenting)) return;
         if (marketMap && !ready)
         {
-            StartCoroutine(RemindMarketConversation());
+            if (!marketReminderShownInRange) StartCoroutine(RemindMarketConversation());
             return;
         }
         if (!ready) return;
@@ -425,8 +429,26 @@ public sealed partial class StorySceneFlow : MonoBehaviour
     private IEnumerator RemindMarketConversation()
     {
         busy = true;
+        marketReminderShownInRange = true;
+        var body = player.GetComponent<Rigidbody2D>();
+        var previousConstraints = body.constraints;
+        body.linearVelocity = Vector2.zero;
+        body.constraints |= RigidbodyConstraints2D.FreezePosition;
         try { yield return Say("Market/market_talk_reminder"); }
-        finally { busy = false; }
+        finally
+        {
+            if (body != null) body.constraints = previousConstraints;
+            if (player != null) player.GetComponent<PlayerInputReader>()?.SuppressGameplayForCurrentFrame();
+            busy = false;
+        }
+
+        // A jump can leave the portal vertically without leaving this visit to the exit.
+        var area = portal.GetComponent<Collider2D>();
+        var hitbox = player.GetComponent<Collider2D>();
+        while (!ready && area != null && hitbox != null && area.gameObject.activeInHierarchy
+            && hitbox.bounds.max.x >= area.bounds.min.x && hitbox.bounds.min.x <= area.bounds.max.x)
+            yield return null;
+        marketReminderShownInRange = false;
     }
 
     private IEnumerator TalkToMarketNpc()

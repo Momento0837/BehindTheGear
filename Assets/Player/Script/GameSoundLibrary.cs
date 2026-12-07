@@ -29,6 +29,9 @@ public sealed class GameSoundLibrary : ScriptableObject
     [Range(0, 1)] public float attackVolume = 1f;
     public AudioClip mainButton, inventoryOpen, inventorySlide, reservedMetallicButton;
     public AudioClip baseBgm;
+    public AudioClip forestBgm;
+    [Min(.01f)] public float forestMusicFadeDuration = 2f;
+    [Range(0, 1)] public float forestMusicVolume = 1f;
     public AudioClip marketBgm;
     [Min(.01f)] public float marketMusicFadeDuration = 2f;
     [Range(0, 1)] public float marketMusicVolume = 1f;

@@ -107,6 +107,7 @@ public sealed partial class StorySceneFlow
     {
         if (map.Id != 7 || networkBoss == null || networkBossIntroductionStarted) return;
         networkBossIntroductionStarted = true;
+        GameSoundService.PrepareForestMusic();
         StartCoroutine(IntroduceNetworkBoss());
     }
 
@@ -136,10 +137,12 @@ public sealed partial class StorySceneFlow
             portrait = GangLieutenantSpawner.CreatePortrait(networkBoss);
             presentation.SetSpeakerPortrait("???", portrait);
             presentation.SetSpeakerPortrait("볼트", portrait);
-            foreach (string path in new[] { "Dialogue/RustMill/rustmill_volt_reveal_1", "Dialogue/RustMill/rustmill_volt_reveal_2" })
+            const string voltReveal = "Dialogue/RustMill/rustmill_volt_reveal_2";
+            foreach (string path in new[] { "Dialogue/RustMill/rustmill_volt_reveal_1", voltReveal })
             {
                 var json = Resources.Load<TextAsset>(path);
                 if (json == null) throw new System.InvalidOperationException("[World Combat] Missing dialogue: " + path);
+                if (path == voltReveal) presentation.LineRevealStarted += GameSoundService.StartForestMusic;
                 presentation.Play(json);
                 while (presentation.IsPlaying) yield return null;
             }
@@ -149,7 +152,11 @@ public sealed partial class StorySceneFlow
         finally
         {
             camera?.EndBossIntroduction();
-            if (presentation != null) Destroy(presentation.gameObject);
+            if (presentation != null)
+            {
+                presentation.LineRevealStarted -= GameSoundService.StartForestMusic;
+                Destroy(presentation.gameObject);
+            }
             if (portrait != null) Destroy(portrait);
             controls?.Release();
             busy = previousBusy;

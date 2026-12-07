@@ -20659,6 +20659,7 @@ GameObject:
   - component: {fileID: 3000000006}
   - component: {fileID: 3000000007}
   - component: {fileID: 3000000008}
+  - component: {fileID: 3000000009}
   m_Layer: 9
   m_Name: Monster_1
   m_TagString: Untagged
@@ -20666,6 +20667,23 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &3000000009
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3000000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5391085cb8853b89a6fdc51592979828, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterHealthBar
+  widthPixels: 12
+  heightPixels: 1
+  gapAboveSprite: 0.15
+  trailDelay: 0.35
+  trailSpeed: 1.5
 --- !u!4 &3000000002
 Transform:
   m_ObjectHideFlags: 0
@@ -21008,7 +21026,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7e130d8d2f154f84bb02a4f71d7f90aa, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerStats
-  availablePoints: 5
+  availablePoints: 0
   evasion: 0
   stealth: 0
   attack: 0

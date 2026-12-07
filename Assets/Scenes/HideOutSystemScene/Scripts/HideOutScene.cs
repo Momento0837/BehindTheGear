@@ -15,6 +15,7 @@ namespace BehindTheGear.HideOut
     {
         private const float ReferenceWidth = 1600f;
         private const float ReferenceHeight = 900f;
+        private const float BedSaveFadeSeconds = .5f;
         // Width of the HP/MP gauge inside a resource card; shared by BuildResourceHud and the per-frame refresh.
         private const float ResourceGaugeWidth = 65f;
         // Player-facing name of the whole-base overview (was "전체 하이드아웃").
@@ -84,6 +85,8 @@ namespace BehindTheGear.HideOut
         private readonly Image[] resourceBars = new Image[2];
         private readonly List<Sprite> hudSprites = new();
         private TMP_Text feedbackText, questSummaryText;
+        private TMP_Text bedSaveNotice;
+        private double bedSaveNoticeStart;
         private readonly List<GameObject> suspendedFieldCanvases = new();
         private TMP_Text upgradeTitle;
         private TMP_Text upgradeLevel;
@@ -345,6 +348,12 @@ namespace BehindTheGear.HideOut
 
         private void Update()
         {
+            if (bedSaveNotice != null && bedSaveNotice.gameObject.activeSelf)
+            {
+                float elapsed = (float)(Time.unscaledTimeAsDouble - bedSaveNoticeStart);
+                bedSaveNotice.alpha = 1f - Mathf.Clamp01(elapsed / BedSaveFadeSeconds);
+                if (elapsed >= BedSaveFadeSeconds) bedSaveNotice.gameObject.SetActive(false);
+            }
             UpdateTreatmentTutorialHint();
             if (BaseArrivalTutorial.IsShowing || SelenaBaseDialogue.IsShowing) return;
             if (cameraController != null && Keyboard.current != null && Keyboard.current.homeKey.wasPressedThisFrame)
@@ -1083,8 +1092,8 @@ namespace BehindTheGear.HideOut
             Box(parent, "Vignette Right", 1523, 84, 77, 706, new Color(0f, 0f, 0f, .32f));
 
             // Exit (y 10..42) + Main Menu (y 46..75): 112x40 / 112x36 -> 90x32 / 90x29, labels 17/15 -> 14/12, 9px bottom margin.
-            Button(parent, "Exit Button", 20, 10, 90, 32, ExitHideOut, new Color(.10f, .12f, .13f, .94f), 14)
-                .GetComponentInChildren<TMP_Text>().text = "← 나가기";
+            exitButton = Button(parent, "Exit Button", 20, 10, 90, 32, ExitHideOut, new Color(.10f, .12f, .13f, .94f), 14);
+            exitButton.GetComponentInChildren<TMP_Text>().text = "← 나가기";
             // 34 -> 27 (x 125..309). ExtraBold is applied explicitly because Text() only picks it for sizes >= 30.
             var baseTitle = Text(parent, "기지 내부", 125, 21, 184, 42, 27, Color.white);
             UIFontTheme.Apply(baseTitle, UIFontTheme.ExtraBold);
@@ -1333,6 +1342,7 @@ namespace BehindTheGear.HideOut
         private void ExitHideOut()
         {
             if (trainingTransitionPending || SceneFadeTransition.IsRunning || selenaLeavingLine || SelenaBaseDialogue.IsShowing || BaseArrivalTutorial.IsShowing) return;
+            highlightExitAfterSave = false;
             // leaving: Selena says one line first; the exit runs after the player closes it.
             // When she stays silent (not recruited, no dialogue template) the exit runs immediately as before.
             if (SelenaBaseDialogue.TrySay(this, player, SelenaGameState.Collect(player, SelenaEvent.Leaving), transform,
@@ -1534,7 +1544,16 @@ namespace BehindTheGear.HideOut
         private void UseSelectedFacility()
         {
             if (editorPreview || HideOutModel.IsExhibition(selected) || IsLocked(selected)) return;
-            if (selected == Facility.Bed) { if (player.Save(completeBedTutorial: true)) useFacilityButton.interactable = false; }
+            if (selected == Facility.Bed)
+            {
+                if (player.Save(completeBedTutorial: true))
+                {
+                    useFacilityButton.interactable = false;
+                    highlightExitAfterSave = true;
+                    ShowBedSaveNotice();
+                    UpdateTreatmentTutorialHint();
+                }
+            }
             else if (selected == Facility.Clinic)
             {
                 double readyBefore = player.State.clinicReadyAt;
@@ -1547,6 +1566,23 @@ namespace BehindTheGear.HideOut
             else if (selected == Facility.Potions && player.ReceivePotions())
                 BaseArrivalTutorial.TryShowAfterPotion(this, player, transform);
             Refresh();
+        }
+
+        private void ShowBedSaveNotice()
+        {
+            if (bedSaveNotice == null)
+            {
+                bedSaveNotice = Text(ui, "저장되었습니다", 0, 0, 500, 72, 36, Color.white);
+                bedSaveNotice.name = "Bed Save Notice";
+                bedSaveNotice.alignment = TextAlignmentOptions.Center;
+                var rect = bedSaveNotice.rectTransform;
+                rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(.5f, .5f);
+                rect.anchoredPosition = Vector2.zero;
+            }
+            bedSaveNotice.transform.SetAsLastSibling();
+            bedSaveNotice.alpha = 1f;
+            bedSaveNoticeStart = Time.unscaledTimeAsDouble;
+            bedSaveNotice.gameObject.SetActive(true);
         }
 
         public void ShowEditorSample(Facility facility)
